@@ -15,6 +15,7 @@ export {
   formatTimeRange,
   formatRelativeDay,
   formatSixDigitCode,
+  lagosDayKey,
 } from "@gatepass/core";
 
 export function capitalize(text: string): string {

@@ -10,3 +10,6 @@ export const SUPPORT_WHATSAPP_HREF = "https://wa.me/23470042837277";
 
 export const SUPPORT_EMAIL = "estates@gatepass.ng";
 export const SUPPORT_EMAIL_HREF = `mailto:${SUPPORT_EMAIL}`;
+
+/** When the Lagos team answers, as written in the design (207 · Help & support). */
+export const SUPPORT_HOURS_LABEL = "7 am – 10 pm every day, emergencies 24/7";

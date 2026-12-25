@@ -9,8 +9,11 @@ interface AvatarProps {
   /** `lime` on night-green screens, `dark` tile on cards, `tint` green pastel. */
   tone?: "lime" | "dark" | "tint";
   shape?: "circle" | "tile";
-  dimension?: "large" | "small";
+  /** `large` 72 pt, `small` 44 pt, `compact` the 40 pt avatar of a list row. */
+  dimension?: "large" | "small" | "compact";
 }
+
+const COMPACT_EDGE_LENGTH = 40;
 
 /** Initials avatar. Hidden from screen readers: the name beside it is read. */
 export function Avatar({
@@ -20,8 +23,11 @@ export function Avatar({
   dimension = "small",
 }: AvatarProps) {
   const theme = useTheme();
-  const edgeLength =
-    dimension === "large" ? theme.sizes.avatar : theme.sizes.avatarSmall;
+  const edgeLength = {
+    large: theme.sizes.avatar,
+    small: theme.sizes.avatarSmall,
+    compact: COMPACT_EDGE_LENGTH,
+  }[dimension];
   const colors = {
     lime: { background: coreColors.lime, text: coreColors.nightGreen },
     dark: { background: coreColors.nightGreen, text: coreColors.lime },

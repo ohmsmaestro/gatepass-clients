@@ -24,7 +24,7 @@ import {
 } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
 import { InviteSummaryCard } from "../components/InviteSummaryCard";
-import { OptionListSheet } from "../components/OptionListSheet";
+import { OptionListSheet } from "../../../shared/components/OptionListSheet";
 import { RegistrationProgress } from "../components/RegistrationProgress";
 import { useStartSignup } from "../hooks/useSignup";
 import {

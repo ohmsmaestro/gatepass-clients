@@ -21,6 +21,8 @@ import type {
   OtpResendResponse,
   OtpVerifyRequest,
   OtpVerifyResponse,
+  ConsoleArea,
+  ConsoleRole,
 } from "@/api/interfaces/auth";
 
 const NOT_ESTATE_SCOPED = { isEstateScoped: false };
@@ -32,14 +34,45 @@ const DESIGN_PREVIEW_CHALLENGE_ID = "00000000-0000-4000-8000-0000000000c1";
 const DESIGN_PREVIEW_PHONE_MASKED = "+234 809 ••• 2200";
 const DESIGN_PREVIEW_RESEND_SECONDS = 60;
 
+/**
+ * Design preview only: `localStorage["gp.designPreviewRole"]` names another
+ * console role (`SECURITY_LEAD`, `ACCOUNTS`, `FRONT_DESK`), so the
+ * read-only and hidden states of each role can be opened without a backend.
+ */
+const DESIGN_PREVIEW_ROLE_STORAGE_KEY = "gp.designPreviewRole";
+
+const DESIGN_PREVIEW_ROLE_AREAS: Record<ConsoleRole, ConsoleArea[]> = {
+  ESTATE_MANAGER: ["GATES", "GUARDS", "PEOPLE", "MONEY", "SETTINGS"],
+  SECURITY_LEAD: ["GATES", "GUARDS"],
+  ACCOUNTS: ["MONEY"],
+  FRONT_DESK: ["GATES", "PEOPLE"],
+};
+
+function designPreviewRole(): ConsoleRole {
+  const storedRole = IS_DESIGN_PREVIEW
+    ? localStorage.getItem(DESIGN_PREVIEW_ROLE_STORAGE_KEY)
+    : null;
+  return storedRole !== null && storedRole in DESIGN_PREVIEW_ROLE_AREAS
+    ? (storedRole as ConsoleRole)
+    : "ESTATE_MANAGER";
+}
+
+const DESIGN_PREVIEW_ROLE = designPreviewRole();
+const DESIGN_PREVIEW_PASSWORD_AGE_DAYS = 92;
+
 export const DESIGN_PREVIEW_SESSION: CurrentSession = {
   user: {
     id: "00000000-0000-4000-8000-000000000001",
     firstName: "Funmi",
     lastName: "Adeyemi",
     email: DESIGN_PREVIEW_EMAIL,
+    phone: "+2348091142200",
+    phoneMasked: "+234 809 ••• 2200",
     guardDisplayName: "Funmi",
-    passwordChangedAt: "2026-01-01T00:00:00Z",
+    // "Changed 3 months ago" on 203 · Settings — My account.
+    passwordChangedAt: new Date(
+      Date.now() - DESIGN_PREVIEW_PASSWORD_AGE_DAYS * 24 * 60 * 60 * 1000,
+    ).toISOString(),
   },
   pinSet: false,
   memberships: {
@@ -51,9 +84,10 @@ export const DESIGN_PREVIEW_SESSION: CurrentSession = {
       {
         estateId: "00000000-0000-4000-8000-0000000000e1",
         name: DESIGN_PREVIEW_ESTATE_NAME,
-        role: "ESTATE_MANAGER",
-        areas: ["GATES", "GUARDS", "PEOPLE", "MONEY", "SETTINGS"],
+        role: DESIGN_PREVIEW_ROLE,
+        areas: DESIGN_PREVIEW_ROLE_AREAS[DESIGN_PREVIEW_ROLE],
         status: "ACTIVE",
+        locality: "Lekki Phase 1",
       },
     ],
   },
@@ -161,7 +195,8 @@ function resendOtpApi(resendRequest: OtpResendRequest) {
 
 function getCurrentSessionApi() {
   if (IS_DESIGN_PREVIEW) {
-    return designPreviewResponse<CurrentSession>(DESIGN_PREVIEW_SESSION);
+    // A copy, so a profile saved in the preview shows after a refresh.
+    return designPreviewResponse<CurrentSession>({ ...DESIGN_PREVIEW_SESSION });
   }
   return handleRequest<CurrentSession>(() =>
     clientRequest({}, NOT_ESTATE_SCOPED).get("auth/me"),

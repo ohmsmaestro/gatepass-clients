@@ -6193,7 +6193,9 @@ export interface paths {
         put?: never;
         /**
          * Add a street
-         * @description Auth: Console[PEOPLE].
+         * @description A name another one of the estate already has is refused with `422 VALIDATION_FAILED` and the detail `{field: "name", issue: "TAKEN", message}`; show `message` under the name field.
+         *
+         *     Auth: Console[PEOPLE].
          *
          *     Screens: 181 · Houses & units (WebProperties.dc.html); 183 · Houses & units — add unit (WebAddUnit.dc.html); 189 · Residents (WebResidents.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 194 · Levies & payments — bill a levy (WebBillLevy.dc.html).
          */
@@ -6219,7 +6221,9 @@ export interface paths {
         head?: never;
         /**
          * Rename a street
-         * @description Auth: Console[PEOPLE].
+         * @description A name another one of the estate already has is refused with `422 VALIDATION_FAILED` and the detail `{field: "name", issue: "TAKEN", message}`; show `message` under the name field.
+         *
+         *     Auth: Console[PEOPLE].
          *
          *     Screens: 181 · Houses & units (WebProperties.dc.html); 183 · Houses & units — add unit (WebAddUnit.dc.html); 189 · Residents (WebResidents.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 194 · Levies & payments — bill a levy (WebBillLevy.dc.html).
          */
@@ -6243,7 +6247,9 @@ export interface paths {
         put?: never;
         /**
          * Add a block
-         * @description Auth: Console[PEOPLE].
+         * @description A name another one of the estate already has is refused with `422 VALIDATION_FAILED` and the detail `{field: "name", issue: "TAKEN", message}`; show `message` under the name field.
+         *
+         *     Auth: Console[PEOPLE].
          *
          *     Screens: 181 · Houses & units (WebProperties.dc.html); 183 · Houses & units — add unit (WebAddUnit.dc.html); 189 · Residents (WebResidents.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 194 · Levies & payments — bill a levy (WebBillLevy.dc.html).
          */
@@ -6269,7 +6275,9 @@ export interface paths {
         head?: never;
         /**
          * Rename a block
-         * @description Auth: Console[PEOPLE].
+         * @description A name another one of the estate already has is refused with `422 VALIDATION_FAILED` and the detail `{field: "name", issue: "TAKEN", message}`; show `message` under the name field.
+         *
+         *     Auth: Console[PEOPLE].
          *
          *     Screens: 181 · Houses & units (WebProperties.dc.html); 183 · Houses & units — add unit (WebAddUnit.dc.html); 189 · Residents (WebResidents.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 194 · Levies & payments — bill a levy (WebBillLevy.dc.html).
          */
@@ -6293,7 +6301,9 @@ export interface paths {
         put?: never;
         /**
          * Add a service-charge band
-         * @description Auth: Console[MONEY].
+         * @description A name another one of the estate already has is refused with `422 VALIDATION_FAILED` and the detail `{field: "name", issue: "TAKEN", message}`; show `message` under the name field.
+         *
+         *     Auth: Console[MONEY].
          *
          *     Screens: 181 · Houses & units (WebProperties.dc.html); 183 · Houses & units — add unit (WebAddUnit.dc.html); 189 · Residents (WebResidents.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 194 · Levies & payments — bill a levy (WebBillLevy.dc.html).
          */
@@ -6319,7 +6329,9 @@ export interface paths {
         head?: never;
         /**
          * Edit a service-charge band
-         * @description Auth: Console[MONEY].
+         * @description A name another one of the estate already has is refused with `422 VALIDATION_FAILED` and the detail `{field: "name", issue: "TAKEN", message}`; show `message` under the name field.
+         *
+         *     Auth: Console[MONEY].
          *
          *     Screens: 181 · Houses & units (WebProperties.dc.html); 183 · Houses & units — add unit (WebAddUnit.dc.html); 189 · Residents (WebResidents.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 194 · Levies & payments — bill a levy (WebBillLevy.dc.html).
          */
@@ -7326,6 +7338,7 @@ export interface components {
          *       "firstName": "Adaeze",
          *       "lastName": "Obi",
          *       "phone": "+2348034127781",
+         *       "phoneMasked": "+234 803 ••• 7781",
          *       "email": "adaeze.obi@example.com",
          *       "guardDisplayName": "Adaeze O.",
          *       "photoUrl": "https://files.gatepass.ng/r/profile/01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e01.jpg?sig=abc",
@@ -7337,6 +7350,8 @@ export interface components {
             firstName: string;
             lastName: string;
             phone?: components["schemas"]["Phone"];
+            /** @description The phone as screens show it (`+234 803 ••• 7781`). Present whenever `phone` is. */
+            phoneMasked?: string;
             /** Format: email */
             email?: string;
             /** @description The name guards see at the gate. */
@@ -7450,7 +7465,8 @@ export interface components {
          *         "MONEY",
          *         "SETTINGS"
          *       ],
-         *       "status": "ACTIVE"
+         *       "status": "ACTIVE",
+         *       "locality": "Lekki Phase 1"
          *     }
          */
         AuthMembershipEstate: {
@@ -7462,6 +7478,8 @@ export interface components {
             areas: ("GATES" | "GUARDS" | "PEOPLE" | "MONEY" | "SETTINGS")[];
             /** @enum {string} */
             status: "PENDING_SETUP" | "ACTIVE" | "SUSPENDED";
+            /** @description The estate's area as the estate card and the settings header show it (`Lekki Phase 1`); the `area` of the estate profile. Null when the estate has none. */
+            locality?: string | null;
         };
         /**
          * @description Everything the user belongs to. Same shape wherever it is returned (section 7.1.1).
@@ -8413,16 +8431,19 @@ export interface components {
         /**
          * @example {
          *       "kind": "PHONE",
-         *       "label": "Call us",
-         *       "value": "+2342013300000",
-         *       "hours": "Mon–Sat, 8am–8pm"
+         *       "label": "0700 GATEPASS",
+         *       "value": "070042837277",
+         *       "hours": "7 am – 10 pm every day, emergencies 24/7"
          *     }
          */
         PublicHelpContact: {
             /** @enum {string} */
             kind: "PHONE" | "WHATSAPP" | "EMAIL";
+            /** @description The number or address as people read it (`0700 GATEPASS`). */
             label: string;
+            /** @description The same number or address as a link needs it (`070042837277` for `tel:`, `+23470042837277` for WhatsApp, the address for `mailto:`). */
             value: string;
+            /** @description When the team answers on this channel. Absent for email. */
             hours?: string;
         };
         /**
@@ -18643,17 +18664,24 @@ export interface components {
         };
         /**
          * @example {
-         *       "key": "GATES",
-         *       "done": true,
-         *       "count": 3
+         *       "key": "GATE_PHONES",
+         *       "done": false,
+         *       "count": 2,
+         *       "total": 3
          *     }
          */
         EstateSetupStep: {
-            /** @description Assumption: stable step key (the catalogue pins the field, not its values), e.g. GATES, GATE_PHONES, GUARDS, UNITS, LANDLORDS, VISITOR_RULES, SETTLEMENT_ACCOUNT. */
-            key: string;
+            /**
+             * @description The six steps of the setup screen, always returned in this order: add gates, enrol a phone for each gate, add guards, set the shift roster, add houses and units, invite landlords.
+             * @enum {string}
+             */
+            key: "GATES" | "GATE_PHONES" | "GUARDS" | "ROSTER" | "UNITS" | "LANDLORDS";
+            /** @description Computed from data, never ticked by hand. `GATE_PHONES` is done when every active gate has an enrolled phone; the others when `count` is above zero. */
             done: boolean;
-            /** @description How many exist so far (gates added, units imported …); null where a count makes no sense. */
+            /** @description How many exist so far (gates added, phones enrolled, units imported …). */
             count: number | null;
+            /** @description How many the step needs, where it has a target: the number of active gates for `GATE_PHONES` ("2 of 3 enrolled"). Null for the other steps. */
+            total: number | null;
         };
         /**
          * @example {
@@ -18661,31 +18689,42 @@ export interface components {
          *         {
          *           "key": "GATES",
          *           "done": true,
-         *           "count": 3
+         *           "count": 3,
+         *           "total": null
          *         },
          *         {
          *           "key": "GATE_PHONES",
          *           "done": true,
-         *           "count": 2
+         *           "count": 3,
+         *           "total": 3
          *         },
          *         {
          *           "key": "GUARDS",
-         *           "done": true,
-         *           "count": 6
+         *           "done": false,
+         *           "count": 0,
+         *           "total": null
+         *         },
+         *         {
+         *           "key": "ROSTER",
+         *           "done": false,
+         *           "count": 0,
+         *           "total": null
          *         },
          *         {
          *           "key": "UNITS",
          *           "done": false,
-         *           "count": 0
+         *           "count": 0,
+         *           "total": null
          *         },
          *         {
          *           "key": "LANDLORDS",
          *           "done": false,
-         *           "count": 0
+         *           "count": 0,
+         *           "total": null
          *         }
          *       ],
-         *       "done": 3,
-         *       "total": 5
+         *       "done": 2,
+         *       "total": 6
          *     }
          */
         EstateSetupChecklist: {
@@ -20191,7 +20230,7 @@ export interface components {
          *         7
          *       ],
          *       "directionsNote": "Second turning after the estate signboard.",
-         *       "openHours": "Open 24 hours",
+         *       "openHours": "24 hours",
          *       "status": "ACTIVE",
          *       "device": {
          *         "id": "0193f2a0-0000-7000-8000-0000000000a0",
@@ -20223,7 +20262,7 @@ export interface components {
             /** @description ISO weekdays 1–7. */
             openDays: number[];
             directionsNote: string | null;
-            /** @description Display text for the opening hours. */
+            /** @description Display text for the opening hours as the gates table shows it: `24 hours`, `6 am – 10 pm`, or with days when the gate is not open every day (`8 am – 6 pm · Mon–Fri`). */
             openHours: string;
             /** @enum {string} */
             status: "ACTIVE" | "ARCHIVED";
@@ -20253,7 +20292,7 @@ export interface components {
          *           7
          *         ],
          *         "directionsNote": "Second turning after the estate signboard.",
-         *         "openHours": "Open 24 hours",
+         *         "openHours": "24 hours",
          *         "status": "ACTIVE",
          *         "device": {
          *           "id": "0193f2a0-0000-7000-8000-0000000000a0",
@@ -23207,7 +23246,7 @@ export interface components {
          *       "associationName": "Palm Estate Residents Association",
          *       "address": "1 Palm Avenue, Lekki Phase 1",
          *       "rcNumber": "RC 1482207",
-         *       "area": "Lekki",
+         *       "area": "Lekki Phase 1",
          *       "state": "Lagos",
          *       "timezone": "Africa/Lagos",
          *       "status": "ACTIVE",
@@ -23224,6 +23263,7 @@ export interface components {
             associationName: string;
             address: string;
             rcNumber: string | null;
+            /** @description The estate's locality (`Lekki Phase 1`); the same value `/auth/me` returns as `locality` on the membership. */
             area?: string | null;
             state?: string | null;
             timezone: string;
@@ -23436,6 +23476,7 @@ export interface components {
          *       "id": "0193f2a0-0000-7000-8000-000000000402",
          *       "name": "Funmi Adeyemi",
          *       "email": "funmi@palmestate.ng",
+         *       "phoneMasked": "+234 809 ••• 2200",
          *       "role": "ESTATE_MANAGER",
          *       "status": "ACTIVE",
          *       "lastActiveAt": "2026-12-24T13:10:00Z",
@@ -23450,6 +23491,8 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
+            /** @description The phone the member's sign-in codes go to, masked (`+234 802 ••• 0093`). The full number is never returned. */
+            phoneMasked?: string | null;
             role: components["schemas"]["EstateConsoleRole"];
             /** @enum {string} */
             status?: "INVITED" | "ACTIVE" | "REMOVED";
@@ -34600,7 +34643,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstateTeamMember"];
                 };
             };
-            /** @description Error envelope. Notable codes: TEAM_EMAIL_IN_USE, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            /** @description Error envelope. Notable codes: TEAM_EMAIL_IN_USE (the email belongs to a member of this team), PHONE_IN_USE (the phone belongs to another account), CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
             default: {
                 headers: {
                     [name: string]: unknown;

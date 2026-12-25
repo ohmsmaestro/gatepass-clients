@@ -70,3 +70,94 @@ export function formatNairaInput(enteredText: string): string {
   const digitsOnly = enteredText.replace(/\D/g, "");
   return digitsOnly === "" ? "" : groupThousands(Number(digitsOnly));
 }
+
+export type RentFrequency = "YEARLY" | "QUARTERLY" | "MONTHLY";
+
+/**
+ * How the design writes a rent period after the amount:
+ * `slash` "/ year", `short` "/ yr", `article` "a year", `tight` "/year".
+ */
+export type RentPeriodStyle = "slash" | "short" | "article" | "tight";
+
+const RENT_PERIOD_WORDS: Record<
+  RentFrequency,
+  { full: string; short: string }
+> = {
+  YEARLY: { full: "year", short: "yr" },
+  QUARTERLY: { full: "quarter", short: "qtr" },
+  MONTHLY: { full: "month", short: "mo" },
+};
+
+/** `₦1,800,000 / year`, `₦9,600,000 / yr`, `₦1,800,000 a year`, `₦1,800,000/year`. */
+export function formatRent(
+  amountKobo: number,
+  frequency: RentFrequency,
+  style: RentPeriodStyle = "slash",
+): string {
+  const periodWords = RENT_PERIOD_WORDS[frequency];
+  const amountText = formatNaira(amountKobo);
+  if (style === "short") {
+    return `${amountText} / ${periodWords.short}`;
+  }
+  if (style === "article") {
+    return `${amountText} a ${periodWords.full}`;
+  }
+  if (style === "tight") {
+    return `${amountText}/${periodWords.full}`;
+  }
+  return `${amountText} / ${periodWords.full}`;
+}
+
+/** Whole percent of `partKobo` in `wholeKobo`, 0 to 100: `58`. Zero when nothing is expected. */
+export function percentOf(partKobo: number, wholeKobo: number): number {
+  if (!(wholeKobo > 0) || !(partKobo > 0)) {
+    return 0;
+  }
+  return Math.min(100, Math.round((partKobo / wholeKobo) * 100));
+}
+
+/**
+ * Signed change of a new amount against the current one, to one decimal:
+ * `+8.3%`, `−5%`. `null` when the amounts are equal or there is nothing to
+ * compare with.
+ */
+export function formatPercentChange(
+  newAmountKobo: number,
+  currentAmountKobo: number,
+): string | null {
+  if (!(currentAmountKobo > 0) || newAmountKobo === currentAmountKobo) {
+    return null;
+  }
+  const changePercent =
+    ((newAmountKobo - currentAmountKobo) / currentAmountKobo) * 100;
+  const roundedText = trimTrailingZeros(Math.abs(changePercent).toFixed(1));
+  return `${changePercent > 0 ? "+" : MINUS_SIGN}${roundedText}%`;
+}
+
+/**
+ * Splits an amount into equal parts in whole kobo; the remainder goes on
+ * the first part: `splitIntoInstalments(100000, 3)` → `[33334, 33333, 33333]`.
+ */
+export function splitIntoInstalments(
+  amountKobo: number,
+  instalmentCount: number,
+): number[] {
+  const partCount = Math.max(1, Math.floor(instalmentCount));
+  const equalPartKobo = Math.floor(amountKobo / partCount);
+  const remainderKobo = amountKobo - equalPartKobo * partCount;
+  return Array.from({ length: partCount }, (_, partPosition) =>
+    partPosition === 0 ? equalPartKobo + remainderKobo : equalPartKobo,
+  );
+}
+
+/** Deposit less the deductions, never below zero. */
+export function refundAfterDeductions(
+  depositKobo: number,
+  deductionAmountsKobo: readonly number[],
+): number {
+  const deductedKobo = deductionAmountsKobo.reduce(
+    (runningTotalKobo, deductionKobo) => runningTotalKobo + deductionKobo,
+    0,
+  );
+  return Math.max(0, depositKobo - deductedKobo);
+}

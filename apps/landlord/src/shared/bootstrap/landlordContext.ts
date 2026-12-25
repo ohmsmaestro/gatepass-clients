@@ -18,7 +18,16 @@ export type LandlordContext =
       role: "CARETAKER";
       landlordProfileId: string;
       estateName: string;
+      /** The landlord the caretaker works for. */
+      landlordName: string;
+      /** What the landlord lets this caretaker do. */
+      permissions: readonly CaretakerPermission[];
+      /** The only properties this caretaker sees. */
+      propertyIds: readonly string[];
     };
+
+export type CaretakerPermission =
+  Schema<"AuthMembershipCaretaker">["permissions"][number];
 
 /**
  * Chooses the context from the memberships of `/auth/me`: the first landlord
@@ -50,6 +59,9 @@ export function resolveLandlordContext(
       role: "CARETAKER",
       landlordProfileId: caretakerMembership.landlordProfileId,
       estateName: caretakerMembership.estateName,
+      landlordName: caretakerMembership.landlordName,
+      permissions: caretakerMembership.permissions,
+      propertyIds: caretakerMembership.propertyIds,
     };
   }
   return null;

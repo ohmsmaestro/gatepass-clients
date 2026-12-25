@@ -92,6 +92,8 @@ export const accentColors = {
   navy: { text: "#2A3F78", background: "#EEF0F6" },
   blue: { text: "#1D5F8A", background: "#E6F1F8" },
   pink: { text: "#8F2457", background: "#FDE8F1" },
+  /** Message-bubble preview: what the tenant will receive. */
+  bubble: { text: "#14301F", background: "#E7F6DC" },
   whatsApp: "#25D366",
   unreadDot: "#E5484D",
   scrim: "rgba(8,20,16,0.5)",

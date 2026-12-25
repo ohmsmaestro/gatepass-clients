@@ -4,7 +4,19 @@
  * typographic apostrophes) from docs/design-notes/landlord-a.md. Strings for
  * states the design does not draw come from docs/03-landlord-app/TICKETS.md;
  * the ones no document gives are marked "proposed" for Design sign-off.
+ *
+ * Screens 111–125 keep their sections in the files beside this one
+ * (`dashboard.ts`, `properties.ts`, `propertySetup.ts`, `unitDetail.ts`,
+ * `tenantInvites.ts`, `tenancyChanges.ts`); they are spread into `copy`, so
+ * every string is still read as `copy.s118.footnote`.
  */
+
+import { dashboardCopy } from "./dashboard";
+import { propertiesCopy } from "./properties";
+import { propertySetupCopy } from "./propertySetup";
+import { tenancyChangesCopy } from "./tenancyChanges";
+import { tenantInvitesCopy } from "./tenantInvites";
+import { unitDetailCopy } from "./unitDetail";
 
 function triesLeftText(triesLeft: number): string {
   return triesLeft === 1 ? "1 try left." : `${triesLeft} tries left.`;
@@ -20,6 +32,13 @@ function withTriesLeft(
 }
 
 export const copy = {
+  ...dashboardCopy,
+  ...propertiesCopy,
+  ...propertySetupCopy,
+  ...unitDetailCopy,
+  ...tenantInvitesCopy,
+  ...tenancyChangesCopy,
+
   common: {
     wordmark: "Gatepass",
     back: "Back",
@@ -39,6 +58,133 @@ export const copy = {
     rulePending: "not yet checked",
     ruleFailed: "not met",
     lockedField: "Locked",
+    cancel: "Cancel",
+    done: "Done",
+    notNow: "Not now",
+    seeAll: "See all",
+    none: "None",
+  },
+
+  /** Not designed: the state kit of TICKETS LND-115 and SYSTEM_DESIGN sections 12 and 14. */
+  states: {
+    loading: "Loading",
+    errorTitle: "Something went wrong",
+    // Proposed.
+    errorBody: "We couldn’t load this. Try again.",
+    notFound: "This item is no longer available.",
+    offlineStale: (savedTime: string) =>
+      `You’re offline. Showing what we saved ${savedTime}.`,
+    // Proposed: offline with nothing saved to show.
+    offlineNothingSavedTitle: "You’re offline",
+    offlineNothingSavedBody: "Connect to the internet to see this.",
+    offlineWrite: "Connect to the internet to do this.",
+    // Proposed: a refresh failed while saved data is on screen.
+    refreshFailed: "We couldn’t refresh this.",
+    changedWhileAway: "This changed while you were away.",
+    staleVersion: "This was updated elsewhere. Check and save again.",
+    // Proposed: the trace id under an error, for support.
+    reference: (traceId: string) => `Reference ${traceId}`,
+    discardTitle: "Discard changes?",
+    keepEditing: "Keep editing",
+    discard: "Discard",
+    accessDenied:
+      "You don’t have access to this. Ask the landlord to change your permissions.",
+    landlordOnly: "Only the landlord can do this.",
+  },
+
+  /** Not designed: file rows and upload states (TICKETS LND-113). */
+  uploads: {
+    removeFile: "Remove file",
+    // Proposed.
+    removePhoto: (position: number) => `Remove photo ${position}`,
+    retry: "Retry",
+    // Proposed.
+    uploading: "Uploading…",
+    failed: "Upload failed",
+    tooLarge: "This file is larger than 10 MB.",
+    wrongType: "Use a PDF, JPG or PNG.",
+    wrongTypePdfOnly: "Use a PDF.",
+    photoLimit: "You can add up to 10 photos.",
+    // Proposed: submit pressed while a file is still going up.
+    stillUploading: "Wait for the upload to finish.",
+    fileTypePdf: "PDF",
+    fileTypeJpg: "JPG",
+    fileTypePng: "PNG",
+    // Proposed: a file kind the row cannot name.
+    fileTypeOther: "File",
+    acceptedTypesAndSize: "PDF, JPG or PNG · up to 10 MB",
+  },
+
+  /** Bottom tab bar (design notes, Shared patterns). */
+  tabs: {
+    accessibilityLabel: "Tabs",
+  },
+
+  /** Not designed: the date picker sheet. */
+  datePicker: {
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+  },
+
+  /** Enum labels shared by several screens (SYSTEM_DESIGN section 5.1). */
+  labels: {
+    rentFrequency: {
+      YEARLY: "Yearly",
+      QUARTERLY: "Quarterly",
+      MONTHLY: "Monthly",
+    },
+    paymentPlan: { FULL: "Pay in full", INSTALMENTS: "Instalments" },
+    furnishing: {
+      UNFURNISHED: "Unfurnished",
+      SEMI_FURNISHED: "Semi",
+      FURNISHED: "Furnished",
+    },
+    propertyType: {
+      BLOCK_OF_FLATS: "Block of flats",
+      DUPLEX: "Duplex",
+      TERRACE: "Terrace",
+      DETACHED: "Detached",
+      SEMI_DETACHED: "Semi-detached",
+      SELF_CONTAIN: "Self-contain",
+    },
+    inviteStatus: {
+      WAITING: "Waiting",
+      ACCEPTED: "Accepted",
+      EXPIRED: "Expired",
+      CANCELLED: "Cancelled",
+    },
+    /** "2-bed"; a unit without bedrooms reads "Studio" (proposed). */
+    bedrooms: (bedroomCount: number) =>
+      bedroomCount > 0 ? `${bedroomCount}-bed` : "Studio",
+    caretakerPermission: {
+      RECORD_CASH: "records cash",
+      INVITE_TENANTS: "invites tenants",
+      SEE_LEDGER: "sees the ledger",
+    },
+  },
+
+  /** Rent status of a unit row on 111 and 115 (SYSTEM_DESIGN section 5.1). */
+  rentStatus: {
+    paid: "Paid",
+    partPaid: "Part-paid",
+    daysLate: (dayCount: number) =>
+      dayCount === 1 ? "1 day late" : `${dayCount} days late`,
+    // Proposed: overdue with no day count from the platform.
+    late: "Late",
+    dueInDays: (dayCount: number) =>
+      dayCount === 1 ? "Due in 1 day" : `Due in ${dayCount} days`,
+    // Proposed: due on the day itself.
+    dueToday: "Due today",
+    dueOn: (dayAndMonth: string) => `Due ${dayAndMonth}`,
+    // Proposed: due with no date from the platform.
+    due: "Due",
+    paidOfAmount: (paidAmount: string, fullAmount: string) =>
+      `${paidAmount} of ${fullAmount}`,
+    amountDue: (amount: string) => `${amount} due`,
+    paidUntil: (monthAndYear: string) => `Until ${monthAndYear}`,
+    cashConfirmed: "Cash · confirmed",
+    percentPaid: (percent: number) => `${percent}% paid`,
+    vacant: "Vacant",
   },
 
   otp: {

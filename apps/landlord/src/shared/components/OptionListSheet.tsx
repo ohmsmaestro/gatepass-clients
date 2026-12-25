@@ -11,7 +11,7 @@ interface OptionListSheetProps<OptionValue extends string> {
 }
 
 /**
- * A short single-choice list in a bottom sheet: the "How you own these
+ * A short single-choice list in a bottom sheet, e.g. the "How you own these
  * units" options of 104. Choosing a row closes the sheet.
  */
 export function OptionListSheet<OptionValue extends string>({

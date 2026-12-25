@@ -93,9 +93,14 @@ const SidebarContent = () => {
         >
           <Avatar name={estateName} variant="tile" dimension="sm" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-base font-semibold text-content">
+            <span className="block truncate text-base font-semibold leading-tight text-content">
               {estateName}
             </span>
+            {membership?.locality ? (
+              <span className="block truncate text-tiny leading-tight text-content-secondary">
+                {membership.locality}
+              </span>
+            ) : null}
           </span>
           <ChevronUpDownIcon
             className="h-4 w-4 shrink-0 text-content-muted"

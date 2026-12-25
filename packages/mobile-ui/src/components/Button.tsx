@@ -21,24 +21,35 @@ export type ButtonVariant =
   /** Text button in the primary text colour, e.g. on green result screens. */
   | "text";
 
-export type ButtonDimension = "large" | "medium";
+export type ButtonDimension = "large" | "medium" | "small" | "compact";
 
 interface ButtonProps extends Omit<PressableProps, "children" | "style"> {
   label: string;
   variant?: ButtonVariant;
-  /** `large` = 52 pt primary action; `medium` = 48 pt secondary action. */
+  /**
+   * `large` = 52 pt primary action; `medium` = 48 pt secondary action;
+   * `small` = 40 pt outline button of a list row ("Resend", "Cancel") and
+   * the 44 pt "Add" pill; `compact` = 32 pt inline pill ("Invite").
+   */
   dimension?: ButtonDimension;
+  /** `pill` rounds the ends fully: the "+ Add" pill of a large-title header. */
+  shape?: "rounded" | "pill";
   isLoading?: boolean;
   isBlock?: boolean;
   leadingIcon?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
+const PILL_HEIGHT = 44;
+const SMALL_HEIGHT = 40;
+const COMPACT_HEIGHT = 32;
+
 /** The design's button: 52 pt high, radius 16, press scale 0.97. */
 export function Button({
   label,
   variant = "primary",
   dimension = "large",
+  shape = "rounded",
   isLoading = false,
   isBlock = true,
   leadingIcon,
@@ -48,6 +59,7 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const isDisabled = Boolean(disabled) || isLoading;
+  const isCondensed = dimension === "small" || dimension === "compact";
 
   const backgroundColor = {
     primary: theme.colors.actionBackground,
@@ -84,11 +96,22 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         {
-          minHeight:
-            dimension === "large"
-              ? theme.sizes.primaryButton
-              : theme.sizes.secondaryButton,
-          borderRadius: theme.radii.button,
+          minHeight: {
+            large: theme.sizes.primaryButton,
+            medium: theme.sizes.secondaryButton,
+            small: shape === "pill" ? PILL_HEIGHT : SMALL_HEIGHT,
+            compact: COMPACT_HEIGHT,
+          }[dimension],
+          paddingHorizontal: isCondensed ? 14 : 20,
+          borderRadius:
+            shape === "pill"
+              ? theme.radii.pill
+              : {
+                  large: theme.radii.button,
+                  medium: theme.radii.button,
+                  small: theme.radii.tile,
+                  compact: theme.radii.small,
+                }[dimension],
           backgroundColor,
           borderColor,
           opacity: isDisabled ? 0.5 : 1,
@@ -111,7 +134,9 @@ export function Button({
               {
                 color: labelColor,
                 fontFamily: theme.fonts.interface.bold,
-                fontSize: theme.fontSizes.body,
+                fontSize: isCondensed
+                  ? theme.fontSizes.bodySmall
+                  : theme.fontSizes.body,
               },
             ]}
           >
@@ -129,7 +154,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 20,
     borderWidth: 1,
   },
   label: { textAlign: "center" },

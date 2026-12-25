@@ -245,3 +245,129 @@ export function ageInYears(
     (currentMonth === birthMonth && currentDay >= birthDay);
   return currentYear - birthYear - (hasHadBirthdayThisYear ? 0 : 1);
 }
+
+/** `Mar 2028` */
+export function formatMonthAndYear(dateInput: DateInput): string {
+  const dateParts = readLagosParts(dateInput);
+  return `${dateParts.monthName} ${dateParts.year}`;
+}
+
+/** Today's calendar day in Lagos as `YYYY-MM-DD`. */
+export function todayDayKey(nowInput: DateInput = new Date()): string {
+  return lagosDayKey(nowInput);
+}
+
+interface CalendarDay {
+  year: number;
+  /** 1 to 12. */
+  month: number;
+  day: number;
+}
+
+/** Reads a `YYYY-MM-DD` day key; `null` when it is not a real calendar day. */
+export function parseDayKey(dayKey: string): CalendarDay | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
+  if (match === null) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const calendarDay = new Date(Date.UTC(year, month - 1, day));
+  const isRealDay =
+    calendarDay.getUTCFullYear() === year &&
+    calendarDay.getUTCMonth() === month - 1 &&
+    calendarDay.getUTCDate() === day;
+  return isRealDay ? { year, month, day } : null;
+}
+
+/** Builds a `YYYY-MM-DD` day key; day and month overflow roll over as in a calendar. */
+export function toDayKey(year: number, month: number, day: number): string {
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+}
+
+/** Number of days in a month (1 to 12) of a year. */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** A day key moved by whole days: `addDaysToDayKey("2027-01-31", 1)` → `2027-02-01`. */
+export function addDaysToDayKey(dayKey: string, dayCount: number): string {
+  const calendarDay = parseDayKey(dayKey);
+  if (calendarDay === null) {
+    return dayKey;
+  }
+  return toDayKey(
+    calendarDay.year,
+    calendarDay.month,
+    calendarDay.day + dayCount,
+  );
+}
+
+/**
+ * A day key moved by whole months, keeping the day of the month and
+ * clamping to the month's last day: 31 Jan + 1 month → 28 Feb.
+ */
+export function addMonthsToDayKey(dayKey: string, monthCount: number): string {
+  const calendarDay = parseDayKey(dayKey);
+  if (calendarDay === null) {
+    return dayKey;
+  }
+  const monthIndex = calendarDay.month - 1 + monthCount;
+  const targetYear = calendarDay.year + Math.floor(monthIndex / 12);
+  const targetMonth = (((monthIndex % 12) + 12) % 12) + 1;
+  const targetDay = Math.min(
+    calendarDay.day,
+    daysInMonth(targetYear, targetMonth),
+  );
+  return toDayKey(targetYear, targetMonth, targetDay);
+}
+
+/** Months in one rent period. */
+export const RENT_PERIOD_MONTHS = {
+  YEARLY: 12,
+  QUARTERLY: 3,
+  MONTHLY: 1,
+} as const;
+
+/**
+ * Last day of a rent period: start + one period − 1 day.
+ * `periodEndDayKey("2027-02-01", "YEARLY")` → `2028-01-31`.
+ */
+export function periodEndDayKey(
+  startDayKey: string,
+  frequency: keyof typeof RENT_PERIOD_MONTHS,
+): string {
+  return addDaysToDayKey(
+    addMonthsToDayKey(startDayKey, RENT_PERIOD_MONTHS[frequency]),
+    -1,
+  );
+}
+
+/** Whole days from one day key to another; negative when `toDayKeyValue` is earlier. */
+export function daysBetweenDayKeys(
+  fromDayKey: string,
+  toDayKeyValue: string,
+): number {
+  const fromDay = parseDayKey(fromDayKey);
+  const toDay = parseDayKey(toDayKeyValue);
+  if (fromDay === null || toDay === null) {
+    return 0;
+  }
+  return Math.round(
+    (Date.UTC(toDay.year, toDay.month - 1, toDay.day) -
+      Date.UTC(fromDay.year, fromDay.month - 1, fromDay.day)) /
+      MILLISECONDS_PER_DAY,
+  );
+}
+
+/** Greeting for the dashboard header: "Good morning", "Good afternoon", "Good evening". */
+export function greetingForTimeOfDay(
+  dateInput: DateInput = new Date(),
+): string {
+  const dayPart = partOfDay(dateInput);
+  if (dayPart === "Morning") {
+    return "Good morning";
+  }
+  return dayPart === "Afternoon" ? "Good afternoon" : "Good evening";
+}

@@ -4,6 +4,7 @@ import { IS_DESIGN_PREVIEW, designPreviewResponse } from "./design-preview";
 import type {
   EstateRequestCreateRequest,
   EstateRequestCreateResponse,
+  PublicHelp,
   PublicStatus,
 } from "@/api/interfaces/public";
 
@@ -49,4 +50,36 @@ function getPublicStatusApi() {
   );
 }
 
-export { createEstateRequestApi, getPublicStatusApi };
+/** The channels drawn on 207 · Help & support: "Talk to us". */
+const DESIGN_PREVIEW_HELP: PublicHelp = {
+  contact: [
+    {
+      kind: "WHATSAPP",
+      label: "+234 700 4283 7277",
+      value: "+23470042837277",
+      hours: "7 am – 10 pm every day, emergencies 24/7",
+    },
+    {
+      kind: "PHONE",
+      label: "0700 GATEPASS",
+      value: "070042837277",
+      hours: "7 am – 10 pm every day, emergencies 24/7",
+    },
+    { kind: "EMAIL", label: "estates@gatepass.ng", value: "estates@gatepass.ng" },
+  ],
+  helpCentreUrl: "https://gatepass.ng/help",
+};
+
+/** How to reach Gatepass support as an estate office; needs no session. */
+function getPublicHelpApi() {
+  if (IS_DESIGN_PREVIEW) {
+    return designPreviewResponse(DESIGN_PREVIEW_HELP);
+  }
+  return handleRequest<PublicHelp>(() =>
+    clientRequest({}, NOT_ESTATE_SCOPED).get("public/help", {
+      params: { audience: "ESTATE" },
+    }),
+  );
+}
+
+export { createEstateRequestApi, getPublicStatusApi, getPublicHelpApi };

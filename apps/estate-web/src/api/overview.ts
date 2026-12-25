@@ -9,12 +9,12 @@ import type {
 /** The artboard's checklist (159 · Let's set up Palm Estate): 2 of 6 done. */
 const DESIGN_PREVIEW_SETUP_CHECKLIST: SetupChecklist = {
   steps: [
-    { key: "GATES", done: true, count: 3 },
-    { key: "GATE_PHONES", done: true, count: 3 },
-    { key: "GUARDS", done: false, count: 0 },
-    { key: "ROSTER", done: false, count: null },
-    { key: "UNITS", done: false, count: 0 },
-    { key: "LANDLORDS", done: false, count: 0 },
+    { key: "GATES", done: true, count: 3, total: null },
+    { key: "GATE_PHONES", done: true, count: 3, total: 3 },
+    { key: "GUARDS", done: false, count: 0, total: null },
+    { key: "ROSTER", done: false, count: 0, total: null },
+    { key: "UNITS", done: false, count: 0, total: null },
+    { key: "LANDLORDS", done: false, count: 0, total: null },
   ],
   done: 2,
   total: 6,

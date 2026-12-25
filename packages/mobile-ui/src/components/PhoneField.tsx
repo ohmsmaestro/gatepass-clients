@@ -12,6 +12,8 @@ interface PhoneFieldProps extends Omit<
   onChangeValue: (nationalNumber: string) => void;
   error?: string;
   helperText?: string;
+  /** Draws the red asterisk of a required field after the label. */
+  isRequired?: boolean;
   /** Draws the flag chip of the sign-up step instead of the bare prefix. */
   hasCountryChip?: boolean;
 }

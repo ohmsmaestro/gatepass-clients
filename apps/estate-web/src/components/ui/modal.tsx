@@ -4,14 +4,14 @@ import classNames from "classnames";
 import { Fragment, type ReactNode } from "react";
 import IconButton from "./icon-button";
 
-export type ModalDimensions = "md" | "lg" | "xl" | "2xl" | "screen";
+export type ModalDimensions = "md" | "lg" | "lg500" | "xl" | "2xl" | "screen";
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
   description?: string;
-  /** Design widths: md 460 · lg 480 · xl 560 · 2xl 600 · screen. */
+  /** Design widths: md 460 · lg 480 · lg500 500 · xl 560 · 2xl 600 · screen. */
   dimensions?: ModalDimensions;
   showCloseIcon?: boolean;
   /** When false, Escape and a click outside do not close the modal. */
@@ -27,6 +27,8 @@ interface ModalProps {
 const DIMENSION_CLASSES: Record<ModalDimensions, string> = {
   md: "max-w-[460px]",
   lg: "max-w-[480px]",
+  // 204 · Settings — Change password.
+  lg500: "max-w-[500px]",
   xl: "max-w-[560px]",
   "2xl": "max-w-[600px]",
   screen: "max-w-[calc(100vw-80px)]",

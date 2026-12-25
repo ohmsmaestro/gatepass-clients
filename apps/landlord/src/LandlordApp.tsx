@@ -5,7 +5,12 @@ import {
   DesignRouteProvider,
   useGatepassFonts,
 } from "@gatepass/mobile-shell";
-import { Button, ThemeProvider, useTheme } from "@gatepass/mobile-ui";
+import {
+  Button,
+  ThemeProvider,
+  ToastProvider,
+  useTheme,
+} from "@gatepass/mobile-ui";
 import {
   DefaultTheme,
   NavigationContainer,
@@ -65,7 +70,10 @@ export function LandlordApp() {
               renderLockScreen={() => <AppLockScreen />}
               renderPrivacyCover={() => <SplashArt />}
             >
-              <ThemedNavigation />
+              {/* Toasts are drawn above the navigator and under the lock. */}
+              <ToastProvider>
+                <ThemedNavigation />
+              </ToastProvider>
             </AppLockGate>
           </DesignRouteProvider>
         </ApiProvider>
