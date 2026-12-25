@@ -36,7 +36,7 @@ export const GateLogPanel = ({
     <div className="px-5 pt-5">
       <CardHeader
         title="Gate log"
-        subtitle="What this guard logged, oldest first"
+        subtitle="What this guard logged, newest first"
         action={
           <TextLink
             to={`/gate-activity?guardId=${encodeURIComponent(guardId)}`}

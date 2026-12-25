@@ -8,7 +8,10 @@ import type { Unit, UnitListTab } from "@/api/interfaces/units";
 import { UNITS_PAGE_SIZE, getUnitsApi } from "@/api/units";
 import { useCan } from "@/components/hooks/use-can";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import PageHeader from "@/components/layout/page-header";
 import AddUnitDrawer from "@/components/units/add-unit-drawer";
@@ -80,6 +83,7 @@ const Units = () => {
     page: listState.page,
   });
   const unitList = unitsRequest.response;
+  usePageWithinTotal(listState, unitList);
   const stats = unitList?.stats;
 
   const tabs = useMemo((): SegmentedTab<UnitListTab>[] => {

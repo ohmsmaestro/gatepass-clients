@@ -50,7 +50,6 @@ interface VisitDrawerProps {
 }
 
 const VISIT_EVENTS: readonly LiveFeedEventType[] = ["visit.updated"];
-const MILLISECONDS_PER_MINUTE = 60 * 1000;
 
 const PASS_TYPE_LABELS: Record<VisitPass["type"], string> = {
   GUEST: "Guest pass",
@@ -69,24 +68,19 @@ function ordinal(count: number): string {
   return `${count}${suffixes[count % 10] ?? "th"}`;
 }
 
-function minutesSince(timestamp: string): number {
-  return Math.max(
-    0,
-    Math.floor(
-      (Date.now() - new Date(timestamp).getTime()) / MILLISECONDS_PER_MINUTE,
-    ),
-  );
-}
-
 /** "Inside · 38 min" (green), "Overstayed · 2 h 35 min" (amber) or "Left" (grey). */
 function visitBadge(visit: VisitDetail): BadgeContent {
   if (visit.status === "LEFT") {
     return { label: "Left", tone: "neutral" };
   }
-  const timeInside = formatDuration(minutesSince(visit.checkIn.at));
+  // The time inside is the platform's figure, never worked out here.
+  const timeInside =
+    visit.stayedMinutes === undefined
+      ? ""
+      : ` · ${formatDuration(visit.stayedMinutes)}`;
   return visit.overstayed
-    ? { label: `Overstayed · ${timeInside}`, tone: "warning", hasDot: true }
-    : { label: `Inside · ${timeInside}`, tone: "success", hasDot: true };
+    ? { label: `Overstayed${timeInside}`, tone: "warning", hasDot: true }
+    : { label: `Inside${timeInside}`, tone: "success", hasDot: true };
 }
 
 /** "Guest pass · House 12" under the drawer's title; a walk-in has no pass. */
@@ -156,6 +150,9 @@ function detailRows(
       label: "Checked in",
       value: `${formatTime(checkIn.at)} · ${checkIn.gate} · ${checkIn.guard}`,
     },
+    ...(visit.status === "LEFT" && visit.stayedMinutes !== undefined
+      ? [{ label: "Stayed", value: formatDuration(visit.stayedMinutes) }]
+      : []),
     { label: "Vehicle", value: vehicleText || "On foot" },
     {
       label: "How it was checked",
@@ -284,7 +281,6 @@ const VisitDrawer = ({ visitId, onClose }: VisitDrawerProps) => {
 
           <GatePhoto
             photo={visit.photo}
-            takenAt={visit.checkIn.at}
             onLinkExpired={() => void visitRequest.makeRequest()}
           />
 

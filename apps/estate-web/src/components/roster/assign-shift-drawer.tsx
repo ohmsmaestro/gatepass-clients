@@ -14,6 +14,7 @@ import type {
   Shift,
 } from "@/api/interfaces/roster";
 import {
+  SHIFT_LEFT_UNASSIGNED_CODE,
   createShiftApi,
   getRosterCandidatesApi,
   unassignShiftApi,
@@ -43,6 +44,7 @@ import {
 import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
+  isStaleVersionError,
 } from "@/utils/functions/conflict";
 import {
   type LocatedSlot,
@@ -154,10 +156,16 @@ const AssignShiftDrawer = ({
         return;
       }
       setRefusalMessage(null);
-      const [savedShift, error] = isChanging
+      const [savedShift, error] = currentGuard
         ? await updateRequest.makeRequest({
             shiftId: slot.shiftId,
             version: slot.version ?? null,
+            previousShift: {
+              gateId: locatedSlot.gateId,
+              guardId: currentGuard.id,
+              startsAt: slot.startsAt ?? instants.startsAt,
+              endsAt: slot.endsAt ?? instants.endsAt,
+            },
             guardId: values.guardId,
             ...instants,
             notifyNow: values.notifyNow,
@@ -279,6 +287,16 @@ const AssignShiftDrawer = ({
     }
     if (error.status === 404) {
       NotifyError("This shift is no longer on the roster.");
+      onSaved();
+      return;
+    }
+    if (isStaleVersionError(error)) {
+      NotifyWarning("Someone else changed this shift. Review and save again.");
+      onSaved();
+      return;
+    }
+    if (error.code === SHIFT_LEFT_UNASSIGNED_CODE) {
+      NotifyError(error.message);
       onSaved();
       return;
     }

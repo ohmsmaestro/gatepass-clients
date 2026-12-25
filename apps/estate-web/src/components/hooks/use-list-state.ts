@@ -189,3 +189,38 @@ export function useListState<Filters extends Record<string, string>>({
     clearFilters,
   };
 }
+
+interface ReadListPage {
+  items: unknown[];
+  page: number;
+  size: number;
+  total: number;
+}
+
+/**
+ * Sends a list that was read past its last page (its last row was removed
+ * elsewhere, or the address names a page that no longer exists) back to
+ * the last page that has rows, so a list with rows never reads as empty.
+ */
+export function usePageWithinTotal(
+  listState: { page: number; setPage: (pageNumber: number) => void },
+  readList: ReadListPage | undefined,
+) {
+  const { page, setPage } = listState;
+  const isPastLastPage =
+    readList !== undefined &&
+    readList.page === page &&
+    page > FIRST_PAGE &&
+    readList.items.length === 0 &&
+    readList.total > 0 &&
+    readList.size > 0;
+  const lastPage = isPastLastPage
+    ? Math.ceil(readList.total / readList.size)
+    : page;
+
+  useEffect(() => {
+    if (isPastLastPage && lastPage < page) {
+      setPage(lastPage);
+    }
+  }, [isPastLastPage, lastPage, page, setPage]);
+}

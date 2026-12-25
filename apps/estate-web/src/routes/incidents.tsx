@@ -15,7 +15,10 @@ import type {
 } from "@/api/interfaces/incidents";
 import type { LiveFeedEventType } from "@/api/live-feed";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import { useResync, useTopic } from "@/components/hooks/use-topic";
 import IncidentsTable, {
@@ -142,6 +145,7 @@ const Incidents = () => {
     : error
       ? undefined
       : incidentsRequest.response;
+  usePageWithinTotal(listState, shownList);
   const tabCounts = shownList?.tabCounts;
   const activeEmergency = shownList?.activeEmergency ?? null;
   const isFiltered =

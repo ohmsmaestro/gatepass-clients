@@ -705,18 +705,27 @@ export function previewAddIncidentNote(
 
 export function previewUpdateIncidentOwner(
   soughtIncidentId: string,
-  ownerUserId: string,
+  ownerUserId: string | null,
 ): PreviewResult<Incident> {
   const previewRecord = findIncident(soughtIncidentId);
   if (!previewRecord) {
     return notFound();
   }
-  const ownerName = PREVIEW_OWNERS[ownerUserId] ?? "Estate team member";
+  const ownerName =
+    ownerUserId === null
+      ? null
+      : (PREVIEW_OWNERS[ownerUserId] ?? "Estate team member");
   const changedIncident = changeDetail(previewRecord, {
-    owner: { userId: ownerUserId, name: ownerName },
+    owner:
+      ownerUserId === null || ownerName === null
+        ? null
+        : { userId: ownerUserId, name: ownerName },
     timeline: [
       ...previewRecord.detail.timeline,
-      funmiEvent("REASSIGNED", `Now owned by ${ownerName}`),
+      funmiEvent(
+        "REASSIGNED",
+        ownerName === null ? "Owner removed" : `Now owned by ${ownerName}`,
+      ),
     ],
   });
   return { data: incidentOf(changedIncident.detail) };

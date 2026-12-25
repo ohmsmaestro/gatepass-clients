@@ -286,16 +286,130 @@ export function isRosterUnassigned(roster: Roster): boolean {
   );
 }
 
-/** Slots of a week that have a guard: the "38 shifts" of the copy confirmation. */
+/**
+ * The template name the platform gives a sign-in nobody was rostered for.
+ * Such a row is a record of what happened, not part of the plan, so it is
+ * never copied into another week.
+ */
+const UNROSTERED_TEMPLATE = "Unrostered";
+
+/**
+ * Rostered slots of a week that have a guard: the "38 shifts" of the copy
+ * confirmation.
+ */
 export function assignedShiftCount(roster: Roster): number {
   return roster.gates.reduce(
     (shiftCount, gateRows) =>
       shiftCount +
       gateRows.slots.filter(
-        (rosterSlot) => rosterSlot.guard && rosterSlot.state !== "CANCELLED",
+        (rosterSlot) =>
+          rosterSlot.guard &&
+          rosterSlot.state !== "CANCELLED" &&
+          rosterSlot.template !== UNROSTERED_TEMPLATE,
       ).length,
     0,
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Month calendar                                                      */
+/* ------------------------------------------------------------------ */
+
+const DAYS_TO_THURSDAY = 3;
+const MID_MONTH_DAY = "15";
+
+/**
+ * The month a week belongs to, `YYYY-MM`: the month of its Thursday, so
+ * a week that straddles two months opens the one most of it is in.
+ */
+export function monthOfWeek(weekStart: string): string {
+  return addDaysToDayKey(weekStart, DAYS_TO_THURSDAY).slice(0, 7);
+}
+
+/** A day in the middle of a month: its week always belongs to that month. */
+export function midMonthDayOf(month: string): string {
+  return `${month}-${MID_MONTH_DAY}`;
+}
+
+/**
+ * The month as calendar rows, Monday first: day keys, with `null` in the
+ * cells before the 1st and after the last day.
+ */
+export function monthCalendarRows(month: string): (string | null)[][] {
+  const firstDay = `${month}-01`;
+  const calendarCells: (string | null)[] = [];
+  for (
+    let dayKey = mondayOf(firstDay);
+    dayKey.slice(0, 7) <= month;
+    dayKey = addDaysToDayKey(dayKey, 1)
+  ) {
+    calendarCells.push(dayKey.startsWith(month) ? dayKey : null);
+  }
+  while (calendarCells.length % DAYS_PER_WEEK !== 0) {
+    calendarCells.push(null);
+  }
+  const calendarRows: (string | null)[][] = [];
+  for (
+    let cellNumber = 0;
+    cellNumber < calendarCells.length;
+    cellNumber += DAYS_PER_WEEK
+  ) {
+    calendarRows.push(
+      calendarCells.slice(cellNumber, cellNumber + DAYS_PER_WEEK),
+    );
+  }
+  return calendarRows;
+}
+
+/** Shifts a day needs and how many of them have a guard. */
+export interface DayCoverage {
+  shiftCount: number;
+  coveredCount: number;
+}
+
+/**
+ * Coverage per day of a roster, for the gates shown. A closed gate needs
+ * nobody, and an unrostered sign-in is not a shift of the plan.
+ */
+export function coverageByDay(
+  roster: Roster,
+  gateId: string,
+): Map<string, DayCoverage> {
+  const coverage = new Map<string, DayCoverage>();
+  for (const gateRows of roster.gates) {
+    if (gateId !== "" && gateRows.gate.id !== gateId) {
+      continue;
+    }
+    for (const rosterSlot of gateRows.slots) {
+      if (
+        rosterSlot.gateClosed ||
+        rosterSlot.template === UNROSTERED_TEMPLATE
+      ) {
+        continue;
+      }
+      const dayCoverage = coverage.get(rosterSlot.date) ?? {
+        shiftCount: 0,
+        coveredCount: 0,
+      };
+      dayCoverage.shiftCount += 1;
+      if (rosterSlot.guard && rosterSlot.state !== "CANCELLED") {
+        dayCoverage.coveredCount += 1;
+      }
+      coverage.set(rosterSlot.date, dayCoverage);
+    }
+  }
+  return coverage;
+}
+
+/** "6 of 6 covered", "1 gap", or "No shifts" for a day nothing is planned on. */
+export function dayCoverageText(dayCoverage: DayCoverage | undefined): string {
+  if (!dayCoverage || dayCoverage.shiftCount === 0) {
+    return "No shifts";
+  }
+  const gapCount = dayCoverage.shiftCount - dayCoverage.coveredCount;
+  return gapCount === 0
+    ? `${dayCoverage.coveredCount} of ${dayCoverage.shiftCount} covered`
+    : `${gapCount} ${gapCount === 1 ? "gap" : "gaps"}`;
 }
 
 /* ------------------------------------------------------------------ */

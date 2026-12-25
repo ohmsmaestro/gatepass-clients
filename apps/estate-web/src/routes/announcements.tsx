@@ -18,7 +18,10 @@ import AnnouncementSentModal from "@/components/announcements/announcement-sent-
 import Composer from "@/components/announcements/composer";
 import SentList from "@/components/announcements/sent-list";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import PageHeader from "@/components/layout/page-header";
 import Button from "@/components/ui/button";
@@ -93,6 +96,7 @@ const Announcements = () => {
   const isListNotServed = listError?.status === 404;
   // After a failed request the rows on screen belong to an earlier one.
   const shownList = listError ? undefined : announcementsRequest.response;
+  usePageWithinTotal(listState, shownList);
 
   // A landlord's "Message" lists each unit; one house is what can be sent to.
   const initialUnitId = searchParameters.get("unitId");

@@ -20,7 +20,10 @@ import NewEntriesPill from "@/components/gate/new-entries-pill";
 import VisitDrawer from "@/components/gate/visit-drawer";
 import { useExportJob } from "@/components/hooks/use-export-job";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import { useResync, useTopic } from "@/components/hooks/use-topic";
 import PageHeader from "@/components/layout/page-header";
@@ -156,6 +159,7 @@ const GateActivity = () => {
     : error
       ? undefined
       : gateActivityRequest.response;
+  usePageWithinTotal(listState, shownLog);
   const tabCounts = shownLog?.tabCounts;
 
   const hasNarrowing =

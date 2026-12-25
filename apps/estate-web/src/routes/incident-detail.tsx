@@ -280,16 +280,15 @@ const IncidentDetailPage = () => {
   }
 
   async function changeOwner(ownerUserId: string) {
-    if (
-      ownerUserId === UNASSIGNED ||
-      ownerUserId === shownIncident.owner?.userId
-    ) {
+    if (ownerUserId === (shownIncident.owner?.userId ?? UNASSIGNED)) {
       return;
     }
+    const isUnassigning = ownerUserId === UNASSIGNED;
     const [, error] = await ownerRequest.makeRequest({
       incidentId: shownIncident.id,
       version: shownIncident.version,
-      ownerUserId,
+      // `null` leaves the incident with no owner.
+      ownerUserId: isUnassigning ? null : ownerUserId,
     });
     if (error) {
       if (isStaleVersionError(error)) {
@@ -302,7 +301,7 @@ const IncidentDetailPage = () => {
       );
       return;
     }
-    NotifySuccess("Owner changed");
+    NotifySuccess(isUnassigning ? "Owner removed" : "Owner changed");
     refreshIncident();
   }
 
@@ -335,9 +334,11 @@ const IncidentDetailPage = () => {
   const currentOwnerId = shownIncident.owner?.userId ?? UNASSIGNED;
   const currentOwnerName = shownIncident.owner?.name ?? "";
   const ownerMenuOptions = [
-    ...(ownerOptions.some((option) => option.userId === currentOwnerId)
+    { value: UNASSIGNED, label: "Unassigned" },
+    ...(currentOwnerId === UNASSIGNED ||
+    ownerOptions.some((option) => option.userId === currentOwnerId)
       ? []
-      : [{ value: currentOwnerId, label: currentOwnerName || "Unassigned" }]),
+      : [{ value: currentOwnerId, label: currentOwnerName }]),
     ...ownerOptions.map((option) => ({
       value: option.userId,
       // The owner reads as the incident names them ("Mr Bayo").

@@ -8,6 +8,7 @@ import {
 } from "@heroicons/react/24/outline";
 import {
   addDaysToDayKey,
+  addMonthsToDayKey,
   formatDayAndDate,
   lagosDayKey,
   plural,
@@ -31,6 +32,7 @@ import PublishChangesModal, {
 } from "@/components/roster/publish-changes-modal";
 import RosterGrid from "@/components/roster/roster-grid";
 import RosterHoursStrip from "@/components/roster/roster-hours-strip";
+import RosterMonth from "@/components/roster/roster-month";
 import {
   NotifyError,
   NotifySuccessWithAction,
@@ -52,6 +54,7 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { formatFullMonthAndYear } from "@/utils/functions/format";
 import {
   DAYS_PER_WEEK,
   findRosterSlot,
@@ -59,7 +62,10 @@ import {
   isRosterUnassigned,
   isSlotAssignable,
   isSlotChangeable,
+  midMonthDayOf,
   mondayOf,
+  monthOfWeek,
+  noonOf,
   rosterRowsOf,
   shortClock,
   weekDaysOf,
@@ -115,7 +121,7 @@ const EMPTY_ROSTER: RosterWeek = {
  */
 const Roster = () => {
   const { refreshLiveCounts } = LiveCountsContext.useContainer();
-  const [searchParameters] = useSearchParams();
+  const [searchParameters, setSearchParameters] = useSearchParams();
   const modal = useOverlay("modal", { keptParameters: KEPT_FILTERS });
   const assignDrawer = useOverlay("assign", { keptParameters: KEPT_FILTERS });
   const listState = useListState({
@@ -126,6 +132,9 @@ const Roster = () => {
   const today = todayDayKey();
   const weekStart = weekStartOf(listState.filters.week);
   const weekDays = useMemo(() => weekDaysOf(weekStart), [weekStart]);
+  const isMonthView = view === "MONTH";
+  // The month shown is the one the week in the address bar belongs to.
+  const month = monthOfWeek(weekStart);
   /** The publish just made; in memory only, so a reload reads it back. */
   const [publishedChanges, setPublishedChanges] =
     useState<PublishedChanges | null>(null);
@@ -181,6 +190,27 @@ const Roster = () => {
       "week",
       shownWeekStart === mondayOf(today) ? CURRENT_WEEK : shownWeekStart,
     );
+  }
+
+  /** Month view: the same day of the month before or after. */
+  function showMonth(monthCount: number) {
+    showWeek(mondayOf(addMonthsToDayKey(midMonthDayOf(month), monthCount)));
+  }
+
+  /** A day of the month calendar: its week, in the week view. */
+  function showWeekOf(dayKey: string) {
+    setPublishedChanges(null);
+    setSearchParameters((currentParameters) => {
+      const nextParameters = new URLSearchParams(currentParameters);
+      const shownWeekStart = mondayOf(dayKey);
+      if (shownWeekStart === mondayOf(today)) {
+        nextParameters.delete("week");
+      } else {
+        nextParameters.set("week", shownWeekStart);
+      }
+      nextParameters.delete("view");
+      return nextParameters;
+    });
   }
 
   function refreshRoster() {
@@ -259,26 +289,32 @@ const Roster = () => {
         title="Shift roster"
         subtitle="Set here only. Guards see their shift when they sign in on the gate phone."
         actions={
-          <>
-            <Button
-              variant="outline"
-              dimension="md"
-              disabled={roster === undefined || roster.gates.length === 0}
-              onClick={() => modal.open(COPY_WEEK_MODAL)}
-              leftSlot={() => (
-                <DocumentDuplicateIcon className="h-4 w-4" aria-hidden="true" />
+          // The month is read only: copying and publishing act on a week.
+          isMonthView ? undefined : (
+            <>
+              <Button
+                variant="outline"
+                dimension="md"
+                disabled={roster === undefined || roster.gates.length === 0}
+                onClick={() => modal.open(COPY_WEEK_MODAL)}
+                leftSlot={() => (
+                  <DocumentDuplicateIcon
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  />
+                )}
+              >
+                Copy last week
+              </Button>
+              {roster !== undefined && !hasDrafts ? (
+                <Tooltip text="Nothing to publish" placement="bottom">
+                  {publishButton}
+                </Tooltip>
+              ) : (
+                publishButton
               )}
-            >
-              Copy last week
-            </Button>
-            {roster !== undefined && !hasDrafts ? (
-              <Tooltip text="Nothing to publish" placement="bottom">
-                {publishButton}
-              </Tooltip>
-            ) : (
-              publishButton
-            )}
-          </>
+            </>
+          )
         }
       />
 
@@ -335,9 +371,11 @@ const Roster = () => {
           <div className="flex items-center gap-2">
             <IconButton
               variant="outline"
-              aria-label="Previous week"
+              aria-label={isMonthView ? "Previous month" : "Previous week"}
               onClick={() =>
-                showWeek(addDaysToDayKey(weekStart, -DAYS_PER_WEEK))
+                isMonthView
+                  ? showMonth(-1)
+                  : showWeek(addDaysToDayKey(weekStart, -DAYS_PER_WEEK))
               }
             >
               <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
@@ -346,19 +384,23 @@ const Roster = () => {
               className="min-w-[132px] text-center font-figure text-base font-semibold tabular-nums text-content"
               aria-live="polite"
             >
-              {weekRangeLabel(weekStart)}
+              {isMonthView
+                ? formatFullMonthAndYear(noonOf(midMonthDayOf(month)))
+                : weekRangeLabel(weekStart)}
             </p>
             <IconButton
               variant="outline"
-              aria-label="Next week"
+              aria-label={isMonthView ? "Next month" : "Next week"}
               onClick={() =>
-                showWeek(addDaysToDayKey(weekStart, DAYS_PER_WEEK))
+                isMonthView
+                  ? showMonth(1)
+                  : showWeek(addDaysToDayKey(weekStart, DAYS_PER_WEEK))
               }
             >
               <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
             </IconButton>
           </div>
-          {hasDrafts ? (
+          {isMonthView ? null : hasDrafts ? (
             <StatusBadge
               status="DRAFT"
               tone="warning"
@@ -390,19 +432,12 @@ const Roster = () => {
           </div>
         </div>
 
-        {view === "MONTH" ? (
-          <EmptyState
-            title="Month view isn’t available yet"
-            description="Use the week arrows to plan the weeks ahead."
-            action={
-              <Button
-                variant="outline"
-                dimension="md"
-                onClick={() => listState.setFilter("view", "WEEK")}
-              >
-                Back to week
-              </Button>
-            }
+        {isMonthView ? (
+          <RosterMonth
+            month={month}
+            gateId={gateId}
+            onShowDay={showWeekOf}
+            onBackToWeek={() => listState.setFilter("view", "WEEK")}
           />
         ) : error && !isNotServed ? (
           <ErrorState

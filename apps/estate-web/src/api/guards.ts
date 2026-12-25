@@ -119,9 +119,8 @@ function updateGuardApi({ guardId, version, ...guardChanges }: GuardUpdate) {
 export interface GuardRemoval {
   guardId: string;
   /**
-   * "Remove anyway" was ticked for a guard who is on shift. Assumption:
-   * the contract names `GUARD_ON_SHIFT` but not the confirmation flag, so
-   * it is sent as `?force=true` until the contract says otherwise.
+   * "Remove anyway" was ticked for a guard who is on shift: sent as
+   * `?force=true`. Without it the platform answers `409 GUARD_ON_SHIFT`.
    */
   isForced: boolean;
 }

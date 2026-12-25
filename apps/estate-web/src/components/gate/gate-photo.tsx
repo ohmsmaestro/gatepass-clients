@@ -6,8 +6,6 @@ import { formatDayAndMonth, formatTime } from "@/utils/functions/format";
 
 interface GatePhotoProps {
   photo: VisitDetail["photo"];
-  /** When the visitor was checked in, which is when the photo was taken. */
-  takenAt: string;
   /**
    * The signed link has run out: the drawer reads the visit again for a
    * fresh one. Asked for once per photo.
@@ -25,7 +23,7 @@ const STRIPED_BLOCK_CLASSES =
  * had one) shows a stand-in that says so; a photo that cannot be drawn
  * shows the stand-in with its caption.
  */
-const GatePhoto = ({ photo, takenAt, onLinkExpired }: GatePhotoProps) => {
+const GatePhoto = ({ photo, onLinkExpired }: GatePhotoProps) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   if (!photo) {
@@ -63,7 +61,8 @@ const GatePhoto = ({ photo, takenAt, onLinkExpired }: GatePhotoProps) => {
       )}
       <figcaption className="mt-2">
         <p className="text-sm font-medium text-content">
-          Gate photo · taken by {photo.takenBy} at {formatTime(takenAt)}
+          Gate photo · taken by {photo.takenBy}
+          {photo.takenAt ? ` at ${formatTime(photo.takenAt)}` : ""}
         </p>
         <p className="text-sm text-content-muted">
           Deleted automatically on{" "}

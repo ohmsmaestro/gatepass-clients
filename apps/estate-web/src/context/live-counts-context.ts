@@ -36,8 +36,12 @@ const NO_COUNTS: LiveCountsSnapshot = {
   activeEmergency: null,
 };
 
-/** Realtime events that move a count without carrying the new counts. */
+/**
+ * Realtime events that move a count without carrying the new counts.
+ * `counts.updated` is one of them: it only names its `cause`.
+ */
 const COUNT_HINT_EVENTS: readonly string[] = [
+  "counts.updated",
   "incident.raised",
   "incident.updated",
   "incident.closed",
@@ -47,12 +51,6 @@ const COUNT_HINT_EVENTS: readonly string[] = [
 ];
 /** Hints that arrive together are answered by one read. */
 const HINT_SETTLE_MILLISECONDS = 400;
-
-function isNavigationCounts(eventData: object): eventData is NavigationCounts {
-  return (
-    typeof (eventData as NavigationCounts).unreadNotifications === "number"
-  );
-}
 
 /** A count the platform leaves out (the role lacks its area) is zero. */
 function liveCountsFrom(
@@ -71,9 +69,9 @@ function liveCountsFrom(
  * Badge counts of the active estate. They are read from
  * `GET /estate/nav-counts` when the console opens and again whenever the
  * tab is shown. The realtime connection keeps them current in between:
- * `counts.updated` carries the new counts, an incident, roster or landlord
- * event asks for a fresh read, and so does every reconnect. Until the counts arrive, or when they cannot be read, every count
- * is zero and the badges stay hidden.
+ * `counts.updated` and every incident, roster or landlord event ask for a
+ * fresh read, and so does every reconnect. Until the counts arrive, or
+ * when they cannot be read, every count is zero and the badges stay hidden.
  */
 function useLiveCountsState(): LiveCountsState {
   const { membership } = AuthContext.useContainer();
@@ -109,13 +107,6 @@ function useLiveCountsState(): LiveCountsState {
 
   useEffect(() => {
     const unsubscribeFromEvents = subscribe((liveFeedEvent) => {
-      if (
-        liveFeedEvent.type === "counts.updated" &&
-        isNavigationCounts(liveFeedEvent.data)
-      ) {
-        setLiveCounts(liveCountsFrom(liveFeedEvent.data));
-        return;
-      }
       if (COUNT_HINT_EVENTS.includes(liveFeedEvent.type)) {
         window.clearTimeout(hintTimer.current);
         hintTimer.current = window.setTimeout(

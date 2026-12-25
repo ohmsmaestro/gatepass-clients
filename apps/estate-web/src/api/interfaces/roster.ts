@@ -10,8 +10,9 @@ export type RosterTone = Schema<"EstateTone">;
 
 /**
  * One cell of the grid. `version` is what `PATCH /estate/shifts/{id}`
- * needs as `If-Match`; the contract does not carry it on a slot yet, so
- * a change without it is sent with `If-Match: *`.
+ * needs as `If-Match`; the contract does not carry it on a slot yet (and
+ * the platform refuses `If-Match: *`), so a change without it is made by
+ * unassigning the shift and assigning the slot again.
  */
 export type RosterSlot = Schema<"EstateRosterSlot"> & {
   version?: number;
@@ -21,6 +22,11 @@ export type RosterSlot = Schema<"EstateRosterSlot"> & {
 export interface RosterQuery {
   /** Monday of the week, `YYYY-MM-DD`. */
   weekStart: string;
+}
+
+export interface RosterMonthQuery {
+  /** The month, `YYYY-MM`. */
+  month: string;
 }
 
 /** `GET /estate/roster/candidates`: "Who’s free" of 179 · assign shift. */
@@ -51,6 +57,16 @@ export interface ShiftUpdate extends ShiftUpdateRequest {
   shiftId: string;
   /** The slot's `version`, sent as `If-Match`; `null` when it is not known. */
   version: number | null;
+  /**
+   * The shift as the grid shows it: what is assigned again when the
+   * version is not known, and what is put back when the change is refused.
+   */
+  previousShift: {
+    gateId: string;
+    guardId: string;
+    startsAt: string;
+    endsAt: string;
+  };
 }
 
 /** `POST /estate/roster/copy-last-week` and `POST /estate/roster/publish`. */

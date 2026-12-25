@@ -16,7 +16,7 @@ import type { BadgeContent } from "@/utils/functions/people";
 export const GUARD_LOG_COLUMN_HEADINGS = ["Time", "What", "House", "Type"];
 
 interface GuardLogTableProps {
-  /** The guard's entries, oldest first. */
+  /** The guard's entries, newest first. */
   gateActivityRows: GateActivityRow[];
 }
 
@@ -60,7 +60,7 @@ function typeBadge(gateActivityRow: GateActivityRow): BadgeContent {
   }
 }
 
-/** Time · What · House · Type: what one guard logged, oldest first. */
+/** Time · What · House · Type: what one guard logged, newest first. */
 const GuardLogTable = ({ gateActivityRows }: GuardLogTableProps) => (
   <Table>
     <caption className="sr-only">Entries this guard logged</caption>

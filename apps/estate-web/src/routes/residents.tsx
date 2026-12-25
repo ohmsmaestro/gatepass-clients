@@ -9,7 +9,10 @@ import type { ResidentListTab } from "@/api/interfaces/residents";
 import { RESIDENTS_PAGE_SIZE, getResidentsApi } from "@/api/residents";
 import { useExportJob } from "@/components/hooks/use-export-job";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import PageHeader from "@/components/layout/page-header";
 import ResidentsTable, {
   RESIDENT_COLUMN_HEADINGS,
@@ -106,6 +109,7 @@ const Residents = () => {
   const isTabNotServed = error?.status === 404 && tab !== "HOUSEHOLDS";
   // After a failed request the rows on screen belong to an earlier one.
   const shownList = error ? undefined : residentList;
+  usePageWithinTotal(listState, shownList);
   const hasSearchOrStreet = listState.search !== "" || streetId !== ALL_STREETS;
 
   const tabs = useMemo(

@@ -87,7 +87,7 @@ const SchedulePopover = ({
         <ClockIcon className="h-4 w-4" aria-hidden="true" />
         Schedule
       </Popover.Button>
-      <Popover.Panel className="absolute bottom-full right-0 z-20 mb-2 w-[360px] rounded-md border border-line bg-white p-4 shadow-overlay focus:outline-none">
+      <Popover.Panel className="absolute bottom-full left-0 z-20 mb-2 w-[360px] rounded-md border border-line bg-white p-4 shadow-overlay focus:outline-none">
         {({ close }) => (
           <div className="space-y-3">
             <p className="text-base font-semibold text-content">

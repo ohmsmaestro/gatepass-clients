@@ -41,6 +41,7 @@ import {
   previewUnitDetail,
 } from "./people-preview";
 import { readPreviewGates, setPreviewGateDevice } from "./settings";
+import { formatLongDay } from "@/utils/functions/format";
 
 /**
  * Design preview of the gate side of the console (160, 164, 165, 172–177):
@@ -379,9 +380,10 @@ export function previewGuardDetail(
   }
   const isMusa = soughtGuardId === MUSA_GUARD_ID;
   const shortName = shortNameOf(previewRecord.guard.name);
-  const guardLog = previewGateRows()
-    .filter((gateActivityRow) => gateActivityRow.guard === shortName)
-    .reverse();
+  // Newest first, as the platform sends it.
+  const guardLog = previewGateRows().filter(
+    (gateActivityRow) => gateActivityRow.guard === shortName,
+  );
   const weekRoster = weekRosterOf(previewRecord);
   const hoursThisWeek = weekRoster.length * 12;
   return {
@@ -396,12 +398,18 @@ export function previewGuardDetail(
         incidentsThisMonth: isMusa ? 3 : 0,
         entriesThisWeek: isMusa ? 214 : previewRecord.entriesToday * 5,
         rosteredHoursThisWeek: hoursThisWeek,
-        missedSignIns30d: 0,
+        missedSignIns: 0,
       },
       onShift: previewRecord.isOnShift,
-      pinChangedOn: previewRecord.pinChangedOn,
+      pin: {
+        set: previewRecord.pinChangedOn !== null,
+        changedAt:
+          previewRecord.pinChangedOn === null
+            ? null
+            : `${previewRecord.pinChangedOn}T09:00:00+01:00`,
+      },
       ...(tab === "OVERVIEW"
-        ? { todayLog: guardLog.slice(-5), weekRoster }
+        ? { todayLog: guardLog.slice(0, 5), weekRoster }
         : {}),
       ...(tab === "GATE_LOG" ? { todayLog: guardLog } : {}),
       ...(tab === "SHIFTS" ? { weekRoster } : {}),
@@ -1088,9 +1096,26 @@ const PASS_TYPES: Partial<
   EVENT_GUEST: "EVENT",
 };
 
+/** How long the visitor has been inside, and when the photo was taken. */
+function withStayAndPhotoTime(visit: VisitDetail): VisitDetail {
+  const checkedInAt = new Date(visit.checkIn.at).getTime();
+  return {
+    ...visit,
+    stayedMinutes: Math.max(0, Math.floor((Date.now() - checkedInAt) / 60_000)),
+    photo: visit.photo ? { ...visit.photo, takenAt: visit.checkIn.at } : null,
+  };
+}
+
 export function previewVisitDetail(
   visitId: string,
 ): PreviewResult<VisitDetail> {
+  const previewResult = previewVisitDetailRecord(visitId);
+  return "error" in previewResult
+    ? previewResult
+    : { data: withStayAndPhotoTime(previewResult.data) };
+}
+
+function previewVisitDetailRecord(visitId: string): PreviewResult<VisitDetail> {
   if (visitId === KEMI_VISIT_ID) {
     return { data: kemiVisitDetail() };
   }
@@ -1237,8 +1262,8 @@ export function previewOverview(range: OverviewRange): Overview {
   const daySeries =
     range === "TODAY" ? null : dailySeries(range === "D7" ? 7 : 30);
   return {
-    greetingSubtitle: "All 3 gates staffed until 4 pm",
-    ...(previewEmergency ? { emergency: previewEmergency } : {}),
+    greetingSubtitle: `${formatLongDay(new Date())} · all 3 gates staffed until 4 pm`,
+    emergencies: previewEmergency ? [previewEmergency] : [],
     insideNow: { total: 23, visitors: 16, staff: 5, deliveries: 2 },
     entriesToday: { count: 118, changePct: 12, turnedAway: 2, walkIns: 8 },
     serviceCharge: {
@@ -1246,7 +1271,11 @@ export function previewOverview(range: OverviewRange): Overview {
       collectedKobo: 507_000_000,
       billedKobo: 645_000_000,
     },
-    openIncidents: { count: 2, urgent: 1 },
+    openIncidents: {
+      count: 2,
+      urgent: 1,
+      byCategory: { emergency: 1, gate: 1, visit: 0, estate: 0 },
+    },
     entriesSeries: daySeries ?? hourlySeries(),
     busiest: daySeries ? busiestDay(daySeries) : { label: "7–8 am", count: 34 },
     typeSplit: [

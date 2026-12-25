@@ -28,8 +28,15 @@ export function watchlistLastsLabel(lasts: WatchlistLasts): string {
   return `${days} days · until ${formatDayAndMonth(`${lastDay}${LAGOS_NOON_SUFFIX}`)}`;
 }
 
-/** "Until 23 Jan", "Permanent", or "Ended 4 Jan" once it no longer applies. */
+/**
+ * "Until 23 Jan", "Permanent", "Ended 4 Jan" once it has run out, or
+ * "Removed early" for an entry taken off the list: its `expiresAt` is
+ * still the day it would have ended, which is not when it stopped.
+ */
 export function watchlistLastsText(watchlistEntry: WatchlistEntry): string {
+  if (watchlistEntry.status === "REMOVED") {
+    return "Removed early";
+  }
   if (watchlistEntry.status !== "ACTIVE") {
     return watchlistEntry.expiresAt
       ? `Ended ${formatDayAndMonth(watchlistEntry.expiresAt)}`

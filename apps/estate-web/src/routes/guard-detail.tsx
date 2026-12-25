@@ -7,7 +7,7 @@ import {
   KeyIcon,
   PhoneIcon,
 } from "@heroicons/react/24/outline";
-import { plural, todayDayKey } from "@gatepass/core";
+import { todayDayKey } from "@gatepass/core";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { createGuardSetupCodeApi, getGuardApi } from "@/api/guards";
@@ -75,7 +75,6 @@ const EDIT_GUARD_DRAWER = "edit-guard";
 
 /** What the page knows about today from the week's shifts (overview tab). */
 interface TodayShift {
-  isSignedIn: boolean;
   gateName: string;
   /** "day shift 7 am – 7 pm" */
   sentence: string;
@@ -89,7 +88,6 @@ function todayShiftOf(guardDetail: GuardDetail): TodayShift | null {
   );
   return shift
     ? {
-        isSignedIn: shift.state === "SIGNED_IN",
         gateName: shift.gateName,
         sentence: `${shift.template.toLowerCase()} shift ${shiftHoursLabel(shift)}`,
       }
@@ -197,9 +195,7 @@ const GuardDetailPage = () => {
   }
 
   const { stats } = guardDetail;
-  const isOnShift =
-    guard.status === "ACTIVE" &&
-    (guardDetail.onShift ?? todayShift?.isSignedIn ?? false);
+  const isOnShift = guard.status === "ACTIVE" && guardDetail.onShift === true;
   const status = guardStatusBadge(guard.status, isOnShift);
   const shiftGateName = todayShift?.gateName ?? guard.usualGate;
   const subtitle = [
@@ -236,10 +232,6 @@ const GuardDetailPage = () => {
     });
     modal.open(GUARD_ADDED_MODAL);
   }
-
-  const missedThisWeek = (guardDetail.weekRoster ?? []).filter(
-    (shift) => shift.state === "MISSED",
-  ).length;
 
   return (
     <div className="space-y-5">
@@ -307,30 +299,17 @@ const GuardDetailPage = () => {
       {tab === "OVERVIEW" ? (
         <>
           <StatCardGrid>
-            {stats.entriesThisWeek === undefined ? (
-              <StatCard
-                icon={ArrowRightOnRectangleIcon}
-                label="Entries today"
-                figure={String(stats.entriesToday)}
-                caption={`${stats.turnedAwayToday} turned away`}
-              />
-            ) : (
-              <StatCard
-                icon={ArrowRightOnRectangleIcon}
-                label="Entries this week"
-                figure={String(stats.entriesThisWeek)}
-                caption={`${stats.entriesToday} today`}
-              />
-            )}
+            <StatCard
+              icon={ArrowRightOnRectangleIcon}
+              label="Entries this week"
+              figure={String(stats.entriesThisWeek ?? 0)}
+              caption={`${stats.entriesToday} today`}
+            />
             <StatCard
               icon={ClockIcon}
               label="Hours this week"
               figure={String(stats.hoursThisWeek)}
-              caption={
-                stats.rosteredHoursThisWeek === undefined
-                  ? `over ${plural(stats.shiftsThisWeek, "shift")}`
-                  : `of ${stats.rosteredHoursThisWeek} on the roster`
-              }
+              caption={`of ${stats.rosteredHoursThisWeek ?? 0} on the roster`}
             />
             <StatCard
               icon={ExclamationTriangleIcon}
@@ -341,12 +320,8 @@ const GuardDetailPage = () => {
             <StatCard
               icon={FingerPrintIcon}
               label="Missed sign-ins"
-              figure={String(stats.missedSignIns30d ?? missedThisWeek)}
-              caption={
-                stats.missedSignIns30d === undefined
-                  ? "this week"
-                  : "last 30 days"
-              }
+              figure={String(stats.missedSignIns ?? 0)}
+              caption="last 30 days"
             />
           </StatCardGrid>
 

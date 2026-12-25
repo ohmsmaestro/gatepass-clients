@@ -81,19 +81,25 @@ const KpiStrip = ({ overview, comparedWeekday }: KpiStripProps) => {
     });
   }
   if (openIncidents) {
-    const otherIncidents = openIncidents.count - openIncidents.urgent;
+    const { byCategory } = openIncidents;
     cells.push({
       key: "incidents",
       label: "Open incidents",
       figure: String(openIncidents.count),
       caption:
-        openIncidents.count === 0
-          ? "Nothing open"
+        openIncidents.count === 0 || !byCategory
+          ? openIncidents.count === 0
+            ? "Nothing open"
+            : "Open or being watched"
           : [
-              openIncidents.urgent > 0
-                ? plural(openIncidents.urgent, "emergency alert")
+              byCategory.emergency > 0
+                ? plural(byCategory.emergency, "emergency alert")
                 : null,
-              otherIncidents > 0 ? `${otherIncidents} other` : null,
+              byCategory.gate > 0 ? `${byCategory.gate} at the gate` : null,
+              byCategory.visit > 0 ? `${byCategory.visit} about a visit` : null,
+              byCategory.estate > 0
+                ? `${byCategory.estate} around the estate`
+                : null,
             ]
               .filter(Boolean)
               .join(" · "),

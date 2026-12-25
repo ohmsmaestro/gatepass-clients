@@ -9,7 +9,10 @@ import type {
 } from "@/api/interfaces/watchlist";
 import { WATCHLIST_PAGE_SIZE, getWatchlistApi } from "@/api/watchlist";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import PageHeader from "@/components/layout/page-header";
 import { Banner } from "@/components/ui/banner";
@@ -80,6 +83,7 @@ const Watchlist = () => {
     : error
       ? undefined
       : watchlistRequest.response;
+  usePageWithinTotal(listState, shownList);
   const tabCounts = shownList?.tabCounts;
 
   const tabs = useMemo(

@@ -21,7 +21,10 @@ import GuardsTable, {
 } from "@/components/guards/guards-table";
 import RevokePhoneDialog from "@/components/guards/revoke-phone-dialog";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import { useResync, useTopic } from "@/components/hooks/use-topic";
 import PageHeader from "@/components/layout/page-header";
@@ -121,6 +124,7 @@ const Guards = () => {
     : error
       ? undefined
       : guardsRequest.response;
+  usePageWithinTotal(listState, shownList);
   const tabCounts = shownList?.tabCounts;
   const hasSearchOrGate = listState.search !== "" || gateId !== ALL_GATES;
 

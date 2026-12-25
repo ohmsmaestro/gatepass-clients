@@ -35,8 +35,12 @@ function pinLabel(guardDetail: GuardDetail): string {
   if (status === "PIN_RESET") {
     return "Reset · waiting for new PIN";
   }
-  return guardDetail.pinChangedOn
-    ? `Set · changed ${formatDayAndMonth(noonOf(guardDetail.pinChangedOn))}`
+  const { pin } = guardDetail;
+  if (pin && !pin.set) {
+    return "PIN not set";
+  }
+  return pin?.changedAt
+    ? `Set · changed ${formatDayAndMonth(pin.changedAt)}`
     : "Set";
 }
 

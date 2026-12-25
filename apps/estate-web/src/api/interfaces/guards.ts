@@ -5,12 +5,8 @@ export type GuardListResponse = Schema<"EstateGuardListResponse">;
 export type GuardRole = Schema<"EstateGuardRole">;
 export type GuardStatus = Schema<"EstateGuardStatus">;
 
-/**
- * A row of the guards table. `addedOn` is drawn on the artboard ("Added
- * 22 Dec" under a guard whose PIN is not set) but is not in the contract
- * yet, so the row falls back to the masked phone without it.
- */
-export type GuardRow = Schema<"EstateGuardRow"> & { addedOn?: string | null };
+/** A row of the guards table; `addedOn` is drawn as "Added 22 Dec" while the PIN is not set. */
+export type GuardRow = Schema<"EstateGuardRow">;
 
 export type GuardListTab = "ALL" | "ON_SHIFT" | "OFF" | "SETUP_PENDING";
 
@@ -31,27 +27,12 @@ export type GuardIncidentRow = Schema<"EstateIncidentRow">;
 
 export type GuardDetailTab = "OVERVIEW" | "GATE_LOG" | "SHIFTS" | "INCIDENTS";
 
-type ContractGuardDetail = Schema<"EstateGuardDetail">;
-
 /**
- * `GET /estate/guards/{id}`: 173 · guard detail. The optional fields are
- * drawn on the artboard but are not in the contract yet; each has a
- * fallback on the page, so the page reads the same response either way.
+ * `GET /estate/guards/{id}`: 173 · guard detail, with the week's figures,
+ * whether the guard is signed in on a gate phone now (`onShift`) and the
+ * state of the PIN (`pin`, never the PIN itself).
  */
-export type GuardDetail = ContractGuardDetail & {
-  stats: ContractGuardDetail["stats"] & {
-    /** "Entries this week 214". */
-    entriesThisWeek?: number;
-    /** "of 60 on the roster". */
-    rosteredHoursThisWeek?: number;
-    /** "Missed sign-ins 0 · last 30 days". */
-    missedSignIns30d?: number;
-  };
-  /** Signed in on a gate phone now: "● On shift". */
-  onShift?: boolean;
-  /** "PIN · Set · changed 3 Nov". */
-  pinChangedOn?: string | null;
-};
+export type GuardDetail = Schema<"EstateGuardDetail">;
 
 export type GuardPinResetResponse = Schema<"EstateGuardPinResetResponse">;
 export type GuardSetupCodeResponse = Schema<"EstateGuardSetupCodeResponse">;

@@ -9,7 +9,10 @@ import type {
 } from "@/api/interfaces/landlords";
 import { LANDLORDS_PAGE_SIZE, getLandlordsApi } from "@/api/landlords";
 import { useFetcher } from "@/components/hooks/use-fetcher";
-import { useListState } from "@/components/hooks/use-list-state";
+import {
+  useListState,
+  usePageWithinTotal,
+} from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import CancelInviteDialog from "@/components/landlords/cancel-invite-dialog";
 import InviteLandlordModal, {
@@ -93,6 +96,7 @@ const Landlords = () => {
     page: listState.page,
   });
   const landlordList = landlordsRequest.response;
+  usePageWithinTotal(listState, landlordList);
   const stats = landlordList?.stats;
 
   /** 188 · Landlords — invite sent: its result lives in memory only. */

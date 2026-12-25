@@ -454,6 +454,38 @@ function checkSlot(
   };
 }
 
+/**
+ * A month of the sample roster: the weeks that touch it, cut to its days.
+ * Gaps, drafts and hours are the first week's; the calendar reads slots.
+ */
+export function previewRosterMonth(month: string): Roster {
+  const firstDay = `${month}-01`;
+  const weekStarts: string[] = [];
+  for (
+    let weekStart = mondayOf(firstDay);
+    weekStart.slice(0, 7) <= month;
+    weekStart = addDaysToDayKey(weekStart, DAYS_PER_WEEK)
+  ) {
+    weekStarts.push(weekStart);
+  }
+  const weeks = weekStarts.map((weekStart) => previewRoster(weekStart));
+  const firstWeek = weeks[0] ?? previewRoster(mondayOf(firstDay));
+  return {
+    ...firstWeek,
+    gates: firstWeek.gates.map((gateRows) => ({
+      gate: gateRows.gate,
+      slots: weeks
+        .flatMap(
+          (week) =>
+            week.gates.find(
+              (weekGateRows) => weekGateRows.gate.id === gateRows.gate.id,
+            )?.slots ?? [],
+        )
+        .filter((rosterSlot) => rosterSlot.date.startsWith(month)),
+    })),
+  };
+}
+
 export function previewRosterCandidates(
   candidateQuery: RosterCandidateQuery,
 ): RosterCandidate[] {
@@ -872,7 +904,7 @@ export function previewCreateShift(
 }
 
 export function previewUpdateShift(
-  shiftUpdate: ShiftUpdate,
+  shiftUpdate: Omit<ShiftUpdate, "previousShift">,
 ): PreviewResult<Shift> {
   const { shiftId } = shiftUpdate;
   const shiftChanges = shiftUpdate;

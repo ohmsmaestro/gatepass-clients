@@ -56,11 +56,6 @@ const DASHBOARD_EVENTS: readonly LiveFeedEventType[] = [
 /** Events that arrive together are answered by one read. */
 const REFRESH_SETTLE_MILLISECONDS = 600;
 
-/** "All 3 gates staffed until 4 pm" → "all 3 gates staffed until 4 pm". */
-function asClause(sentence: string): string {
-  return sentence.charAt(0).toLowerCase() + sentence.slice(1);
-}
-
 /**
  * The manager's home: the open emergency alert, today's figures, the
  * entries chart, what needs attention, the latest activity, the gates and
@@ -123,12 +118,8 @@ const OverviewPage = () => {
 
   const now = new Date();
   const greeting = `${greetingForTimeOfDay(now)}${user ? `, ${user.firstName}` : ""}`;
-  const subtitle = [
-    formatLongDay(now),
-    overview?.greetingSubtitle ? asClause(overview.greetingSubtitle) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // The platform's line already names the day ("Friday 25 December · …").
+  const subtitle = overview?.greetingSubtitle || formatLongDay(now);
 
   function exportDayReport() {
     void exportJob.start({
@@ -200,9 +191,14 @@ const OverviewPage = () => {
         </>
       ) : (
         <>
-          {overview.emergency && canSeeGates ? (
-            <EmergencyBanner emergency={overview.emergency} />
-          ) : null}
+          {canSeeGates
+            ? (overview.emergencies ?? []).map((emergency) => (
+                <EmergencyBanner
+                  key={emergency.incidentId}
+                  emergency={emergency}
+                />
+              ))
+            : null}
 
           <KpiStrip
             overview={overview}
@@ -223,7 +219,14 @@ const OverviewPage = () => {
             <AttentionCard attentionItems={overview.attention} />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr_1fr]">
+          {/* A card the platform leaves out does not leave a hole in the row. */}
+          <div
+            className={
+              overview.liveActivity && overview.gates && overview.collections
+                ? "grid gap-5 lg:grid-cols-[1.25fr_1fr_1fr]"
+                : "grid gap-5 lg:grid-cols-[1.25fr_1fr]"
+            }
+          >
             {overview.liveActivity ? (
               <LiveActivityCard
                 activityItems={overview.liveActivity}
