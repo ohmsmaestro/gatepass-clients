@@ -163,11 +163,20 @@ export function endTenancyRequestFromForm(
 
 const REQUEST_DATE_FIELDS = ["noticeServedOn", "moveOutOn"] as const;
 
+/** A date field a `VALIDATION_FAILED` answer names, with the platform's sentence for it. */
+export interface RefusedEndTenancyField {
+  field: (typeof REQUEST_DATE_FIELDS)[number];
+  message: string | undefined;
+}
+
 /** The date fields a `VALIDATION_FAILED` answer names. */
 export function refusedEndTenancyFields(
   error: AppError,
-): (typeof REQUEST_DATE_FIELDS)[number][] {
+): RefusedEndTenancyField[] {
   return REQUEST_DATE_FIELDS.filter(
     (requestField) => error.fieldIssue(requestField) !== undefined,
-  );
+  ).map((requestField) => ({
+    field: requestField,
+    message: error.fieldMessage(requestField),
+  }));
 }

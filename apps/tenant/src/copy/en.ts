@@ -317,6 +317,10 @@ export const copy = {
     body: "Check the terms. When you confirm, you'll both see the same record.",
     landlord: "Landlord",
     landlordVerified: "Landlord · verified",
+    landlordVerifiedBy: {
+      BVN: "Landlord · BVN verified",
+      NIN: "Landlord · NIN verified",
+    },
     rent: "Rent",
     perYear: (amount: string) => `${amount} / year`,
     perQuarter: (amount: string) => `${amount} / quarter`,
@@ -325,6 +329,7 @@ export const copy = {
     cautionDeposit: "Caution deposit",
     serviceCharge: "Service charge",
     paysTo: "Pays to",
+    payeeNotSet: "Not set up yet",
     confirm: "Confirm tenancy",
     somethingWrong: "Something's wrong?",
     suggestChange: "Suggest a change",

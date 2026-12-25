@@ -18,6 +18,9 @@ import {
 
 interface CollectionsCardProps {
   dashboard: Schema<"LandlordDashboard">;
+  /** The cycle's money; the card is not drawn for a role that gets none. */
+  collectedKobo: number;
+  expectedKobo: number;
   onLedgerPress: () => void;
   /** Leave out for a role that does not manage payouts: the row is removed. */
   onNextPayoutPress?: () => void;
@@ -29,6 +32,8 @@ interface CollectionsCardProps {
  */
 export function CollectionsCard({
   dashboard,
+  collectedKobo,
+  expectedKobo,
   onLedgerPress,
   onNextPayoutPress,
 }: CollectionsCardProps) {
@@ -54,17 +59,17 @@ export function CollectionsCard({
         </Pressable>
       </View>
       <HeroAmount
-        amountKobo={dashboard.collectedKobo}
-        percent={percentOf(dashboard.collectedKobo, dashboard.expectedKobo)}
+        amountKobo={collectedKobo}
+        percent={percentOf(collectedKobo, expectedKobo)}
       />
       <AppText variant="label" tone="secondary">
-        {copy.s111.expectedFrom(formatNaira(dashboard.expectedKobo), occupied)}
+        {copy.s111.expectedFrom(formatNaira(expectedKobo), occupied)}
       </AppText>
       <SegmentedProgressBar
         accessibilityLabel={copy.s111.barLabel(paid, partPaid, owing)}
         segments={collectionSegments(
-          dashboard.collectedKobo,
-          dashboard.expectedKobo,
+          collectedKobo,
+          expectedKobo,
           dashboard.dueThisCycle,
         )}
       />

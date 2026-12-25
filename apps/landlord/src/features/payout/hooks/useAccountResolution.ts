@@ -82,7 +82,8 @@ export function useAccountResolution({
   );
   /** The save answered `ACCOUNT_NAME_MISMATCH`: show it in the status row. */
   const markMismatch = useCallback(
-    (accountName: string) => setResolution({ kind: "mismatch", accountName }),
+    (accountName: string, expectedName?: string) =>
+      setResolution({ kind: "mismatch", accountName, expectedName }),
     [],
   );
 

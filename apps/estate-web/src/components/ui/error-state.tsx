@@ -5,10 +5,12 @@ interface ErrorStateProps {
   /** What could not be loaded, as a sentence. */
   message: string;
   onRetry: () => void;
+  /** The platform's trace id of the failed request, for a support call. */
+  traceId?: string;
 }
 
 /** A region that could not be loaded: the reason and "Try again". */
-export const ErrorState = ({ message, onRetry }: ErrorStateProps) => (
+export const ErrorState = ({ message, onRetry, traceId }: ErrorStateProps) => (
   <div
     role="alert"
     className="flex flex-col items-center gap-3 px-5 py-10 text-center"
@@ -20,5 +22,10 @@ export const ErrorState = ({ message, onRetry }: ErrorStateProps) => (
     <Button variant="outline" dimension="md" onClick={onRetry}>
       Try again
     </Button>
+    {traceId ? (
+      <p className="font-figure text-tiny text-content-muted">
+        Reference {traceId}
+      </p>
+    ) : null}
   </div>
 );

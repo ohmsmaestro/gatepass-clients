@@ -137,9 +137,7 @@ export function KycScreen() {
   const hasNoAttemptsLeft = checkError?.code === "KYC_ATTEMPTS_EXCEEDED";
   const isProviderUnavailable = checkError?.code === "KYC_PROVIDER_UNAVAILABLE";
   const isMismatch = hasMismatch || checkError?.code === "KYC_MISMATCH";
-  const attemptsLeft =
-    checkError?.numberDetail("attemptsLeft") ??
-    checkError?.numberDetail("triesLeft");
+  const attemptsLeft = checkError?.numberDetail("attemptsLeft");
 
   let generalMessage: string | undefined;
   if (

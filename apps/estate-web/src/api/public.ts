@@ -65,7 +65,11 @@ const DESIGN_PREVIEW_HELP: PublicHelp = {
       value: "070042837277",
       hours: "7 am – 10 pm every day, emergencies 24/7",
     },
-    { kind: "EMAIL", label: "estates@gatepass.ng", value: "estates@gatepass.ng" },
+    {
+      kind: "EMAIL",
+      label: "estates@gatepass.ng",
+      value: "estates@gatepass.ng",
+    },
   ],
   helpCentreUrl: "https://gatepass.ng/help",
 };

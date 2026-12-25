@@ -20,7 +20,7 @@ export type RentStatusKey = "late" | "partPaid" | "due" | "paid";
 /** What the rows of 111 and 115 know about a unit's rent this cycle. */
 export interface UnitRentFacts {
   status: Schema<"LandlordUnitRentStatus">;
-  /** From the platform on 111; worked out from `dueOn` otherwise. */
+  /** From the platform, when the rent is overdue. */
   daysLate?: number;
   /** `YYYY-MM-DD`. */
   dueOn?: string;
@@ -51,10 +51,8 @@ const STATUS_KEYS: Record<Schema<"LandlordUnitRentStatus">, RentStatusKey> = {
   DUE_SOON: "due",
 };
 
-function lateText(rentFacts: UnitRentFacts, todayKey: string): string {
-  const daysLate =
-    rentFacts.daysLate ??
-    (rentFacts.dueOn ? daysBetweenDayKeys(rentFacts.dueOn, todayKey) : 0);
+function lateText(rentFacts: UnitRentFacts): string {
+  const daysLate = rentFacts.daysLate ?? 0;
   return daysLate > 0
     ? copy.rentStatus.daysLate(daysLate)
     : copy.rentStatus.late;
@@ -98,7 +96,7 @@ export function rentStatusPresentation(
     case "late":
       return {
         key,
-        statusText: lateText(rentFacts, todayKey),
+        statusText: lateText(rentFacts),
         statusTone: "deny",
         note: paidOfAmount,
         percentPaid,

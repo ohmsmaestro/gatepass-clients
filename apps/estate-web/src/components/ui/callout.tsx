@@ -13,6 +13,8 @@ interface CalloutProps {
   variant: CalloutVariant;
   children: ReactNode;
   className?: string;
+  /** Replaces the variant's icon, e.g. a lock on a privacy note. */
+  icon?: ComponentType<SVGProps<SVGSVGElement>>;
 }
 
 const CALLOUT_CLASSES: Record<CalloutVariant, string> = {
@@ -37,8 +39,13 @@ const CALLOUT_ICONS: Record<
  * note on 152 · Reset password. A danger or warning callout is announced
  * to screen readers when it appears.
  */
-export const Callout = ({ variant, children, className }: CalloutProps) => {
-  const CalloutIcon = CALLOUT_ICONS[variant];
+export const Callout = ({
+  variant,
+  children,
+  className,
+  icon,
+}: CalloutProps) => {
+  const CalloutIcon = icon ?? CALLOUT_ICONS[variant];
   const isUrgent = variant === "danger" || variant === "warning";
 
   return (

@@ -30,7 +30,9 @@ const RESTORE_TIMEOUT_MILLISECONDS = 5_000;
  * Decides whether a signed-in account still has set-up steps before the main
  * app (create a PIN, review a tenancy invite, …). Each app supplies its own.
  */
-export type OnboardingPolicy = (account: SessionAccount) => boolean;
+export type OnboardingPolicy = (
+  account: SessionAccount,
+) => boolean | Promise<boolean>;
 
 interface SessionRefresherOptions {
   /** API origin with the version prefix. */
@@ -214,7 +216,9 @@ export async function restoreSession({
       failedPinAttempts: await readStoredPinAttemptCount(),
     });
   }
-  const nextStatus: SessionStatus = needsOnboarding(account)
+  // The policy may ask the platform (the landlord app does); the access
+  // token and the account are in the store by now.
+  const nextStatus: SessionStatus = (await needsOnboarding(account))
     ? "onboarding"
     : "signedIn";
   useSessionStore.getState().setNeedsOnboarding(nextStatus === "onboarding");
@@ -273,7 +277,7 @@ export async function establishSession({
     .getState()
     .send({ type: "sessionStarted", hasPin: account.pinSet });
   await session.startSession(authSession, {
-    needsOnboarding: needsOnboarding(account),
+    needsOnboarding: await needsOnboarding(account),
   });
   return account;
 }

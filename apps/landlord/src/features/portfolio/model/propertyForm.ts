@@ -120,13 +120,12 @@ interface PropertyFiles {
 }
 
 /**
- * The create request. The design asks for a number of units and the
- * contract for unit ids, so the first `unitCount` unallocated units the
- * estate assigned are sent, in the order the platform lists them.
+ * The create request. The design asks for a number of units, so
+ * `unitCount` is sent and the platform takes that many of the units the
+ * estate assigned that are in no property yet, in label order.
  */
 export function createPropertyRequest(
   formValues: PropertyFormValues,
-  unallocatedUnitIds: readonly string[],
   files: PropertyFiles,
 ): Schema<"LandlordCreatePropertyRequest"> {
   return {
@@ -135,7 +134,7 @@ export function createPropertyRequest(
     street: formValues.street.trim(),
     areaLga: formValues.areaLga.trim(),
     state: formValues.state,
-    unitIds: unallocatedUnitIds.slice(0, formValues.unitCount),
+    unitCount: formValues.unitCount,
     unitNaming: formValues.unitNaming,
     ownershipProofFileId: files.ownershipProofFileId,
     photoFileIds: files.photoFileIds,

@@ -19,7 +19,9 @@ function minutesAgo(minutes: number): string {
 
 function daysAgo(days: number, minutes: number): string {
   return new Date(
-    Date.now() - days * MILLISECONDS_PER_DAY - minutes * MILLISECONDS_PER_MINUTE,
+    Date.now() -
+      days * MILLISECONDS_PER_DAY -
+      minutes * MILLISECONDS_PER_MINUTE,
   ).toISOString();
 }
 

@@ -11,10 +11,11 @@ export type Furnishing = Schema<"LandlordUnitListing">["furnishing"];
 export type RentFrequency = Schema<"LandlordRentFrequency">;
 export type InstalmentCountText = "2" | "3" | "4";
 export type OccupancyChoice = "VACANT" | "OCCUPIED";
-export type DiscoCode = keyof typeof copy.s116.discos;
+export type DiscoCode = Schema<"LandlordDisco">;
 
 /** Stepper limits of 116 (design script). */
 export const ROOM_LIMITS = {
+  bedrooms: { minimum: 0, maximum: 8 },
   bathrooms: { minimum: 1, maximum: 8 },
   toilets: { minimum: 1, maximum: 8 },
 } as const;
@@ -64,12 +65,15 @@ export const DISCO_OPTIONS: readonly { value: DiscoCode; label: string }[] = (
   label: copy.s116.discos[discoCode],
 }));
 
-/** The label of a DisCo code, or the code itself when it is not in the list. */
-export function discoLabel(discoCode: string): string {
-  return discoCode in copy.s116.discos
-    ? copy.s116.discos[discoCode as DiscoCode]
-    : discoCode;
+/** The name of an electricity distribution company. */
+export function discoLabel(discoCode: DiscoCode): string {
+  return copy.s116.discos[discoCode];
 }
+
+const DISCO_CODES = Object.keys(copy.s116.discos) as [
+  DiscoCode,
+  ...DiscoCode[],
+];
 
 const METER_DIGITS = /^\d{11,13}$/;
 
@@ -88,13 +92,18 @@ const optionalAmount = z
 
 /**
  * 116 · Add unit. Amounts are the text as typed (with thousands
- * separators); kobo are parsed from them for the request. Bedrooms are not
- * part of the form: the listing contract has no such field, the number
- * comes from the estate's record of the unit.
+ * separators); kobo are parsed from them for the request. Bedrooms start
+ * at the landlord's own number when the listing has one, otherwise at the
+ * estate's record of the unit.
  */
 export const unitListingFormSchema = z.object({
   displayName: z.string().trim().min(1, copy.s116.nameRequired),
   unitType: z.string().min(1, copy.s116.typeRequired),
+  bedrooms: z
+    .number()
+    .int()
+    .min(ROOM_LIMITS.bedrooms.minimum)
+    .max(ROOM_LIMITS.bedrooms.maximum),
   bathrooms: z.number().int().min(ROOM_LIMITS.bathrooms.minimum),
   toilets: z.number().int().min(ROOM_LIMITS.toilets.minimum),
   furnishing: z.enum(["UNFURNISHED", "SEMI_FURNISHED", "FURNISHED"]),
@@ -117,7 +126,8 @@ export const unitListingFormSchema = z.object({
         METER_DIGITS.test(digitsOf(enteredText)),
       copy.s116.meterInvalid,
     ),
-  disco: z.string(),
+  /** `null` while no company is chosen. */
+  disco: z.enum(DISCO_CODES).nullable(),
   waterMeter: z.string(),
   occupancy: z.enum(["VACANT", "OCCUPIED"]),
 });
@@ -132,15 +142,20 @@ function amountText(amountKobo: number | undefined): string {
 
 /**
  * The form for a unit: its saved listing when it has one, otherwise the
- * design's defaults with the estate's label as the name.
+ * design's defaults with the name the property gave it (the estate's label
+ * when it is in no property yet).
  */
 export function unitListingFormFromUnit(
   unit: Schema<"LandlordUnitDetail">,
 ): UnitListingFormValues {
   const { listing } = unit;
   return {
-    displayName: listing?.displayName ?? unit.label,
+    displayName: listing?.displayName ?? unit.displayName ?? unit.label,
     unitType: listing?.unitType ?? "",
+    bedrooms: Math.min(
+      ROOM_LIMITS.bedrooms.maximum,
+      listing?.bedrooms ?? unit.bedrooms,
+    ),
     bathrooms: listing?.bathrooms ?? 2,
     toilets: listing?.toilets ?? 3,
     furnishing: listing?.furnishing ?? "UNFURNISHED",
@@ -155,7 +170,7 @@ export function unitListingFormFromUnit(
       listing?.instalmentCount ?? 2,
     ) as InstalmentCountText,
     electricityMeter: formatMeterNumberInput(listing?.electricityMeterNo ?? ""),
-    disco: listing?.disco ?? "",
+    disco: listing?.disco ?? null,
     waterMeter: listing?.waterMeterNo ?? "",
     occupancy: unit.occupancy === "OCCUPIED" ? "OCCUPIED" : "VACANT",
   };
@@ -182,6 +197,7 @@ export function unitListingRequest(
   return {
     displayName: formValues.displayName.trim(),
     unitType: formValues.unitType,
+    bedrooms: formValues.bedrooms,
     bathrooms: formValues.bathrooms,
     toilets: formValues.toilets,
     furnishing: formValues.furnishing,
@@ -195,7 +211,7 @@ export function unitListingRequest(
     instalmentCount: Number(formValues.instalmentCount) as 2 | 3 | 4,
     electricityMeterNo:
       electricityDigits.length === 0 ? null : electricityDigits,
-    disco: optionalText(formValues.disco),
+    disco: formValues.disco,
     waterMeterNo: optionalText(formValues.waterMeter),
     photoFileIds,
   };
@@ -207,6 +223,8 @@ export const UNIT_LISTING_SERVER_FIELDS: Readonly<
 > = {
   displayName: "displayName",
   unitType: "unitType",
+  bedrooms: "bedrooms",
+  disco: "disco",
   rentKobo: "rent",
   serviceChargeKobo: "serviceCharge",
   depositKobo: "deposit",

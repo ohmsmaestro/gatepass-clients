@@ -21,6 +21,7 @@ import { Spinner } from "@/components/ui/loader";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { ACCOUNT_NUMBER_LENGTH, estateAccountSchema } from "@/schema/estate";
+import { readErrorText } from "@/utils/functions/api-error";
 
 const FORM_ID = "estate-account-form";
 const ACCOUNT_NOT_FOUND_MESSAGE = "We couldn’t find that account.";
@@ -36,6 +37,8 @@ interface EstateAccountModalProps {
   isOpen: boolean;
   /** The residents’ association the account name must match. */
   associationName: string;
+  /** The estate already has an account, so saving replaces it. */
+  isReplacing: boolean;
   onClose: () => void;
   onSaved: (settlementAccount: SettlementAccountResponse) => void;
 }
@@ -47,6 +50,7 @@ interface EstateAccountModalProps {
  */
 const EstateAccountModal = ({
   isOpen,
+  isReplacing,
   associationName,
   onClose,
   onSaved,
@@ -76,7 +80,8 @@ const EstateAccountModal = ({
         if (error.code === "ACCOUNT_NAME_MISMATCH") {
           setAccountLookup({
             state: "failed",
-            message: `The account name doesn’t match ${associationName}.`,
+            // The platform names what it compared against (`expectedName`).
+            message: `The account name doesn’t match ${readErrorText(error, "expectedName") ?? associationName}.`,
           });
           return;
         }
@@ -142,7 +147,9 @@ const EstateAccountModal = ({
     <Modal
       isOpen={isOpen}
       onClose={closeModal}
-      title="Change the estate account"
+      title={
+        isReplacing ? "Change the estate account" : "Add the estate account"
+      }
       description="Service charge and levies settle here the next business day."
       dimensions="xl"
       footer={
@@ -252,10 +259,12 @@ const EstateAccountModal = ({
           ) : null}
         </div>
 
-        <Callout variant="warning">
-          Settlements pause for 24 hours after a change. All estate managers are
-          told.
-        </Callout>
+        {isReplacing ? (
+          <Callout variant="warning">
+            Settlements pause for 24 hours after a change. All estate managers
+            are told.
+          </Callout>
+        ) : null}
       </form>
     </Modal>
   );

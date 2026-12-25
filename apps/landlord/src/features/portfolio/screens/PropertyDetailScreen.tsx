@@ -42,7 +42,6 @@ import { useCan } from "../../../shared/access/can";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
-import { useTenantInvites } from "../../tenancy";
 import { HeroAmount } from "../components/HeroAmount";
 import { TabScreenFrame } from "../components/TabScreenFrame";
 import { UnitCodeTile } from "../components/UnitCodeTile";
@@ -84,7 +83,6 @@ export function PropertyDetailScreen() {
   const canManageTeam = useCan("team.manage");
 
   const propertyQuery = usePropertyDetail(propertyId);
-  const invitesQuery = useTenantInvites();
   const cycleKey = useCollectionCycle({ isEnabled: canSeeMoney });
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
 
@@ -98,9 +96,7 @@ export function PropertyDetailScreen() {
 
   const refresh = () => {
     setIsPullRefreshing(true);
-    void Promise.all([propertyQuery.refetch(), invitesQuery.refetch()]).finally(
-      () => setIsPullRefreshing(false),
-    );
+    void propertyQuery.refetch().finally(() => setIsPullRefreshing(false));
   };
 
   const property = propertyQuery.data;
@@ -154,11 +150,6 @@ export function PropertyDetailScreen() {
   const expectedKobo = property.expectedKobo ?? 0;
   const collectedPercent = percentOf(collectedKobo, expectedKobo);
   const cycleLabel = cycleKey ? formatCycleLabel(cycleKey) : null;
-  const unitIdsWithWaitingInvite = new Set(
-    (invitesQuery.data ?? [])
-      .filter((invite) => invite.status === "WAITING")
-      .map((invite) => invite.unitId),
-  );
 
   const actions: QuickAction[] = [];
   if (canManageProperty) {
@@ -263,7 +254,7 @@ export function PropertyDetailScreen() {
           )
         : copy.s115.vacantUnitNoRent(bedrooms);
     const tile = <UnitCodeTile code={unit.code} tone="vacant" />;
-    if (unitIdsWithWaitingInvite.has(unit.unitId)) {
+    if (unit.invitePending === true) {
       return (
         <ListRow
           key={unit.unitId}

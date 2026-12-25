@@ -25,6 +25,8 @@ export const tenantInvitesCopy = {
     noVacantUnitsWithTerms:
       "No vacant units with terms. Ask the landlord to set the rent first.",
     addUnit: "Add unit",
+    // Proposed: a field the platform refused without its own words.
+    fieldInvalid: "Check this and try again.",
 
     tenantSection: "Tenant",
     firstNameLabel: "First name",

@@ -292,6 +292,7 @@ const SettingsEstate = () => {
       <EstateAccountModal
         isOpen={canEdit && modal.value === ACCOUNT_MODAL}
         associationName={estateProfile?.associationName ?? "the association"}
+        isReplacing={Boolean(settlementAccount?.account)}
         onClose={modal.close}
         onSaved={(updatedSettlementAccount) => {
           setSavedSettlementAccount(updatedSettlementAccount);

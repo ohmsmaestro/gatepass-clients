@@ -6,22 +6,18 @@ import {
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
 
-interface DashboardQueryOptions {
-  /** Off for a caretaker without "sees the ledger": the request is never made. */
-  isEnabled: boolean;
-}
-
 /**
  * `GET /landlord/dashboard`: the current cycle's collections, the "Needs
- * you" queue and the units due this cycle. Landlord, or a caretaker who
- * sees the ledger.
+ * you" queue and the units due this cycle. Everyone who acts for the
+ * landlord may ask; `moneyVisible` is false for a caretaker who does not
+ * see the ledger, and the amounts are then left out.
  */
-export function useDashboard({ isEnabled }: DashboardQueryOptions) {
+export function useDashboard() {
   const apiClient = useApiClient();
   const landlordProfileId = useLandlordProfileId();
   return useQuery({
     queryKey: queryKeys.dashboard(landlordProfileId ?? ""),
-    enabled: isEnabled && landlordProfileId !== null,
+    enabled: landlordProfileId !== null,
     queryFn: async () => {
       const { data: dashboard } = await apiClient.GET("/landlord/dashboard", {
         params: { header: requireLandlordProfileHeader(landlordProfileId) },

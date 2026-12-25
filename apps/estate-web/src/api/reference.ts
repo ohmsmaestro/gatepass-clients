@@ -16,40 +16,44 @@ import type {
  * People & units or Money; writes follow `x-roles` in the contract.
  */
 
+/* Design preview: six streets ("86 units on 6 streets", 181 · Houses &
+   units). The artboards name Palm Avenue, Oak Close and Cedar Road. */
+
+function previewStreet(
+  streetNumber: number,
+  name: string,
+  units: number,
+): Street {
+  return {
+    id: `00000000-0000-4000-8000-0000000051a${streetNumber}`,
+    name,
+    units,
+    version: 1,
+  };
+}
+
 const PREVIEW_STREETS: Street[] = [
-  {
-    id: "00000000-0000-4000-8000-0000000051a1",
-    name: "Palm Avenue",
-    units: 38,
-    version: 1,
-  },
-  {
-    id: "00000000-0000-4000-8000-0000000051a2",
-    name: "Coconut Close",
-    units: 26,
-    version: 1,
-  },
-  {
-    id: "00000000-0000-4000-8000-0000000051a3",
-    name: "Hibiscus Way",
-    units: 22,
-    version: 1,
-  },
+  previewStreet(1, "Palm Avenue", 24),
+  previewStreet(2, "Oak Close", 34),
+  previewStreet(3, "Cedar Road", 10),
+  previewStreet(4, "Coconut Close", 8),
+  previewStreet(5, "Hibiscus Way", 6),
+  previewStreet(6, "Mango Drive", 4),
 ];
 
+function previewBlock(blockLetter: string, blockNumber: number): Block {
+  return {
+    id: `00000000-0000-4000-8000-0000000b10c${blockNumber}`,
+    name: `Block ${blockLetter}`,
+    units: 8,
+    version: 1,
+  };
+}
+
 const PREVIEW_BLOCKS: Block[] = [
-  {
-    id: "00000000-0000-4000-8000-0000000b10c1",
-    name: "Block A",
-    units: 8,
-    version: 1,
-  },
-  {
-    id: "00000000-0000-4000-8000-0000000b10c2",
-    name: "Block B",
-    units: 8,
-    version: 1,
-  },
+  previewBlock("A", 1),
+  previewBlock("B", 2),
+  previewBlock("C", 3),
 ];
 
 const PREVIEW_SERVICE_CHARGE_BANDS: ServiceChargeBand[] = [
@@ -71,13 +75,60 @@ const PREVIEW_SERVICE_CHARGE_BANDS: ServiceChargeBand[] = [
   },
 ];
 
+function sameName(firstName: string, secondName: string): boolean {
+  return firstName.trim().toLowerCase() === secondName.trim().toLowerCase();
+}
+
+/** Design preview: the street with this name, added when it is new. */
+export function previewStreetNamed(streetName: string): Street {
+  const existingStreet = PREVIEW_STREETS.find((street) =>
+    sameName(street.name, streetName),
+  );
+  if (existingStreet) {
+    return existingStreet;
+  }
+  const addedStreet = previewStreet(
+    PREVIEW_STREETS.length + 1,
+    streetName.trim(),
+    0,
+  );
+  PREVIEW_STREETS.push(addedStreet);
+  return addedStreet;
+}
+
+/** Design preview: the block with this name, added when it is new. */
+export function previewBlockNamed(blockName: string): Block {
+  const existingBlock = PREVIEW_BLOCKS.find((block) =>
+    sameName(block.name, blockName),
+  );
+  if (existingBlock) {
+    return existingBlock;
+  }
+  const addedBlock: Block = {
+    id: `00000000-0000-4000-8000-0000000b10c${PREVIEW_BLOCKS.length + 1}`,
+    name: blockName.trim(),
+    units: 0,
+    version: 1,
+  };
+  PREVIEW_BLOCKS.push(addedBlock);
+  return addedBlock;
+}
+
+export function findPreviewStreet(streetId: string): Street | undefined {
+  return PREVIEW_STREETS.find((street) => street.id === streetId);
+}
+
+export function findPreviewBand(bandId: string): ServiceChargeBand | undefined {
+  return PREVIEW_SERVICE_CHARGE_BANDS.find((band) => band.id === bandId);
+}
+
 function versionHeaders(version: number) {
   return { headers: { "If-Match": String(version) } };
 }
 
 function getStreetsApi() {
   if (IS_DESIGN_PREVIEW) {
-    return designPreviewResponse(PREVIEW_STREETS);
+    return designPreviewResponse([...PREVIEW_STREETS]);
   }
   return handleRequest<Street[]>(() => clientRequest().get("estate/streets"));
 }
@@ -103,7 +154,7 @@ function updateStreetApi({
 
 function getBlocksApi() {
   if (IS_DESIGN_PREVIEW) {
-    return designPreviewResponse(PREVIEW_BLOCKS);
+    return designPreviewResponse([...PREVIEW_BLOCKS]);
   }
   return handleRequest<Block[]>(() => clientRequest().get("estate/blocks"));
 }

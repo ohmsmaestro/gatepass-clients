@@ -94,6 +94,22 @@ export class AppError extends Error {
     return this.details.find((errorDetail) => errorDetail.field === fieldName)
       ?.issue;
   }
+
+  /**
+   * The sentence a `VALIDATION_FAILED` answer gives for one request field,
+   * written to be shown under that field, if the field is listed.
+   */
+  fieldMessage(fieldName: string): string | undefined {
+    if (this.code !== "VALIDATION_FAILED") {
+      return undefined;
+    }
+    const message = this.details.find(
+      (errorDetail) => errorDetail.field === fieldName,
+    )?.message;
+    return typeof message === "string" && message.length > 0
+      ? message
+      : undefined;
+  }
 }
 
 function isErrorEnvelope(body: unknown): body is ApiErrorEnvelope {

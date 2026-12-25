@@ -7,13 +7,10 @@ import { copy } from "../../../shared/copy/en";
 type UnitSummary = Schema<"LandlordUnitSummary">;
 
 /** Second line of a unit in the picker: "Vacant · ₦1,800,000 / year". */
-export function inviteUnitSummaryLine(
-  unit: UnitSummary,
-  bedrooms?: number,
-): string {
+export function inviteUnitSummaryLine(unit: UnitSummary): string {
   return [
     copy.s119.vacant,
-    bedrooms === undefined ? null : copy.labels.bedrooms(bedrooms),
+    unit.bedrooms === undefined ? null : copy.labels.bedrooms(unit.bedrooms),
     unit.listing
       ? formatRent(unit.listing.rentKobo, unit.listing.rentFrequency, "slash")
       : copy.s119.noTermsYet,
@@ -78,7 +75,9 @@ export function InviteTenantUnitPickerSheet({
             >
               <View style={styles.text}>
                 <AppText weight="semiBold">
-                  {copy.s119.unitValue(unit.displayName, unit.propertyName)}
+                  {unit.propertyName
+                    ? copy.s119.unitValue(unit.displayName, unit.propertyName)
+                    : unit.displayName}
                 </AppText>
                 <AppText variant="bodySmall" tone="secondary">
                   {inviteUnitSummaryLine(unit)}

@@ -33,10 +33,8 @@ export function PropertyCard({
   const unitCount = property.unitCount ?? 0;
   const occupiedCount = property.occupiedCount ?? 0;
   const vacantCount = Math.max(0, unitCount - occupiedCount);
-  const owingKobo =
-    property.expectedKobo === undefined || property.collectedKobo === undefined
-      ? null
-      : Math.max(0, property.expectedKobo - property.collectedKobo);
+  // Arrears as the platform counts them; left out for a role without money.
+  const owingKobo = property.owingKobo ?? null;
   return (
     <Pressable
       accessibilityRole="button"

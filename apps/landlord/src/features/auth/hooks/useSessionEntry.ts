@@ -2,7 +2,7 @@ import { AppError, type Schema } from "@gatepass/api-client";
 import { establishSession, useApiClient } from "@gatepass/mobile-shell";
 import { useCallback } from "react";
 import { resolveLandlordContext } from "../../../shared/bootstrap/landlordContext";
-import { landlordNeedsOnboarding } from "../../../shared/bootstrap/onboardingProgress";
+import { createLandlordOnboardingPolicy } from "../../../shared/bootstrap/onboardingProgress";
 import { usePendingInviteStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
 
@@ -77,7 +77,7 @@ export function useSessionEntry() {
         apiClient,
         authSession: { ...authSession, memberships },
         pinSet: options?.pinSet,
-        needsOnboarding: landlordNeedsOnboarding,
+        needsOnboarding: createLandlordOnboardingPolicy(apiClient),
       });
     },
     [apiClient],

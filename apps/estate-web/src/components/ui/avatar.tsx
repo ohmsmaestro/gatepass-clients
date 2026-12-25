@@ -1,5 +1,6 @@
 import classNames from "classnames";
 import { initialsOf } from "@/utils/functions/format";
+import { type StatusTone, toneClasses } from "@/utils/functions/status";
 
 interface AvatarProps {
   name: string;
@@ -7,6 +8,8 @@ interface AvatarProps {
   /** `tile` is the rounded square used for estates. */
   variant?: "circle" | "tile";
   photoUrl?: string;
+  /** Tint of a circle avatar, e.g. purple for staff; green when left out. */
+  tone?: StatusTone;
   className?: string;
 }
 
@@ -16,12 +19,16 @@ export const Avatar = ({
   dimension = "sm",
   variant = "circle",
   photoUrl,
+  tone,
   className,
 }: AvatarProps) => {
   const avatarClasses = classNames(
     "inline-flex shrink-0 items-center justify-center overflow-hidden font-semibold",
     variant === "circle"
-      ? "rounded-pill bg-primary-100 text-primary-600"
+      ? [
+          "rounded-pill",
+          tone ? toneClasses(tone) : "bg-primary-100 text-primary-600",
+        ]
       : "rounded bg-night text-lime",
     {
       "h-6 w-6 text-tiny": dimension === "xs",

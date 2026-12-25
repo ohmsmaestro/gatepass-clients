@@ -148,8 +148,12 @@ export function createSessionStore(storage: SecureStorage = secureStorage) {
             tenancy.tenancyId === currentTenancyId &&
             tenancy.status !== "INVITED",
         ) ||
+          // A removed member keeps the row (status REMOVED) but has left the
+          // home: the platform refuses that tenancy from then on.
           memberships.householdOf.some(
-            (household) => household.tenancyId === currentTenancyId,
+            (household) =>
+              household.tenancyId === currentTenancyId &&
+              household.status !== "REMOVED",
           ));
       return isStillMember
         ? currentTenancyId

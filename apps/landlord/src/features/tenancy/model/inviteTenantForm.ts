@@ -130,9 +130,8 @@ export const INVITE_PAYMENT_PLAN_OPTIONS: readonly {
 ];
 
 /**
- * The default terms of the chosen unit, from the unit list and, once it
- * has loaded, the unit's full listing (fees and the instalment rule are
- * only there).
+ * The default terms of the chosen unit, as the unit list carries them
+ * (rent, charges, fees and the instalment rule).
  */
 export interface InviteUnitTerms {
   rentKobo: number;
@@ -141,41 +140,27 @@ export interface InviteUnitTerms {
   depositKobo: number;
   agencyFeeKobo: number;
   legalFeeKobo: number;
-  /** `null` until the full listing has loaded. */
-  instalmentsAllowed: boolean | null;
+  instalmentsAllowed: boolean;
   instalmentCount: number;
 }
 
 /** The terms of a unit, or `null` when its rent has not been set. */
 export function inviteUnitTerms(
-  listingSummary: Schema<"LandlordListingSummary"> | undefined,
-  fullListing: Schema<"LandlordUnitListing"> | null | undefined,
+  listingSummary: Schema<"LandlordListingSummary"> | null | undefined,
 ): InviteUnitTerms | null {
-  if (fullListing?.rentKobo !== undefined) {
-    return {
-      rentKobo: fullListing.rentKobo,
-      frequency: fullListing.rentFrequency,
-      serviceChargeKobo: fullListing.serviceChargeKobo ?? 0,
-      depositKobo: fullListing.depositKobo ?? 0,
-      agencyFeeKobo: fullListing.agencyFeeKobo ?? 0,
-      legalFeeKobo: fullListing.legalFeeKobo ?? 0,
-      instalmentsAllowed: fullListing.instalmentsAllowed,
-      instalmentCount: fullListing.instalmentCount,
-    };
+  if (!listingSummary) {
+    return null;
   }
-  if (listingSummary) {
-    return {
-      rentKobo: listingSummary.rentKobo,
-      frequency: listingSummary.rentFrequency,
-      serviceChargeKobo: listingSummary.serviceChargeKobo,
-      depositKobo: listingSummary.depositKobo,
-      agencyFeeKobo: 0,
-      legalFeeKobo: 0,
-      instalmentsAllowed: null,
-      instalmentCount: DEFAULT_INSTALMENT_COUNT,
-    };
-  }
-  return null;
+  return {
+    rentKobo: listingSummary.rentKobo,
+    frequency: listingSummary.rentFrequency,
+    serviceChargeKobo: listingSummary.serviceChargeKobo,
+    depositKobo: listingSummary.depositKobo,
+    agencyFeeKobo: listingSummary.agencyFeeKobo ?? 0,
+    legalFeeKobo: listingSummary.legalFeeKobo ?? 0,
+    instalmentsAllowed: listingSummary.instalmentsAllowed ?? false,
+    instalmentCount: listingSummary.instalmentCount ?? DEFAULT_INSTALMENT_COUNT,
+  };
 }
 
 /** An amount in kobo as the text of an amount field; zero leaves it empty. */
@@ -213,7 +198,7 @@ export function canPayInInstalments(
   unitTerms: InviteUnitTerms | null,
   frequency: InviteRentFrequency,
 ): boolean {
-  return frequency === "YEARLY" && unitTerms?.instalmentsAllowed !== false;
+  return frequency === "YEARLY" && (unitTerms?.instalmentsAllowed ?? true);
 }
 
 /**
@@ -269,7 +254,7 @@ export function instalmentScheduleSentence(
 /**
  * The request of `POST /landlord/tenant-invites` from valid form values.
  * The combined agency / legal fee is split back as the unit has it when it
- * was not changed, otherwise it is sent as the agency fee.
+ * was not changed, otherwise it is sent as the one `agencyLegalFeeKobo`.
  */
 export function buildInviteRequest(
   formValues: InviteTenantFormValues,
@@ -308,8 +293,12 @@ export function buildInviteRequest(
     firstPaymentDue: formValues.firstPaymentDue,
     depositKobo: parseNairaInput(formValues.depositAmount) ?? 0,
     serviceChargeKobo: parseNairaInput(formValues.serviceChargeAmount) ?? 0,
-    agencyFeeKobo: isFeeUnchanged ? unitTerms.agencyFeeKobo : combinedFeeKobo,
-    legalFeeKobo: isFeeUnchanged ? unitTerms.legalFeeKobo : 0,
+    ...(isFeeUnchanged
+      ? {
+          agencyFeeKobo: unitTerms.agencyFeeKobo,
+          legalFeeKobo: unitTerms.legalFeeKobo,
+        }
+      : { agencyLegalFeeKobo: combinedFeeKobo }),
     ...(agreementFileId ? { agreementFileId } : {}),
     shareEstateRules: formValues.shareEstateRules,
     alreadyPaidCurrentPeriod: formValues.alreadyPaidCurrentPeriod,
@@ -336,4 +325,5 @@ export const INVITE_REQUEST_FIELDS: Readonly<
   serviceChargeKobo: "serviceChargeAmount",
   agencyFeeKobo: "agencyLegalFeeAmount",
   legalFeeKobo: "agencyLegalFeeAmount",
+  agencyLegalFeeKobo: "agencyLegalFeeAmount",
 };

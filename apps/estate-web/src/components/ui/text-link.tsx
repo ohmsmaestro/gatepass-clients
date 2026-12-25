@@ -12,6 +12,23 @@ export const TextLink = ({ className, children, ...otherProps }: LinkProps) => (
   </Link>
 );
 
+const RECORD_LINK_CLASSES =
+  "rounded-xs font-semibold text-content hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+
+/**
+ * The design's ink 600-weight link on a record's name in a table or list
+ * ("House 12", "Emeka Okafor"): it opens the record.
+ */
+export const RecordLink = ({
+  className,
+  children,
+  ...otherProps
+}: LinkProps) => (
+  <Link className={classNames(RECORD_LINK_CLASSES, className)} {...otherProps}>
+    {children}
+  </Link>
+);
+
 /** The same link drawn on a button, for an action inside a sentence. */
 export const TextButton = ({
   className,

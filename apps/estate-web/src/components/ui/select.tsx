@@ -19,6 +19,9 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
   isLabelHidden?: boolean;
   isRequired?: boolean;
+  /** Shows the grey "optional" tag after the label. */
+  isOptional?: boolean;
+  helperText?: string;
 }
 
 /** Native select with the design's chevron; same height and focus as `Input`. */
@@ -31,6 +34,8 @@ export const Select = ({
   label,
   isLabelHidden = false,
   isRequired = false,
+  isOptional = false,
+  helperText,
   children,
   ...otherProps
 }: SelectProps) => {
@@ -40,7 +45,12 @@ export const Select = ({
     <div className={className}>
       {label ? (
         <div className={classNames(isLabelHidden && "sr-only")}>
-          <FieldLabel htmlFor={id} label={label} isRequired={isRequired} />
+          <FieldLabel
+            htmlFor={id}
+            label={label}
+            isRequired={isRequired}
+            isOptional={isOptional}
+          />
         </div>
       ) : null}
       <div
@@ -50,7 +60,13 @@ export const Select = ({
           id={id}
           required={isRequired}
           aria-invalid={hasError}
-          aria-describedby={error ? `${id}-error-description` : undefined}
+          aria-describedby={
+            error
+              ? `${id}-error-description`
+              : helperText
+                ? `${id}-helper-text`
+                : undefined
+          }
           className={classNames(
             FIELD_BASE_CLASSES,
             fieldStateClasses(hasError),
@@ -72,6 +88,13 @@ export const Select = ({
           className="mt-1.5 text-sm text-danger-fg"
         >
           {error}
+        </p>
+      ) : helperText ? (
+        <p
+          id={`${id}-helper-text`}
+          className="mt-1.5 text-sm text-content-muted"
+        >
+          {helperText}
         </p>
       ) : null}
     </div>

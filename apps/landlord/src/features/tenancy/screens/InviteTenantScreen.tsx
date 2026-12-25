@@ -60,7 +60,7 @@ import {
   type AcceptedFileKind,
   useFileUploads,
 } from "../../../shared/uploads/useFileUploads";
-import { useUnitDetail, useUnitList } from "../../portfolio";
+import { useUnitList } from "../../portfolio";
 import {
   InviteTenantUnitPickerSheet,
   inviteUnitSummaryLine,
@@ -145,18 +145,15 @@ export function InviteTenantScreen() {
   const units = useMemo(
     () =>
       (unitsQuery.data ?? []).filter(
-        (unit) => canEditTerms || unit.listing !== undefined,
+        (unit) => canEditTerms || Boolean(unit.listing),
       ),
     [unitsQuery.data, canEditTerms],
   );
   const selectedUnit = units.find((unit) => unit.unitId === unitId);
-  // The full listing has the fees, the instalment rule and the bedrooms.
-  const unitDetailQuery = useUnitDetail(unitId === "" ? null : unitId);
-  const unitDetail =
-    unitDetailQuery.data?.unitId === unitId ? unitDetailQuery.data : undefined;
+  // The unit list carries the fees, the instalment rule and the bedrooms.
   const unitTerms = useMemo(
-    () => inviteUnitTerms(selectedUnit?.listing, unitDetail?.listing),
-    [selectedUnit?.listing, unitDetail?.listing],
+    () => inviteUnitTerms(selectedUnit?.listing),
+    [selectedUnit?.listing],
   );
   const areInstalmentsAvailable =
     canEditTerms && canPayInInstalments(unitTerms, frequency);
@@ -189,7 +186,7 @@ export function InviteTenantScreen() {
       shouldValidate: true,
     });
     setValue("paymentPlan", "FULL");
-    applyUnitTerms(inviteUnitTerms(unit.listing, undefined));
+    applyUnitTerms(inviteUnitTerms(unit.listing));
   }
 
   // The unit named by the route is chosen once the list has loaded.
@@ -202,32 +199,9 @@ export function InviteTenantScreen() {
     if (requestedUnit) {
       hasPreselectedUnit.current = true;
       setValue("unitId", requestedUnit.unitId, { shouldValidate: true });
-      applyUnitTerms(inviteUnitTerms(requestedUnit.listing, undefined));
+      applyUnitTerms(inviteUnitTerms(requestedUnit.listing));
     }
   }, [units, requestedUnitId, setValue, applyUnitTerms]);
-
-  // The unit's two fees arrive with the full listing: fill the combined
-  // field once per unit, unless it was typed into already.
-  const feeFilledForUnitId = useRef<string | null>(null);
-  useEffect(() => {
-    const fullListing = unitDetail?.listing;
-    if (!fullListing || feeFilledForUnitId.current === unitId) {
-      return;
-    }
-    feeFilledForUnitId.current = unitId;
-    const listingTerms = inviteUnitTerms(undefined, fullListing);
-    if (listingTerms !== null && !formState.dirtyFields.agencyLegalFeeAmount) {
-      setValue(
-        "agencyLegalFeeAmount",
-        termFieldsFromUnit(listingTerms).agencyLegalFeeAmount,
-      );
-    }
-  }, [
-    unitDetail,
-    unitId,
-    setValue,
-    formState.dirtyFields.agencyLegalFeeAmount,
-  ]);
 
   // Instalments switched off by the unit or the frequency: back to full.
   useEffect(() => {
@@ -257,7 +231,7 @@ export function InviteTenantScreen() {
     formState.isDirty,
   );
   const openFallback = useCallback(() => {
-    if (selectedUnit) {
+    if (selectedUnit?.propertyId) {
       destinations.openPropertyDetail({ propertyId: selectedUnit.propertyId });
     } else {
       destinations.openProperties();
@@ -276,8 +250,8 @@ export function InviteTenantScreen() {
           navigation.replace("TenantInvited", {
             firstName: invite.firstName,
             unitName: selectedUnit?.displayName ?? "",
-            propertyId: selectedUnit?.propertyId,
-            propertyName: selectedUnit?.propertyName,
+            propertyId: selectedUnit?.propertyId ?? undefined,
+            propertyName: selectedUnit?.propertyName ?? undefined,
             inviteCode: createdInvite.invite.code,
             expiresAt: createdInvite.invite.expiresAt,
           });
@@ -314,7 +288,12 @@ export function InviteTenantScreen() {
                 const issue = error.fieldIssue(requestField);
                 if (issue !== undefined) {
                   hasFieldIssue = true;
-                  setError(formField, { type: "server", message: issue });
+                  setError(formField, {
+                    type: "server",
+                    message:
+                      error.fieldMessage(requestField) ??
+                      copy.s119.fieldInvalid,
+                  });
                 }
               }
               if (!hasFieldIssue) {
@@ -462,15 +441,13 @@ export function InviteTenantScreen() {
             selectedUnit
               ? copy.s119.unitValue(
                   selectedUnit.displayName,
-                  selectedUnit.propertyName,
+                  selectedUnit.propertyName ?? "",
                 )
               : undefined
           }
           placeholder={copy.s119.unitPlaceholder}
           detail={
-            selectedUnit
-              ? inviteUnitSummaryLine(selectedUnit, unitDetail?.bedrooms)
-              : undefined
+            selectedUnit ? inviteUnitSummaryLine(selectedUnit) : undefined
           }
           isDisabled={isSending}
           error={errors.unitId?.message}
@@ -829,7 +806,7 @@ export function InviteTenantScreen() {
               {selectedUnit
                 ? copy.s119.previewUnit(
                     selectedUnit.displayName,
-                    selectedUnit.propertyName,
+                    selectedUnit.propertyName ?? "",
                   )
                 : copy.s119.previewUnitPending}
             </MessageBubbleStrong>

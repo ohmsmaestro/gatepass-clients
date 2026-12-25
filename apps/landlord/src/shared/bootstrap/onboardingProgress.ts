@@ -1,24 +1,49 @@
-import { type SessionAccount, useSessionStore } from "@gatepass/mobile-shell";
+import type { GatepassApiClient, Schema } from "@gatepass/api-client";
+import {
+  type OnboardingPolicy,
+  type SessionAccount,
+  useSessionStore,
+} from "@gatepass/mobile-shell";
 import { useCallback } from "react";
 import { useLandlordNavigation } from "../../navigation/types";
+import { resolveLandlordContext } from "./landlordContext";
+import { loadOnboardingFacts, onboardingFactsFor } from "./onboardingFacts";
 import {
   type OnboardingStepRoute,
   nextOnboardingStep,
 } from "./onboardingSteps";
 import { usePendingNavigationStore } from "./pendingNavigation";
 
+/** The last `GET /landlord/onboarding` answer for the landlord of these memberships. */
+function knownOnboardingFacts(memberships: Schema<"AuthMemberships">) {
+  const landlordContext = resolveLandlordContext(memberships);
+  return landlordContext?.role === "LANDLORD"
+    ? onboardingFactsFor(landlordContext.landlordProfileId)
+    : null;
+}
+
 /**
- * The landlord app's onboarding policy for the shared session functions.
- * An account without a landlord context also stays out of the main app;
- * the root navigator shows it the "no landlord account" notice.
+ * The landlord app's onboarding policy for the shared session functions:
+ * reads `GET /landlord/onboarding` for a landlord, then decides. An account
+ * without a landlord context also stays out of the main app; the root
+ * navigator shows it the "no landlord account" notice.
  */
-export function landlordNeedsOnboarding(account: SessionAccount): boolean {
-  return (
-    nextOnboardingStep({
-      pinSet: account.pinSet,
-      memberships: account.memberships,
-    }) !== null
-  );
+export function createLandlordOnboardingPolicy(
+  apiClient: GatepassApiClient,
+): OnboardingPolicy {
+  return async (account: SessionAccount) => {
+    const onboarding = await loadOnboardingFacts(
+      apiClient,
+      account.memberships,
+    );
+    return (
+      nextOnboardingStep({
+        pinSet: account.pinSet,
+        memberships: account.memberships,
+        onboarding: onboarding ?? knownOnboardingFacts(account.memberships),
+      }) !== null
+    );
+  };
 }
 
 /** The step the signed-in account is at right now, from the session store. */
@@ -30,6 +55,7 @@ export function currentOnboardingStep(): OnboardingStepRoute | null {
   const nextStep = nextOnboardingStep({
     pinSet: session.pinSet,
     memberships: session.memberships,
+    onboarding: knownOnboardingFacts(session.memberships),
   });
   return nextStep === "NoLandlordAccess" ? null : nextStep;
 }

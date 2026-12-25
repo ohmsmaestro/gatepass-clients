@@ -3549,7 +3549,7 @@ export interface paths {
          * Dashboard aggregate
          * @description Collection for the cycle, unit counts, next payout, items that need the landlord and units due this cycle (item shapes in section 7.4.1).
          *
-         *     Auth: Landlord / Caretaker[SEE_LEDGER].
+         *     Auth: Landlord / Caretaker (without `SEE_LEDGER` the answer carries no amounts: `moneyVisible` is false).
          *
          *     Screens: 111 · Landlord dashboard (Landlord.dc.html)
          */
@@ -6470,6 +6470,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/estate/landlords/{id}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add units to a landlord who has joined
+         * @description Puts further units of the estate on a landlord who already has an account. No invite is sent: the units appear at once in the landlord's `GET /landlord/assigned-units` and the landlord puts them in a property. A unit that is already this landlord's stays as it is, so a repeat is harmless. Additive to `POST /estate/landlord-invites`, which stays the way to bring in a landlord who has not joined.
+         *
+         *     Auth: Console[PEOPLE].
+         *
+         *     Screens: 181 · Houses & units — add a unit (WebUnits.dc.html); 186 · Emeka Okafor — landlord detail (WebLandlordDetail.dc.html).
+         */
+        post: operations["estateAssignLandlordUnits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/estate/landlord-invites": {
         parameters: {
             query?: never;
@@ -8104,9 +8128,9 @@ export interface components {
          */
         AuthSignupCompleteRequest: {
             signupToken: string;
-            /** @description Required for LANDLORD and CARETAKER invites. */
+            /** @description Optional. Left out, the first name on the invite is used. */
             firstName?: string;
-            /** @description Required for LANDLORD and CARETAKER invites. */
+            /** @description Optional. Left out, the last name on the invite is used. */
             lastName?: string;
             middleName?: string;
             /** Format: email */
@@ -9255,7 +9279,7 @@ export interface components {
          * @description ISO-8601 UTC with Z.
          */
         Timestamp: string;
-        /** @description One entry of `error.details`, which is always an array (empty when the code has nothing to add). `VALIDATION_FAILED` sends one entry per field: `field` (request path such as `device.installId`), `issue` (a stable code such as `NOT_BLANK`, `PATTERN`, `EMAIL`, `EXPIRED`) and, for most issues, `message` (plain English, safe to show under the field). Every other code sends at most one entry whose keys are named by the operation: `triesLeft` (integer), `lockedUntil` and `resendAt` (Timestamp), `retryAfterSeconds` (integer; every 429 that has it also sends the `Retry-After` header with the same value), `rules` and `types` (arrays of names). */
+        /** @description One entry of `error.details`, which is always an array (empty when the code has nothing to add). `VALIDATION_FAILED` sends one entry per field: `field` (request path such as `device.installId`), `issue` (a stable code such as `NOT_BLANK`, `PATTERN`, `EMAIL`, `EXPIRED`) and `message` (plain English, safe to show under the field; always present on `VALIDATION_FAILED`). Every other code sends at most one entry whose keys are named by the operation: `triesLeft` (integer), `lockedUntil` and `resendAt` (Timestamp), `retryAfterSeconds` (integer; every 429 that has it also sends the `Retry-After` header with the same value), `rules` and `types` (arrays of names). */
         ErrorDetail: {
             field?: string;
             issue?: string;
@@ -10073,6 +10097,11 @@ export interface components {
              * @enum {string}
              */
             role: "TENANT" | "HOUSEHOLD";
+            /**
+             * @description Where the tenancy stands; `INVITED` rows open the review screen.
+             * @enum {string}
+             */
+            status?: "INVITED" | "ACTIVE" | "ENDING" | "ENDED" | "CANCELLED";
         };
         /**
          * @description Tenancy terms (TenancyTerms, section 5.5).
@@ -10111,6 +10140,7 @@ export interface components {
             }[];
             firstPaymentDue: components["schemas"]["Date"];
             depositKobo: components["schemas"]["Kobo"];
+            /** @description Service charge for a quarter. */
             serviceChargeKobo: components["schemas"]["Kobo"];
             agencyFeeKobo: components["schemas"]["Kobo"];
             legalFeeKobo: components["schemas"]["Kobo"];
@@ -10181,6 +10211,11 @@ export interface components {
             landlord: {
                 name: string;
                 verified: boolean;
+                /**
+                 * @description The identity check the landlord passed. Present only when `verified` is true.
+                 * @enum {string}
+                 */
+                verifiedBy?: "BVN" | "NIN";
             };
             /** @description Assumption: `{label, type, estateName}`. */
             unit: {
@@ -10189,11 +10224,15 @@ export interface components {
                 estateName?: string;
             };
             terms: components["schemas"]["TenantTerms"];
+            /** @description Where the rent goes. Both fields are null until the landlord has set a payout account. */
             payee: {
-                bank: string;
-                last4: string;
+                bank: string | null;
+                last4: string | null;
             };
             documents: components["schemas"]["TenantTenancyDocument"][];
+            tenancyId?: components["schemas"]["Id"];
+            /** @enum {string} */
+            status?: "INVITED" | "ACTIVE" | "ENDING" | "ENDED" | "CANCELLED";
         };
         /**
          * @example {
@@ -10341,9 +10380,12 @@ export interface components {
                 /** @enum {string} */
                 deductionsStatus: "NONE" | "AWAITING_TENANT" | "AGREED" | "DISPUTED";
                 refundKobo: components["schemas"]["Kobo"];
+                stopAccessOnMoveOut?: boolean;
+                markVacantAfter?: boolean;
                 /** @enum {string} */
                 refundStatus: "NOT_DUE" | "AWAITING_AGREEMENT" | "PENDING_FUNDS" | "PAID";
             };
+            id?: components["schemas"]["Id"];
         };
         /**
          * @description Terms proposal: current vs proposed.
@@ -12250,6 +12292,12 @@ export interface components {
          */
         LandlordProfileStatus: "INVITED" | "JOINED" | "ACTIVE" | "CLOSED";
         /**
+         * @description Electricity distribution company of the unit.
+         * @example EKO
+         * @enum {string}
+         */
+        LandlordDisco: "ABA" | "ABUJA" | "BENIN" | "EKO" | "ENUGU" | "IBADAN" | "IKEJA" | "JOS" | "KADUNA" | "KANO" | "PORT_HARCOURT" | "YOLA";
+        /**
          * @example YEARLY
          * @enum {string}
          */
@@ -13144,6 +13192,8 @@ export interface components {
             subtitle: string;
             chip: string;
             daysLeft?: number;
+            /** @description The tenancy the item is about, when it has one. */
+            tenancyId?: components["schemas"]["Id"];
         };
         /**
          * @example {
@@ -13235,8 +13285,8 @@ export interface components {
         LandlordDashboard: {
             /** @description Assumption: the collection cycle key, `YYYY-MM`; the same value `GET /landlord/ledger?cycle` accepts. */
             cycle: string;
-            collectedKobo: components["schemas"]["Kobo"];
-            expectedKobo: components["schemas"]["Kobo"];
+            collectedKobo: components["schemas"]["Kobo"] | null;
+            expectedKobo: components["schemas"]["Kobo"] | null;
             units: {
                 paid: number;
                 partPaid: number;
@@ -13251,6 +13301,8 @@ export interface components {
             } | null;
             needsYou: components["schemas"]["LandlordNeedsYouItem"][];
             dueThisCycle: components["schemas"]["LandlordDueThisCycleItem"][];
+            /** @description False for a caretaker without `SEE_LEDGER`: `collectedKobo`, `expectedKobo` and `nextPayout` are then null and the `…Kobo` fields of the items are omitted. */
+            moneyVisible?: boolean;
         };
         /**
          * @example {
@@ -13324,6 +13376,10 @@ export interface components {
             /** @description Assumption: rent roll for the current cycle. Omitted for a caretaker without `SEE_LEDGER`. */
             expectedKobo?: components["schemas"]["Kobo"];
             version: components["schemas"]["Version"];
+            /** @description Arrears across the property. Omitted without `SEE_LEDGER`. */
+            owingKobo?: components["schemas"]["Kobo"];
+            /** @description Tenant invites of the property that were not answered yet. */
+            pendingInvites?: number;
         };
         /**
          * @example {
@@ -13435,12 +13491,14 @@ export interface components {
             areaLga: string;
             state: string;
             /** @description Assigned, unallocated units to group under the property. */
-            unitIds: components["schemas"]["Id"][];
+            unitIds?: components["schemas"]["Id"][];
             /** @enum {string} */
             unitNaming: "FLAT_NUMBERS" | "LETTERS" | "CUSTOM";
             ownershipProofFileId?: components["schemas"]["Id"];
-            photoFileIds: components["schemas"]["Id"][];
-            managedForOwner: boolean;
+            photoFileIds?: components["schemas"]["Id"][];
+            managedForOwner?: boolean;
+            /** @description Instead of `unitIds`: take the first N assigned, unallocated units of the landlord, in label order. One of `unitIds` and `unitCount` is required (`422 VALIDATION_FAILED`, `field: unitIds`, `issue: REQUIRED`); fewer than N units left answers `403 UNIT_NOT_ASSIGNED_TO_YOU`. */
+            unitCount?: number;
         };
         /**
          * @example {
@@ -13502,6 +13560,15 @@ export interface components {
             rentKobo?: components["schemas"]["Kobo"];
             rentFrequency?: components["schemas"]["LandlordRentFrequency"];
             hasTerms: boolean;
+            /** @description Arrears of the unit. Omitted without `SEE_LEDGER`. */
+            owingKobo?: components["schemas"]["Kobo"];
+            /** @description Present when the rent is overdue. */
+            daysLate?: number;
+            /** @description A tenant invite for the unit is waiting for an answer. */
+            invitePending?: boolean;
+            lastRemindedAt?: components["schemas"]["Timestamp"] | null;
+            /** @description Null until the unit has an open dispute. */
+            openDisputeId?: components["schemas"]["Id"] | null;
         };
         /**
          * @description Property with its units. Money fields are omitted for a caretaker without `SEE_LEDGER`.
@@ -13558,11 +13625,11 @@ export interface components {
          */
         LandlordPropertyDetail: components["schemas"]["LandlordProperty"] & {
             units: components["schemas"]["LandlordPropertyUnit"][];
-            caretaker?: components["schemas"]["LandlordCaretakerBrief"];
+            caretaker?: components["schemas"]["LandlordCaretakerBrief"] | null;
             remindersOn: boolean;
         };
         /**
-         * @description The summary the invite form pre-fills.
+         * @description The saved terms the invite form pre-fills. Shown with amounts to every caller who may invite, because a caretaker has to send exactly these terms.
          * @example {
          *       "rentKobo": 180000000,
          *       "rentFrequency": "YEARLY",
@@ -13575,6 +13642,11 @@ export interface components {
             rentFrequency: components["schemas"]["LandlordRentFrequency"];
             serviceChargeKobo: components["schemas"]["Kobo"];
             depositKobo: components["schemas"]["Kobo"];
+            agencyFeeKobo?: components["schemas"]["Kobo"];
+            legalFeeKobo?: components["schemas"]["Kobo"];
+            instalmentsAllowed?: boolean;
+            /** @description Most instalments the landlord allows. */
+            instalmentCount?: number;
         };
         /**
          * @example {
@@ -13595,13 +13667,18 @@ export interface components {
          */
         LandlordUnitSummary: {
             unitId: components["schemas"]["Id"];
-            propertyId: components["schemas"]["Id"];
-            propertyName: string;
+            /** @description Null for a unit that is not in a property yet (`?unallocated=true`). */
+            propertyId?: components["schemas"]["Id"] | null;
+            propertyName?: string | null;
             label: string;
             displayName: string;
             occupancy: components["schemas"]["LandlordOccupancy"];
             hasTerms: boolean;
-            listing?: components["schemas"]["LandlordListingSummary"];
+            listing?: components["schemas"]["LandlordListingSummary"] | null;
+            /** @description Short unit code shown on the tile. */
+            code?: string;
+            bedrooms?: number;
+            invitePending?: boolean;
         };
         /**
          * @example [
@@ -13624,7 +13701,7 @@ export interface components {
          */
         LandlordUnitListResponse: components["schemas"]["LandlordUnitSummary"][];
         /**
-         * @description Landlord-owned defaults of a unit (UnitListing).
+         * @description Landlord-owned defaults of a unit (UnitListing). Left out, the fees are 0 and instalments are not allowed.
          * @example {
          *       "displayName": "House 12",
          *       "unitType": "2-bedroom flat",
@@ -13657,15 +13734,18 @@ export interface components {
             rentFrequency: components["schemas"]["LandlordRentFrequency"];
             serviceChargeKobo: components["schemas"]["Kobo"];
             depositKobo: components["schemas"]["Kobo"];
-            agencyFeeKobo: components["schemas"]["Kobo"];
-            legalFeeKobo: components["schemas"]["Kobo"];
-            instalmentsAllowed: boolean;
+            agencyFeeKobo?: components["schemas"]["Kobo"];
+            legalFeeKobo?: components["schemas"]["Kobo"];
+            instalmentsAllowed?: boolean;
             /** @enum {integer} */
-            instalmentCount: 2 | 3 | 4;
+            instalmentCount?: 2 | 3 | 4;
             electricityMeterNo?: string | null;
-            disco?: string | null;
+            /** @description Electricity distribution company. */
+            disco?: components["schemas"]["LandlordDisco"] | null;
             waterMeterNo?: string | null;
-            photoFileIds: components["schemas"]["Id"][];
+            photoFileIds?: components["schemas"]["Id"][];
+            /** @description Left out: the bedrooms the estate recorded for the unit are kept. */
+            bedrooms?: number;
         };
         /**
          * @description Unit listing. Amounts are omitted for a caretaker without `SEE_LEDGER`.
@@ -13710,10 +13790,12 @@ export interface components {
             /** @enum {integer} */
             instalmentCount: 2 | 3 | 4;
             electricityMeterNo?: string | null;
-            disco?: string | null;
+            /** @description Electricity distribution company. */
+            disco?: components["schemas"]["LandlordDisco"] | null;
             waterMeterNo?: string | null;
             photoFileIds: components["schemas"]["Id"][];
             version: components["schemas"]["Version"];
+            bedrooms?: number;
         };
         /**
          * @description Ledger row of a unit.
@@ -13863,12 +13945,20 @@ export interface components {
                 /** @enum {string} */
                 status: "UP_TO_DATE" | "OVERDUE";
                 daysLate: number;
+                owingKobo?: components["schemas"]["Kobo"];
                 nextReminderOn: components["schemas"]["Date"] | null;
                 channels: components["schemas"]["LandlordReminderChannel"][];
             };
             /** @description Omitted without `SEE_LEDGER`. */
             payments?: components["schemas"]["LandlordUnitPayment"][];
             tenancy?: components["schemas"]["LandlordUnitTenancy"];
+            displayName?: string;
+            code?: string;
+            propertyName?: string | null;
+            invitePending?: boolean;
+            lastRemindedAt?: components["schemas"]["Timestamp"] | null;
+            /** @description Null until the unit has an open dispute. */
+            openDisputeId?: components["schemas"]["Id"] | null;
         };
         /**
          * @example {
@@ -13925,7 +14015,7 @@ export interface components {
             expiresAt: components["schemas"]["Timestamp"];
         };
         /**
-         * @description Tenant details plus terms v1. A caretaker may not change the unit listing terms (`CARETAKER_TERMS_FIXED`).
+         * @description Tenant details plus terms v1. Left out: `paymentPlan` is `FULL`, `firstPaymentDue` is `startsOn`, the amounts are 0 and the switches are false. A caretaker may not change the unit listing terms (`CARETAKER_TERMS_FIXED`).
          * @example {
          *       "unitId": "0193f8cf-603e-7696-8ee9-04bfe6b1c626",
          *       "firstName": "Adaeze",
@@ -13959,17 +14049,20 @@ export interface components {
             endsOn: components["schemas"]["Date"];
             rentKobo: components["schemas"]["Kobo"];
             frequency: components["schemas"]["LandlordRentFrequency"];
-            paymentPlan: components["schemas"]["LandlordPaymentPlan"];
+            paymentPlan?: components["schemas"]["LandlordPaymentPlan"];
             /** @description Empty for `FULL`. */
-            instalments: components["schemas"]["LandlordInstalment"][];
-            firstPaymentDue: components["schemas"]["Date"];
-            depositKobo: components["schemas"]["Kobo"];
-            serviceChargeKobo: components["schemas"]["Kobo"];
-            agencyFeeKobo: components["schemas"]["Kobo"];
-            legalFeeKobo: components["schemas"]["Kobo"];
+            instalments?: components["schemas"]["LandlordInstalment"][];
+            firstPaymentDue?: components["schemas"]["Date"];
+            depositKobo?: components["schemas"]["Kobo"];
+            /** @description Service charge for a quarter. */
+            serviceChargeKobo?: components["schemas"]["Kobo"];
+            agencyFeeKobo?: components["schemas"]["Kobo"];
+            legalFeeKobo?: components["schemas"]["Kobo"];
             agreementFileId?: components["schemas"]["Id"];
-            shareEstateRules: boolean;
-            alreadyPaidCurrentPeriod: boolean;
+            shareEstateRules?: boolean;
+            alreadyPaidCurrentPeriod?: boolean;
+            /** @description The single "Agency / legal fee (optional)" amount of screen 119. Used when `agencyFeeKobo` and `legalFeeKobo` are left out; it is stored as the agency fee. */
+            agencyLegalFeeKobo?: components["schemas"]["Kobo"];
         };
         /**
          * @example {
@@ -14096,6 +14189,7 @@ export interface components {
             propertyName: string;
             owingKobo: components["schemas"]["Kobo"];
             openCharges: components["schemas"]["LandlordOpenCharge"][];
+            status?: components["schemas"]["LandlordTenancyStatus"];
         };
         /**
          * @example [
@@ -14136,6 +14230,17 @@ export interface components {
             periodEnd: components["schemas"]["Date"];
             serviceChargeKobo: components["schemas"]["Kobo"];
             depositKobo: components["schemas"]["Kobo"];
+            id?: components["schemas"]["Id"];
+            versionNo?: number;
+            paymentPlan?: components["schemas"]["LandlordPaymentPlan"];
+            instalments?: components["schemas"]["LandlordInstalment"][];
+            firstPaymentDue?: components["schemas"]["Date"];
+            agencyFeeKobo?: components["schemas"]["Kobo"];
+            legalFeeKobo?: components["schemas"]["Kobo"];
+            alreadyPaidCurrentPeriod?: boolean;
+            /** @enum {string} */
+            status?: "PROPOSED" | "ACCEPTED" | "SUPERSEDED" | "REJECTED";
+            effectiveFrom?: components["schemas"]["Date"] | null;
         };
         /**
          * @description Terms proposal: current against proposed (section 7.4.1). A counter is a new proposal with `parentProposalId`.
@@ -14174,6 +14279,8 @@ export interface components {
             replyBy: components["schemas"]["Date"];
             status: components["schemas"]["LandlordProposalStatus"];
             parentProposalId?: components["schemas"]["Id"] | null;
+            /** @description When the proposal was answered, withdrawn or lapsed. */
+            respondedAt?: components["schemas"]["Timestamp"] | null;
         };
         /**
          * @example {
@@ -14281,6 +14388,7 @@ export interface components {
             /** @enum {string} */
             status: "PROPOSED" | "ACCEPTED" | "SUPERSEDED" | "REJECTED";
             effectiveFrom: components["schemas"]["Date"] | null;
+            id?: components["schemas"]["Id"];
         };
         /**
          * @example {
@@ -14425,9 +14533,11 @@ export interface components {
             noticeLetterFileId?: components["schemas"]["Id"];
             deductions: components["schemas"]["LandlordDeduction"][];
             /** @description Move-out photos. */
-            photoFileIds: components["schemas"]["Id"][];
-            stopAccessOnMoveOut: boolean;
-            markVacantAfter: boolean;
+            photoFileIds?: components["schemas"]["Id"][];
+            /** @description Left out: true. */
+            stopAccessOnMoveOut?: boolean;
+            /** @description Left out: true. */
+            markVacantAfter?: boolean;
         };
         /**
          * @example {
@@ -22126,6 +22236,16 @@ export interface components {
         };
         /**
          * @example {
+         *       "unitIds": [
+         *         "0193f2a0-0000-7000-8000-000000000012"
+         *       ]
+         *     }
+         */
+        EstateLandlordAssignUnitsRequest: {
+            unitIds: components["schemas"]["Id"][];
+        };
+        /**
+         * @example {
          *       "invite": {
          *         "id": "0193f2a0-0000-7000-8000-000000000304",
          *         "code": "PLM-4K7Q",
@@ -24972,7 +25092,7 @@ export interface operations {
                     "text/html": components["schemas"]["PublicHtmlPage"];
                 };
             };
-            /** @description HTML error page. */
+            /** @description HTML error page. Status `404` when no invite has that code; `410` when the invite was used, cancelled, replaced by a resend or has expired. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -28474,7 +28594,7 @@ export interface operations {
                     "application/json": components["schemas"]["LandlordKycResult"];
                 };
             };
-            /** @description Error envelope. Notable codes: `KYC_MISMATCH` (422), `KYC_ATTEMPTS_EXCEEDED` (429), `KYC_PROVIDER_UNAVAILABLE` (503). Standard codes also apply: 401 AUTH_REQUIRED, 401 AUTH_TOKEN_EXPIRED, 403 ACCESS_DENIED, 404 NOT_FOUND, 422 VALIDATION_FAILED, 429 RATE_LIMITED, 409 CONFLICT_STALE_VERSION. */
+            /** @description Error envelope. Notable codes: `KYC_MISMATCH` (422), `KYC_ATTEMPTS_EXCEEDED` (429), `KYC_PROVIDER_UNAVAILABLE` (503). Standard codes also apply: 401 AUTH_REQUIRED, 401 AUTH_TOKEN_EXPIRED, 403 ACCESS_DENIED, 404 NOT_FOUND, 422 VALIDATION_FAILED, 429 RATE_LIMITED, 409 CONFLICT_STALE_VERSION. `KYC_MISMATCH` carries `details: [{ attemptsLeft }]`, the checks left today (3 a day, counted in Lagos time; a provider failure is not counted). `KYC_ATTEMPTS_EXCEEDED` carries `details: [{ retryAt, retryAfterSeconds }]` (`retryAt` is a Timestamp, the next midnight in Lagos) with a `Retry-After` header. 409 `INVALID_STATE_TRANSITION` when the identity is already verified. */
             default: components["responses"]["Error"];
         };
     };
@@ -28587,7 +28707,7 @@ export interface operations {
                     "application/json": components["schemas"]["LandlordSetPayoutAccountResponse"];
                 };
             };
-            /** @description Error envelope. Notable codes: `KYC_REQUIRED` (403), `ACCOUNT_NAME_MISMATCH` (422), `STEP_UP_REQUIRED` (403). Standard codes also apply: 401 AUTH_REQUIRED, 401 AUTH_TOKEN_EXPIRED, 403 ACCESS_DENIED, 404 NOT_FOUND, 422 VALIDATION_FAILED, 429 RATE_LIMITED, 409 CONFLICT_STALE_VERSION. */
+            /** @description Error envelope. Notable codes: `KYC_REQUIRED` (403), `ACCOUNT_NAME_MISMATCH` (422), `STEP_UP_REQUIRED` (403). Standard codes also apply: 401 AUTH_REQUIRED, 401 AUTH_TOKEN_EXPIRED, 403 ACCESS_DENIED, 404 NOT_FOUND, 422 VALIDATION_FAILED, 429 RATE_LIMITED, 409 CONFLICT_STALE_VERSION. `ACCOUNT_NAME_MISMATCH` carries `details: [{ accountName, expectedName }]`: the name the bank returned and the verified legal name it must match. `STEP_UP_REQUIRED` applies only when an account is being replaced (purpose `PAYOUT_ACCOUNT`); the token is used once. */
             default: components["responses"]["Error"];
         };
     };
@@ -28768,6 +28888,8 @@ export interface operations {
             query?: {
                 occupancy?: "VACANT" | "OCCUPIED";
                 propertyId?: components["schemas"]["Id"];
+                /** @description `true` lists only the assigned units that are in no property yet (the add-property picker); landlord only. */
+                unallocated?: boolean;
                 /** @description Free-text search. */
                 q?: components["parameters"]["Query"];
             };
@@ -32736,7 +32858,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstateUnitCreatedList"];
                 };
             };
-            /** @description Error envelope. Notable codes: UNIT_LABEL_TAKEN, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            /** @description Error envelope. Notable codes: UNIT_LABEL_TAKEN, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. UNIT_LABEL_TAKEN (409) carries `details: [{ labels: [...] }]`, the unit labels already on the list (or sent twice in the request); UNIT_HAS_LANDLORD (409, with `inviteLandlord`) carries `details: [{ units: [...] }]`. A missing or wrong field answers VALIDATION_FAILED with `details: [{ field, issue, message }]`. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -32812,7 +32934,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstateUnitDetail"];
                 };
             };
-            /** @description Error envelope. Notable codes: UNIT_LABEL_TAKEN, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            /** @description Error envelope. Notable codes: UNIT_LABEL_TAKEN, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. UNIT_LABEL_TAKEN (409) carries `details: [{ labels: [...] }]`, the label the change would produce. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -33380,6 +33502,46 @@ export interface operations {
             };
         };
     };
+    estateAssignLandlordUnits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The estate the console user is acting in. */
+                "X-Estate-Id": components["parameters"]["EstateId"];
+                /** @description Echo of the XSRF-TOKEN cookie (console state-changing requests). */
+                "X-XSRF-TOKEN": components["parameters"]["XsrfToken"];
+            };
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstateLandlordAssignUnitsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK. The landlord with the new units. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstateLandlordDetail"];
+                };
+            };
+            /** @description Error envelope. Notable codes: UNIT_HAS_LANDLORD, INVALID_STATE_TRANSITION, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. UNIT_HAS_LANDLORD (409) carries `details: [{ units: [...] }]`, the labels of the units that have another landlord; nothing is assigned. INVALID_STATE_TRANSITION (409) when the landlord has not joined yet (their units travel with the invite) or the profile is closed. NOT_FOUND (404) when a unit is not an active unit of the estate. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     estateCreateLandlordInvite: {
         parameters: {
             query?: never;
@@ -33409,7 +33571,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstateLandlordInviteCreateResponse"];
                 };
             };
-            /** @description Error envelope. Notable codes: UNIT_HAS_LANDLORD, INVITE_ALREADY_WAITING, CSRF_INVALID, IDEMPOTENCY_KEY_REUSED. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            /** @description Error envelope. Notable codes: UNIT_HAS_LANDLORD, INVITE_ALREADY_WAITING, CSRF_INVALID, IDEMPOTENCY_KEY_REUSED. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. UNIT_HAS_LANDLORD (409) carries `details: [{ units: [...] }]`, the labels of the units that already have another landlord (a landlord whose invite expired or was cancelled does not hold a unit). INVITE_ALREADY_WAITING (409) carries `details: [{ landlordId }]` when that phone number already has a waiting invite for other units: resend or cancel it first. INVALID_STATE_TRANSITION (409) when the landlord has already joined. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -33445,7 +33607,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstateLandlordInvite"];
                 };
             };
-            /** @description Error envelope. Notable codes: CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            /** @description Error envelope. Notable codes: CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. A resend closes the invite and answers a new one with a new code and expiry, so the old link stops working. INVITE_NOT_RESENDABLE (409) when the invite was accepted or cancelled; RATE_LIMITED (429) with `details: [{ retryAfterSeconds }]` after 3 resends to one landlord in 24 hours. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -33481,7 +33643,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstateLandlordInvite"];
                 };
             };
-            /** @description Error envelope. Notable codes: CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            /** @description Error envelope. Notable codes: CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. INVALID_STATE_TRANSITION (409) when the invite was already accepted or cancelled. Cancelling frees the units for another landlord. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -34431,7 +34593,7 @@ export interface operations {
                     "application/json": components["schemas"]["EstateSettlementAccountResponse"];
                 };
             };
-            /** @description Error envelope. Notable codes: ACCOUNT_NAME_MISMATCH, ACCOUNT_NOT_FOUND, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            /** @description Error envelope. Notable codes: ACCOUNT_NAME_MISMATCH, ACCOUNT_NOT_FOUND, CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. ACCOUNT_NAME_MISMATCH (422) carries `details: [{ accountName, expectedName }]`: the name the bank returned and the association name of the estate it must match. Replacing an account starts a 24-hour payout hold, returned as `hold`. */
             default: {
                 headers: {
                     [name: string]: unknown;

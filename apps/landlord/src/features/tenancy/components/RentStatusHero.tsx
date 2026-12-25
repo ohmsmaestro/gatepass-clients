@@ -3,6 +3,7 @@ import {
   formatDayAndMonth,
   formatMonthAndYear,
   formatNairaCompact,
+  formatRelativeDay,
   formatRent,
 } from "@gatepass/core";
 import {
@@ -29,6 +30,8 @@ interface RentStatusHeroProps {
   paidUntil: string | null;
   /** Reminder schedule; the row is left out when the platform sends none. */
   reminders: UnitDetail["rent"];
+  /** When the last reminder went out; `null` when none has. */
+  lastRemindedAt: string | null;
   /** Leave out for a role that may not change reminders: the row only informs. */
   onRemindersPress?: () => void;
   /** Leave out for a role that may not record cash: the button is removed. */
@@ -45,6 +48,7 @@ export function RentStatusHero({
   rentKobo,
   paidUntil,
   reminders,
+  lastRemindedAt,
   onRemindersPress,
   onRecordPaymentPress,
 }: RentStatusHeroProps) {
@@ -128,7 +132,11 @@ export function RentStatusHero({
       {!isPaid && reminderDetail !== null ? (
         <InsetLinkRow
           icon="bell"
-          title={copy.s118.automaticReminders}
+          title={
+            lastRemindedAt
+              ? copy.s118.autoReminded(formatRelativeDay(lastRemindedAt))
+              : copy.s118.automaticReminders
+          }
           detail={reminderDetail}
           onPress={onRemindersPress}
         />

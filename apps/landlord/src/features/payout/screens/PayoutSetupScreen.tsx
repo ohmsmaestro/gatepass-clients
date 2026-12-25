@@ -124,6 +124,7 @@ export function PayoutSetupScreen() {
             markMismatch(
               error.textDetail("accountName") ??
                 (resolution.kind === "match" ? resolution.accountName : ""),
+              error.textDetail("expectedName"),
             );
             return;
           }

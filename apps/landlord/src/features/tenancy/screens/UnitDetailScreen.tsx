@@ -56,7 +56,7 @@ import { useSubmissionKey } from "../../../shared/api/submissionKey";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
-import { usePropertyDetail, useUnitDetail } from "../../portfolio";
+import { useUnitDetail } from "../../portfolio";
 import {
   OpenProposalBanner,
   type ProposalAnswer,
@@ -121,7 +121,6 @@ export function UnitDetailScreen() {
 
   const unitQuery = useUnitDetail(unitId);
   const unit = unitQuery.data;
-  const propertyQuery = usePropertyDetail(unit?.propertyId ?? null);
   const tenancyId = unit?.tenancy?.id ?? null;
   const tenancyQuery = useTenancy(tenancyId, canSeeMoney);
   const tenancy = tenancyQuery.data;
@@ -196,7 +195,7 @@ export function UnitDetailScreen() {
   const tenantPhone = unit.tenant?.phone ?? tenancy?.tenant.phone ?? null;
   const tenantFirstName =
     tenantName === null ? copy.s118.theTenant : firstNameOf(tenantName);
-  const propertyName = tenancy?.propertyName ?? propertyQuery.data?.name;
+  const propertyName = unit.propertyName ?? tenancy?.propertyName ?? undefined;
   const heroState = rentHeroState(unit);
   const proposal = canManageTenancy ? tenancy?.openProposal : undefined;
   const proposalKind = openProposalKind(proposal);
@@ -517,6 +516,7 @@ export function UnitDetailScreen() {
             rentKobo={tenancy?.terms.rentKobo ?? unit.tenancy?.rentKobo}
             paidUntil={unit.tenancy?.paidUntil ?? null}
             reminders={variant === "occupied" ? unit.rent : undefined}
+            lastRemindedAt={unit.lastRemindedAt ?? null}
             onRemindersPress={
               canManageReminders ? destinations.openReminders : undefined
             }

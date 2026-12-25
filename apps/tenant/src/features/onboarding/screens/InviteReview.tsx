@@ -29,7 +29,11 @@ import {
   useConfirmTenancyInvite,
   useTenancyInvite,
 } from "../hooks/useTenancyInvite";
-import { tenancyTermRows, unitAndEstate } from "../model/tenancyTerms";
+import {
+  landlordVerificationLabel,
+  tenancyTermRows,
+  unitAndEstate,
+} from "../model/tenancyTerms";
 
 export function InviteReview() {
   const navigation = useTenantNavigation();
@@ -216,9 +220,7 @@ export function InviteReview() {
             <View style={styles.landlordText}>
               <AppText weight="bold">{landlord.name}</AppText>
               <AppText variant="label" weight="regular" tone="secondary">
-                {landlord.verified
-                  ? copy.inviteReview.landlordVerified
-                  : copy.inviteReview.landlord}
+                {landlordVerificationLabel(landlord)}
                 {" · "}
                 {unitAndEstate(unit.label, unit.estateName)}
               </AppText>

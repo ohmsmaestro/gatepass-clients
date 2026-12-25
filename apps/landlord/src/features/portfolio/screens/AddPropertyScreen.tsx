@@ -77,10 +77,6 @@ type AssignedUnit = Schema<"LandlordAssignedUnit">;
 const PROOF_FILE_KINDS: readonly AcceptedFileKind[] = ["pdf", "image"];
 const PHOTO_FILE_KINDS: readonly AcceptedFileKind[] = ["image"];
 const MAXIMUM_PHOTO_COUNT = 10;
-const STALE_VERSION_CODES: ReadonlySet<string> = new Set([
-  "STALE_VERSION",
-  "CONFLICT_STALE_VERSION",
-]);
 
 const STATE_OPTIONS = NIGERIAN_STATES.map((state) => ({
   value: state,
@@ -250,7 +246,7 @@ function PropertyForm({
   const isProofMissing = hasTriedToSave && proof.files.length === 0;
 
   function showSaveError(error: AppError) {
-    if (STALE_VERSION_CODES.has(error.code)) {
+    if (error.code === "CONFLICT_STALE_VERSION") {
       setSaveMessage(copy.states.staleVersion);
       onStaleVersion();
       return;
@@ -273,7 +269,9 @@ function PropertyForm({
       for (const fieldName of PROPERTY_SERVER_FIELDS) {
         if (error.fieldIssue(fieldName) !== undefined) {
           hasFieldError = true;
-          setError(fieldName, { message: copy.s113.fieldInvalid });
+          setError(fieldName, {
+            message: error.fieldMessage(fieldName) ?? copy.s113.fieldInvalid,
+          });
         }
       }
       if (hasFieldError) {
@@ -329,11 +327,7 @@ function PropertyForm({
       );
       return;
     }
-    const request = createPropertyRequest(
-      formValues,
-      unallocatedUnits.map((unit) => unit.unitId),
-      files,
-    );
+    const request = createPropertyRequest(formValues, files);
     createProperty.mutate(request, {
       onSuccess(createdProperty) {
         allowLeaving();
@@ -343,7 +337,7 @@ function PropertyForm({
           street: createdProperty.street,
           areaLga: createdProperty.areaLga,
           type: createdProperty.type,
-          unitCount: createdProperty.unitCount ?? request.unitIds.length,
+          unitCount: createdProperty.unitCount ?? formValues.unitCount,
           rentRollKobo:
             createdProperty.expectedKobo && createdProperty.expectedKobo > 0
               ? createdProperty.expectedKobo

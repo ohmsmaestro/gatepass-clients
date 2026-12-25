@@ -22,7 +22,7 @@ export function unitDetailVariant(unit: UnitDetail): UnitDetailVariant {
   if (tenancyStatus === "ACTIVE") {
     return "occupied";
   }
-  if (tenancyStatus === "INVITED") {
+  if (tenancyStatus === "INVITED" || unit.invitePending === true) {
     return "invited";
   }
   if (unit.occupancy === "OCCUPIED" && unit.tenant) {
@@ -33,7 +33,7 @@ export function unitDetailVariant(unit: UnitDetail): UnitDetailVariant {
 
 /** The name the landlord gave the unit, otherwise the estate's label. */
 export function unitDisplayName(unit: UnitDetail): string {
-  return unit.listing?.displayName || unit.label;
+  return unit.displayName || unit.listing?.displayName || unit.label;
 }
 
 /** "Tunde Bakare" → "TB", for the avatar. */
@@ -93,9 +93,9 @@ export function rentHeroState(
     return {
       kind: "late",
       charge: oldestUnpaidCharge,
-      // The platform's count wins when it has one.
-      daysLate:
-        unit.rent && unit.rent.daysLate > 0 ? unit.rent.daysLate : daysPastDue,
+      // The platform counts the days; the due date only stands in for a
+      // caller the platform sends no rent block.
+      daysLate: unit.rent?.daysLate ?? daysPastDue,
       percentPaid,
     };
   }

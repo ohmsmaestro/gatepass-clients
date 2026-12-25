@@ -7,6 +7,7 @@ import {
   requireLandlordProfileHeader,
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
+import { loadOnboardingFacts } from "../../../shared/bootstrap/onboardingFacts";
 import { useVerifiedIdentityStore } from "../../../shared/bootstrap/registrationDraft";
 
 export type IdentityMethod = Schema<"LandlordKycRequest">["method"];
@@ -45,7 +46,11 @@ export function useVerifyIdentity() {
       useVerifiedIdentityStore.getState().remember(legalName, method);
       // `/auth/me` now says VERIFIED, so a restart does not ask again. The
       // session stays in set-up until the user leaves 108 or 110.
-      await reloadAccount(apiClient).catch(() => null);
+      const account = await reloadAccount(apiClient).catch(() => null);
+      // The gate reads `GET /landlord/onboarding`: ask it again as well.
+      if (account) {
+        await loadOnboardingFacts(apiClient, account.memberships);
+      }
       if (landlordProfileId !== null) {
         await afterIdentityVerified(queryClient, landlordProfileId);
       }

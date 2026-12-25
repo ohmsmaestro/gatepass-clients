@@ -69,9 +69,9 @@ function joinNames(names: readonly string[]): string {
  * Overview tab. A landlord, or a caretaker who sees the ledger, gets the
  * cycle's collections, the tasks that need them and the units due this
  * cycle. Until set-up is complete the collections card gives way to the
- * checklist. A caretaker who does not see the ledger gets the "You’re
- * helping run …" card and only the quick actions they may use; the
- * dashboard request is not made for them.
+ * checklist. The platform says whether the caller sees money
+ * (`moneyVisible`): a caretaker who does not gets the "You’re helping
+ * run …" card and only the quick actions they may use.
  */
 export function DashboardScreen() {
   const theme = useTheme();
@@ -85,7 +85,7 @@ export function DashboardScreen() {
   const canRecord = useCan("offapp.record");
   const canManageReminders = useCan("reminders.manage");
 
-  const dashboardQuery = useDashboard({ isEnabled: canSeeMoney });
+  const dashboardQuery = useDashboard();
   const propertiesQuery = useProperties();
   const onboardingQuery = useOnboardingStatus({
     isEnabled: canManageProperties,
@@ -98,7 +98,7 @@ export function DashboardScreen() {
   const refresh = () => {
     setIsPullRefreshing(true);
     void Promise.all([
-      canSeeMoney ? dashboardQuery.refetch() : null,
+      dashboardQuery.refetch(),
       propertiesQuery.refetch(),
       canManageProperties ? onboardingQuery.refetch() : null,
       canManagePayouts ? payoutHoldQuery.refetch() : null,
@@ -113,6 +113,9 @@ export function DashboardScreen() {
   );
   const unreadCount = unreadCountQuery.data ?? 0;
   const dashboard = dashboardQuery.data;
+  // The platform's word once the dashboard has answered; the role's
+  // permission until then, so a caretaker never sees a money skeleton.
+  const showsMoney = dashboard?.moneyVisible ?? canSeeMoney;
 
   const setupSteps = useMemo((): SetupStep[] | null => {
     const onboarding = onboardingQuery.data;
@@ -297,8 +300,8 @@ export function DashboardScreen() {
     </Pressable>
   ) : null;
 
-  // A caretaker who does not see the ledger: no money, no dashboard request.
-  if (!canSeeMoney) {
+  // A caretaker who does not see the ledger: the task home, no money.
+  if (!showsMoney) {
     const propertyNames = (properties ?? []).map((property) => property.name);
     return (
       <TabScreenFrame
@@ -365,9 +368,13 @@ export function DashboardScreen() {
       {setupSteps ? <SetupChecklist steps={setupSteps} /> : null}
       {dashboard ? (
         <>
-          {setupSteps ? null : (
+          {setupSteps ||
+          dashboard.collectedKobo === null ||
+          dashboard.expectedKobo === null ? null : (
             <CollectionsCard
               dashboard={dashboard}
+              collectedKobo={dashboard.collectedKobo}
+              expectedKobo={dashboard.expectedKobo}
               onLedgerPress={destinations.openLedger}
               onNextPayoutPress={
                 canManagePayouts ? destinations.openSettlements : undefined

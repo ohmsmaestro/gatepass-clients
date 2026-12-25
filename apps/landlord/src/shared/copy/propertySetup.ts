@@ -131,8 +131,6 @@ export const propertySetupCopy = {
       "Shop/office",
     ],
     bedrooms: "Bedrooms",
-    // Proposed: bedrooms come from the estate's record of the unit.
-    bedroomsDetail: "From your estate",
     bathrooms: "Bathrooms",
     toilets: "Toilets",
     decrease: (label: string) => `Decrease ${label}`,
@@ -198,8 +196,14 @@ export const propertySetupCopy = {
     // Not designed: choosing which unit to set up (TICKETS LND-151).
     whichUnit: "Which unit?",
     allSetUp: "Every unit here is set up.",
-    // Proposed: the screen was opened without a unit or a property.
-    noUnitChosen: "Open a property and choose “Add unit”.",
+    // Not designed: 116 opened without a unit or a property (from 119's
+    // empty state), so the property is chosen first.
+    whichProperty: "Which property?",
+    chooseProperty: "Choose property",
+    chooseAnotherProperty: "Choose another property",
+    noPropertyTitle: "Add a property first",
+    noPropertyBody: "A unit belongs to a property your estate assigned to you.",
+    addProperty: "Add property",
     // Proposed.
     chooseUnit: "Choose unit",
     fieldInvalid: "Check this field",

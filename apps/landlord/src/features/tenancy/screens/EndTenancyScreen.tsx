@@ -241,7 +241,7 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
             refundKobo: endResult.refundKobo,
             depositKobo,
             hasDeductions: ending.deductions.length > 0,
-            stopAccessOnMoveOut: ending.stopAccessOnMoveOut,
+            stopAccessOnMoveOut: ending.stopAccessOnMoveOut ?? true,
             propertyId: tenancy.propertyId,
             propertyName: tenancy.propertyName,
             unitId: tenancy.unitId,
@@ -253,7 +253,9 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
           const refusedFields = refusedEndTenancyFields(error);
           if (refusedFields.length > 0) {
             for (const refusedField of refusedFields) {
-              setError(refusedField, { message: copy.s124.fieldRefused });
+              setError(refusedField.field, {
+                message: refusedField.message ?? copy.s124.fieldRefused,
+              });
             }
             return;
           }

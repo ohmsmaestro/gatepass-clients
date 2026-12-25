@@ -35,9 +35,11 @@ export const unitDetailCopy = {
     // Proposed: paid, with no paid-through date from the platform.
     nothingOwing: "Nothing owing",
     paymentProgress: (percent: number) => `${percent}% paid`,
-    // Artboard: "Auto-reminded today". The platform does not say when the
-    // last reminder went out, so the row is titled without a day (proposed).
+    // Proposed: no reminder has gone out yet.
     automaticReminders: "Automatic reminders",
+    /** "Auto-reminded today", "Auto-reminded yesterday", "Auto-reminded 6 Jan 2027". */
+    autoReminded: (relativeDay: string) =>
+      `Auto-reminded ${relativeDay.charAt(0).toLowerCase()}${relativeDay.slice(1)}`,
     nextReminder: (dayAndMonth: string, channels: string) =>
       `Next reminder ${dayAndMonth} · ${channels}`,
     // Proposed: no reminder is scheduled.

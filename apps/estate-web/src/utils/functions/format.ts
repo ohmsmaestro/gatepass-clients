@@ -10,6 +10,7 @@ export {
   maskPhone,
   formatDate,
   formatDayAndMonth,
+  formatMonthAndYear,
   formatDateTime,
   formatTime,
   formatTimeRange,

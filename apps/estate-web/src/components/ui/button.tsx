@@ -18,19 +18,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   leftSlot?: () => ReactNode;
 }
 
-const Button = ({
-  variant,
-  dimension,
-  isLoading = false,
+/**
+ * The classes of a button, for the few controls that look like one but are
+ * another element: a link (`ButtonLink`) or a menu trigger (`ActionMenu`).
+ */
+export function buttonClassNames(
+  variant: ButtonVariant,
+  dimension: ButtonDimension,
+  className?: string,
   isBlock = false,
-  disabled,
-  className,
-  children,
-  leftSlot,
-  type = "button",
-  ...otherProps
-}: ButtonProps) => {
-  const buttonClasses = classNames(
+): string {
+  return classNames(
     "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border font-semibold transition ease-gp duration-150 active:scale-[.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
     {
       "border-transparent bg-primary-500 text-white hover:bg-primary-600":
@@ -51,6 +49,26 @@ const Button = ({
       "w-full": isBlock,
     },
     className,
+  );
+}
+
+const Button = ({
+  variant,
+  dimension,
+  isLoading = false,
+  isBlock = false,
+  disabled,
+  className,
+  children,
+  leftSlot,
+  type = "button",
+  ...otherProps
+}: ButtonProps) => {
+  const buttonClasses = buttonClassNames(
+    variant,
+    dimension,
+    className,
+    isBlock,
   );
 
   const isOnSolidBackground = variant === "primary" || variant === "danger";

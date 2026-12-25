@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { Linking, Pressable, StyleSheet } from "react-native";
 import { inviteCodeFromLink } from "../../../navigation/linking";
 import { bootstrap } from "../../../shared/bootstrap/bootstrap";
-import { landlordNeedsOnboarding } from "../../../shared/bootstrap/onboardingProgress";
+import { createLandlordOnboardingPolicy } from "../../../shared/bootstrap/onboardingProgress";
 import { usePendingInviteStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
 import { SplashArt } from "../components/SplashArt";
@@ -48,7 +48,11 @@ export function SplashScreen() {
       setTimeout(resolve, MINIMUM_VISIBLE_MILLISECONDS);
     });
     void holdInviteLink().then(() =>
-      bootstrap(apiClient, landlordNeedsOnboarding, minimumVisible),
+      bootstrap(
+        apiClient,
+        createLandlordOnboardingPolicy(apiClient),
+        minimumVisible,
+      ),
     );
   }, [apiClient]);
 

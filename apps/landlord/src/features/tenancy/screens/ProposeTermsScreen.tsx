@@ -211,7 +211,9 @@ function ProposeTermsForm({
           const refusedFields = refusedProposalFields(error);
           if (refusedFields.length > 0) {
             for (const refusedField of refusedFields) {
-              setError(refusedField, { message: copy.s122.fieldRefused });
+              setError(refusedField.field, {
+                message: refusedField.message ?? copy.s122.fieldRefused,
+              });
             }
             return;
           }

@@ -199,11 +199,17 @@ const REQUEST_FIELDS: readonly (readonly [
   ["replyBy", "replyBy"],
 ];
 
+/** A form field a `VALIDATION_FAILED` answer names, with the platform's sentence for it. */
+export interface RefusedProposalField {
+  field: keyof ProposeTermsFormValues;
+  message: string | undefined;
+}
+
 /** The form fields a `VALIDATION_FAILED` answer names. */
-export function refusedProposalFields(
-  error: AppError,
-): (keyof ProposeTermsFormValues)[] {
+export function refusedProposalFields(error: AppError): RefusedProposalField[] {
   return REQUEST_FIELDS.flatMap(([requestField, formField]) =>
-    error.fieldIssue(requestField) === undefined ? [] : [formField],
+    error.fieldIssue(requestField) === undefined
+      ? []
+      : [{ field: formField, message: error.fieldMessage(requestField) }],
   );
 }

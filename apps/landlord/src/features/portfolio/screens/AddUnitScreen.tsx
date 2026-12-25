@@ -44,7 +44,12 @@ import {
 import { LockedField } from "../components/LockedField";
 import { OptionPickerSheet } from "../components/OptionPickerSheet";
 import { PhotoUploadList } from "../components/PhotoUploadList";
-import { usePropertyDetail, useUnitDetail } from "../hooks/useProperties";
+import { useLandlordDestinations } from "../../../navigation/destinations";
+import {
+  useProperties,
+  usePropertyDetail,
+  useUnitDetail,
+} from "../hooks/useProperties";
 import { useSaveUnitListing } from "../hooks/usePropertyMutations";
 import {
   DISCO_OPTIONS,
@@ -72,10 +77,6 @@ type PropertyDetail = Schema<"LandlordPropertyDetail">;
 const PHOTO_FILE_KINDS: readonly AcceptedFileKind[] = ["image"];
 const MAXIMUM_PHOTO_COUNT = 10;
 const METER_DISPLAY_LENGTH = "0451 2287 9910 1".length;
-const STALE_VERSION_CODES: ReadonlySet<string> = new Set([
-  "STALE_VERSION",
-  "CONFLICT_STALE_VERSION",
-]);
 
 /**
  * Sets up one unit the estate assigned: its description, rent and charges,
@@ -88,9 +89,22 @@ export function AddUnitScreen() {
   const navigation = useLandlordNavigation();
   const route = useLandlordRoute<"AddUnit">();
   const routeUnitId = route.params?.unitId ?? null;
-  const routePropertyId = route.params?.propertyId ?? null;
+  const destinations = useLandlordDestinations();
+  const [chosenPropertyId, setChosenPropertyId] = useState<string | null>(null);
   const [chosenUnitId, setChosenUnitId] = useState<string | null>(null);
+  const [isPropertySheetOpen, setIsPropertySheetOpen] = useState(true);
   const [isUnitSheetOpen, setIsUnitSheetOpen] = useState(true);
+
+  // Opened with neither a unit nor a property (the "Add unit" of 119's
+  // empty state): the property is chosen first. A single property is taken
+  // without asking.
+  const isChoosingProperty =
+    routeUnitId === null && route.params?.propertyId === undefined;
+  const propertiesQuery = useProperties();
+  const properties = isChoosingProperty ? propertiesQuery.data : undefined;
+  const onlyProperty = properties?.length === 1 ? properties[0] : undefined;
+  const routePropertyId =
+    route.params?.propertyId ?? chosenPropertyId ?? onlyProperty?.id ?? null;
 
   // Without a unit, the property's units decide which one is set up.
   const isChoosingUnit = routeUnitId === null && routePropertyId !== null;
@@ -129,11 +143,23 @@ export function AddUnitScreen() {
 
   const goBack = navigation.canGoBack() ? navigation.goBack : undefined;
   const failedQuery =
-    isChoosingUnit && propertyQuery.isError
-      ? propertyQuery
-      : unitQuery.isError
-        ? unitQuery
-        : null;
+    isChoosingProperty && routePropertyId === null && propertiesQuery.isError
+      ? propertiesQuery
+      : isChoosingUnit && propertyQuery.isError
+        ? propertyQuery
+        : unitQuery.isError
+          ? unitQuery
+          : null;
+  // Chosen here, the property can be changed when it has nothing to set up.
+  const chooseAnotherProperty =
+    isChoosingProperty && (properties?.length ?? 0) > 1
+      ? () => {
+          setChosenPropertyId(null);
+          setChosenUnitId(null);
+          setIsPropertySheetOpen(true);
+          setIsUnitSheetOpen(true);
+        }
+      : undefined;
 
   return (
     <Screen>
@@ -148,14 +174,52 @@ export function AddUnitScreen() {
           onRetryPress={() => void failedQuery.refetch()}
           isRetrying={failedQuery.isFetching}
         />
-      ) : routeUnitId === null && routePropertyId === null ? (
-        <EmptyState icon="building" title={copy.s116.noUnitChosen} />
+      ) : properties?.length === 0 ? (
+        <EmptyState
+          icon="building"
+          title={copy.s116.noPropertyTitle}
+          body={copy.s116.noPropertyBody}
+          action={{
+            label: copy.s116.addProperty,
+            onPress: () => destinations.openAddProperty(),
+          }}
+        />
+      ) : properties && routePropertyId === null ? (
+        <>
+          <EmptyState
+            icon="building"
+            title={copy.s116.whichProperty}
+            action={{
+              label: copy.s116.chooseProperty,
+              onPress: () => setIsPropertySheetOpen(true),
+            }}
+          />
+          <OptionPickerSheet
+            isOpen={isPropertySheetOpen}
+            onClose={() => setIsPropertySheetOpen(false)}
+            title={copy.s116.whichProperty}
+            options={properties.map((property) => ({
+              value: property.id,
+              label: property.name,
+              detail: property.street,
+            }))}
+            selectedValue={null}
+            onSelect={setChosenPropertyId}
+          />
+        </>
       ) : unconfiguredUnits?.length === 0 ? (
         <EmptyState
           icon="check"
           title={copy.s116.allSetUp}
           action={
-            goBack ? { label: copy.common.back, onPress: goBack } : undefined
+            chooseAnotherProperty
+              ? {
+                  label: copy.s116.chooseAnotherProperty,
+                  onPress: chooseAnotherProperty,
+                }
+              : goBack
+                ? { label: copy.common.back, onPress: goBack }
+                : undefined
           }
         />
       ) : unconfiguredUnits && unitId === null ? (
@@ -315,7 +379,7 @@ function UnitListingForm({
       setSaveMessage(copy.s116.termsLocked);
       return;
     }
-    if (STALE_VERSION_CODES.has(error.code)) {
+    if (error.code === "CONFLICT_STALE_VERSION") {
       setSaveMessage(copy.states.staleVersion);
       onStaleVersion();
       return;
@@ -331,7 +395,9 @@ function UnitListingForm({
       )) {
         if (error.fieldIssue(requestField) !== undefined) {
           hasFieldError = true;
-          setError(formField, { message: copy.s116.fieldInvalid });
+          setError(formField, {
+            message: error.fieldMessage(requestField) ?? copy.s116.fieldInvalid,
+          });
         }
       }
       if (hasFieldError) {
@@ -370,7 +436,7 @@ function UnitListingForm({
             unitName: savedListing.displayName,
             propertyId: property?.id ?? unit.propertyId,
             propertyName: property?.name,
-            bedrooms: unit.bedrooms,
+            bedrooms: savedListing.bedrooms ?? formValues.bedrooms,
             furnishing: savedListing.furnishing,
             rentKobo: savedListing.rentKobo ?? 0,
             rentFrequency: savedListing.rentFrequency,
@@ -450,24 +516,25 @@ function UnitListingForm({
         />
         <Card>
           <View style={styles.steppers}>
-            {/*
-              Bedrooms cannot be saved: the listing contract has no such
-              field. The estate's number is shown and the stepper is off.
-            */}
-            <Stepper
-              label={copy.s116.bedrooms}
-              detail={copy.s116.bedroomsDetail}
-              value={unit.bedrooms}
-              onChangeValue={() => undefined}
-              minimum={unit.bedrooms}
-              maximum={unit.bedrooms}
-              decreaseAccessibilityLabel={copy.s116.decrease(
-                copy.s116.bedrooms,
+            <Controller
+              control={control}
+              name="bedrooms"
+              render={({ field }) => (
+                <Stepper
+                  label={copy.s116.bedrooms}
+                  value={field.value}
+                  onChangeValue={field.onChange}
+                  minimum={ROOM_LIMITS.bedrooms.minimum}
+                  maximum={ROOM_LIMITS.bedrooms.maximum}
+                  decreaseAccessibilityLabel={copy.s116.decrease(
+                    copy.s116.bedrooms,
+                  )}
+                  increaseAccessibilityLabel={copy.s116.increase(
+                    copy.s116.bedrooms,
+                  )}
+                  isDisabled={isSaving}
+                />
               )}
-              increaseAccessibilityLabel={copy.s116.increase(
-                copy.s116.bedrooms,
-              )}
-              isDisabled
             />
             <Controller
               control={control}

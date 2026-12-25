@@ -1,6 +1,7 @@
 import clientRequest from "./client";
 import { handleRequest } from "./client/request";
 import { IS_DESIGN_PREVIEW, designPreviewResponse } from "./design-preview";
+import { previewPendingLandlordInviteCount } from "./people-preview";
 import type {
   NavigationCounts,
   SetupChecklist,
@@ -20,13 +21,19 @@ const DESIGN_PREVIEW_SETUP_CHECKLIST: SetupChecklist = {
   total: 6,
 };
 
-/** The counts drawn on the artboards (160 · Overview, 163 · Sign-out confirm). */
-const DESIGN_PREVIEW_NAVIGATION_COUNTS: NavigationCounts = {
-  openIncidents: 2,
-  rosterGaps: 1,
-  landlordInvites: 3,
-  unreadNotifications: 4,
-};
+/**
+ * The counts drawn on the artboards (160 · Overview, 163 · Sign-out
+ * confirm). The landlord invites follow the preview's landlords, so the
+ * sidebar badge moves when an invite is sent or cancelled.
+ */
+function designPreviewNavigationCounts(): NavigationCounts {
+  return {
+    openIncidents: 2,
+    rosterGaps: 1,
+    landlordInvites: previewPendingLandlordInviteCount(),
+    unreadNotifications: 4,
+  };
+}
 
 /** Setup progress of the active estate, computed by the platform from data. */
 function getSetupChecklistApi() {
@@ -41,7 +48,7 @@ function getSetupChecklistApi() {
 /** A count is present only for a role that holds its area. */
 function getNavigationCountsApi() {
   if (IS_DESIGN_PREVIEW) {
-    return designPreviewResponse(DESIGN_PREVIEW_NAVIGATION_COUNTS);
+    return designPreviewResponse(designPreviewNavigationCounts());
   }
   return handleRequest<NavigationCounts>(() =>
     clientRequest().get("estate/nav-counts"),

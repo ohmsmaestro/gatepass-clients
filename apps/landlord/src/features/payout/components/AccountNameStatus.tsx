@@ -66,14 +66,15 @@ export function AccountNameStatus({
     );
   }
   if (resolution.kind === "mismatch") {
+    const expectedName = resolution.expectedName ?? legalName;
     return (
       <Banner
         tone="deny"
         variant="row"
         announce="alert"
         message={
-          legalName
-            ? copy.s109.mismatch(resolution.accountName, legalName)
+          expectedName
+            ? copy.s109.mismatch(resolution.accountName, expectedName)
             : copy.s109.mismatchNoLegalName(resolution.accountName)
         }
       />

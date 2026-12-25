@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createContainer } from "unstated-next";
 import type { NavigationCounts } from "@/api/interfaces/overview";
 import { getNavigationCountsApi } from "@/api/overview";
@@ -10,6 +10,12 @@ export interface LiveCounts {
   uncoveredShifts: number;
   pendingLandlordInvites: number;
   unreadNotifications: number;
+}
+
+/** The counts and a way to read them again after a change made here. */
+export interface LiveCountsState extends LiveCounts {
+  /** Reads the counts again, e.g. after a landlord invite is sent or cancelled. */
+  refreshLiveCounts: () => void;
 }
 
 const NO_COUNTS: LiveCounts = {
@@ -36,7 +42,7 @@ function liveCountsFrom(navigationCounts: NavigationCounts): LiveCounts {
  * exists. Until the counts arrive, or when they cannot be read, every count
  * is zero and the badges stay hidden.
  */
-function useLiveCountsState(): LiveCounts {
+function useLiveCountsState(): LiveCountsState {
   const { membership } = AuthContext.useContainer();
   const activeEstateId = membership?.estateId;
   const [liveCounts, setLiveCounts] = useState<LiveCounts>(NO_COUNTS);
@@ -66,7 +72,14 @@ function useLiveCountsState(): LiveCounts {
       document.removeEventListener("visibilitychange", reloadWhenShown);
   }, [activeEstateId, loadLiveCounts]);
 
-  return liveCounts;
+  const refreshLiveCounts = useCallback(() => {
+    void loadLiveCounts();
+  }, [loadLiveCounts]);
+
+  return useMemo(
+    () => ({ ...liveCounts, refreshLiveCounts }),
+    [liveCounts, refreshLiveCounts],
+  );
 }
 
 const LiveCountsContext = createContainer(useLiveCountsState);

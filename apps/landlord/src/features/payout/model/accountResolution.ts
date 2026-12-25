@@ -8,7 +8,12 @@ export type AccountResolution =
   | { kind: "idle" }
   | { kind: "checking" }
   | { kind: "match"; accountName: string }
-  | { kind: "mismatch"; accountName: string }
+  | {
+      kind: "mismatch";
+      accountName: string;
+      /** The verified legal name the platform compared with, when it said. */
+      expectedName?: string;
+    }
   | { kind: "notFound" }
   /** The payments provider is down: a retry row, not a verdict. */
   | { kind: "unavailable" }

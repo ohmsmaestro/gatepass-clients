@@ -19,10 +19,22 @@ export function unitAndEstate(unitLabel: string, estateName?: string): string {
   return estateName ? `${unitLabel}, ${estateName}` : unitLabel;
 }
 
+/** "Landlord · BVN verified" under the landlord's name on 13. */
+export function landlordVerificationLabel(
+  landlord: TenancyInvite["landlord"],
+): string {
+  if (!landlord.verified) {
+    return copy.inviteReview.landlord;
+  }
+  return landlord.verifiedBy
+    ? copy.inviteReview.landlordVerifiedBy[landlord.verifiedBy]
+    : copy.inviteReview.landlordVerified;
+}
+
 /**
  * The rows of the terms card on 13: Rent, Starts, Caution deposit, Service
- * charge, Pays to. The contract gives the service charge without a period,
- * so only the amount is shown.
+ * charge, Pays to. The service charge of the contract is the amount for a
+ * quarter. "Pays to" says so when the landlord has no payout account yet.
  */
 export function tenancyTermRows(tenancyInvite: TenancyInvite): KeyValueRow[] {
   const { terms, payee } = tenancyInvite;
@@ -40,12 +52,15 @@ export function tenancyTermRows(tenancyInvite: TenancyInvite): KeyValueRow[] {
     },
     {
       label: copy.inviteReview.serviceCharge,
-      value: formatNaira(terms.serviceChargeKobo),
+      value: copy.inviteReview.perQuarter(formatNaira(terms.serviceChargeKobo)),
       isNumeric: true,
     },
     {
       label: copy.inviteReview.paysTo,
-      value: `${payee.bank} •••• ${payee.last4}`,
+      value:
+        payee.bank && payee.last4
+          ? `${payee.bank} •••• ${payee.last4}`
+          : copy.inviteReview.payeeNotSet,
     },
   ];
 }
