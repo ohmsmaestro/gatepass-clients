@@ -4,6 +4,8 @@ import Constants from "expo-constants";
 interface RuntimeEnvironment {
   appVariant: "development" | "preview" | "production";
   apiUrl: string;
+  /** STOMP over WebSocket endpoint of the platform (`wss://…/ws`). */
+  wsUrl: string;
   /** Public website: invite links, estate registration, legal pages. */
   publicWebUrl: string;
   /** Deep links into the sister apps (ADR-01: separate binaries for now). */
@@ -22,10 +24,24 @@ const expoExtra = (Constants.expoConfig?.extra ??
   {}) as Partial<RuntimeEnvironment>;
 
 const appVariant = expoExtra.appVariant ?? "development";
+const apiUrl = expoExtra.apiUrl ?? "https://api.dev.gatepass.ng/api/v1";
+
+/**
+ * The live endpoint sits beside the API on the same host:
+ * `https://api.gatepass.ng/api/v1` → `wss://api.gatepass.ng/ws`.
+ */
+function webSocketUrlFor(apiBaseUrl: string): string {
+  const origin = /^(https?):\/\/([^/]+)/.exec(apiBaseUrl);
+  if (origin === null) {
+    return apiBaseUrl;
+  }
+  return `${origin[1] === "https" ? "wss" : "ws"}://${origin[2]}/ws`;
+}
 
 export const environment: RuntimeEnvironment = {
   appVariant,
-  apiUrl: expoExtra.apiUrl ?? "https://api.dev.gatepass.ng/api/v1",
+  apiUrl,
+  wsUrl: expoExtra.wsUrl ?? webSocketUrlFor(apiUrl),
   publicWebUrl: expoExtra.publicWebUrl ?? "https://gatepass.ng",
   landlordAppUrl: expoExtra.landlordAppUrl ?? "gatepass-landlord://",
   guardAppUrl: expoExtra.guardAppUrl ?? "gatepass-guard://",

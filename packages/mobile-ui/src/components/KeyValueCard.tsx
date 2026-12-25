@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
-import { AppText } from "./AppText";
+import { type AppTextTone, AppText } from "./AppText";
 import { Card } from "./Card";
 
 export interface KeyValueRow {
@@ -8,6 +8,8 @@ export interface KeyValueRow {
   value: string;
   /** Draws the value in Space Grotesk: money, codes, account numbers. */
   isNumeric?: boolean;
+  /** Colours the value: green "Successful", amber "Pending · retrying", red "Failed · not charged". */
+  valueTone?: AppTextTone;
 }
 
 interface KeyValueRowsProps {
@@ -37,6 +39,7 @@ export function KeyValueRows({ rows }: KeyValueRowsProps) {
           <AppText
             variant="bodySmall"
             weight="semiBold"
+            tone={row.valueTone}
             align="right"
             style={[
               styles.value,

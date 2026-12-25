@@ -86,6 +86,10 @@ export function MainTabs() {
   return (
     <Tabs.Navigator
       initialRouteName="Home"
+      // Android back from another tab's root goes to Home, then leaves the
+      // app (TEN-103). Sheets and pushed screens close first: they are
+      // routes of the stack above, which handles back before the tabs do.
+      backBehavior="initialRoute"
       screenOptions={{ headerShown: false }}
       tabBar={(tabBarProps) => <TenantTabBar {...tabBarProps} />}
     >

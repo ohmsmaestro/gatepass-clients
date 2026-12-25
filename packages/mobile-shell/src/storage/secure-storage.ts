@@ -4,7 +4,8 @@ import * as SecureStore from "expo-secure-store";
  * Typed wrapper over the Keychain (iOS) and Keystore (Android).
  * Only small values live here: refresh token, device id, the PIN verifier
  * and counters, the last `/auth/me` snapshot, the device preferences and
- * the tenant app's pass-signing key and offline pass queue.
+ * the tenant app's pass-signing key, offline pass queue, payment pointers
+ * and the receipts and tokens saved for reading offline.
  * Everything else belongs in the query cache or a persisted store.
  */
 export const SECURE_STORAGE_KEYS = {
@@ -35,6 +36,23 @@ export const SECURE_STORAGE_KEYS = {
   offlinePassSlot7: "gatepass.offlinePassSlot7",
   offlinePassSlot8: "gatepass.offlinePassSlot8",
   offlinePassSlot9: "gatepass.offlinePassSlot9",
+  /**
+   * Tenant app: the payment and the power purchase that are still under
+   * way (ids only), the last payment method and the waitlist note.
+   */
+  tenantMoneyState: "gatepass.tenantMoneyState",
+  /**
+   * Tenant app: the receipts the user has opened, kept for reading without
+   * internet, one per slot (the newest six; a receipt stays under 2 KB).
+   */
+  savedReceiptSlot0: "gatepass.savedReceiptSlot0",
+  savedReceiptSlot1: "gatepass.savedReceiptSlot1",
+  savedReceiptSlot2: "gatepass.savedReceiptSlot2",
+  savedReceiptSlot3: "gatepass.savedReceiptSlot3",
+  savedReceiptSlot4: "gatepass.savedReceiptSlot4",
+  savedReceiptSlot5: "gatepass.savedReceiptSlot5",
+  /** Tenant app: the last delivered electricity tokens, for reading without internet. */
+  savedPowerTokens: "gatepass.savedPowerTokens",
   /** Milliseconds the platform's clock is ahead of the phone's, last seen. */
   serverClockOffset: "gatepass.serverClockOffset",
   cacheEncryptionKey: "gatepass.cacheEncryptionKey",

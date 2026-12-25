@@ -52,3 +52,5 @@ export * from "./components/FloatingActionButton";
 export * from "./components/RingProgress";
 export * from "./components/StatStrip";
 export * from "./components/WheelPicker";
+export * from "./components/MiniBarChart";
+export * from "./components/ReceiptCard";

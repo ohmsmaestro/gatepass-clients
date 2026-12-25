@@ -5,10 +5,12 @@
  * Other features import from here, never from the folders below.
  */
 import { HomeTab } from "./screens/HomeTab";
+import { NoHome } from "./screens/NoHome";
 import { UnitSwitcherSheet } from "./screens/UnitSwitcherSheet";
 
 /** Route name → screen, for the routes this feature has built. */
 export const homeScreens = {
   Home: HomeTab,
   UnitSwitcherSheet,
+  NoHome,
 } as const;

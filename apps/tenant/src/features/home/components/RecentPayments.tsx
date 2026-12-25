@@ -9,7 +9,7 @@ import {
   TextLink,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "../../../copy/en";
 import { type RecentPayment, paymentIconName } from "../model/homeView";
 
@@ -17,6 +17,9 @@ interface RecentPaymentsProps {
   payments: readonly RecentPayment[];
   onSeeAllPress: () => void;
   onPaymentPress: (payment: RecentPayment) => void;
+  /** "Hide balances on home": the amounts read "••••" until one is tapped. */
+  areAmountsMasked?: boolean;
+  onRevealPress?: () => void;
 }
 
 /**
@@ -28,6 +31,8 @@ export function RecentPayments({
   payments,
   onSeeAllPress,
   onPaymentPress,
+  areAmountsMasked = false,
+  onRevealPress,
 }: RecentPaymentsProps) {
   const theme = useTheme();
   return (
@@ -88,15 +93,28 @@ export function RecentPayments({
                       : dayText
                 }
                 trailing={
-                  <AppText
-                    style={{
-                      fontFamily: theme.fonts.numeric.bold,
-                      fontSize: theme.fontSizes.body,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {amountText}
-                  </AppText>
+                  areAmountsMasked ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={copy.home.rent.hiddenAmountLabel}
+                      hitSlop={12}
+                      onPress={onRevealPress}
+                    >
+                      <AppText weight="bold">
+                        {copy.home.rent.hiddenAmount}
+                      </AppText>
+                    </Pressable>
+                  ) : (
+                    <AppText
+                      style={{
+                        fontFamily: theme.fonts.numeric.bold,
+                        fontSize: theme.fontSizes.body,
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {amountText}
+                    </AppText>
+                  )
                 }
                 onPress={() => onPaymentPress(payment)}
               />

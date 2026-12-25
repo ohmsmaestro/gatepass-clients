@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { type TenantAction, useCan } from "../../lib/access";
+import { redirectHomeWithoutAccess } from "./deepLinks";
 
 /**
  * Permissions a route can require (tenant ARCHITECTURE section 3, rule 7):
@@ -17,18 +18,34 @@ const PERMISSION_ACTIONS: Record<TenantPermission, TenantAction> = {
 interface RequirePermissionProps {
   permission: TenantPermission;
   children: ReactNode;
-  /** Shown instead when the user lacks the permission; nothing by default. */
+  /**
+   * Shown instead when the user lacks the permission. Without one, the
+   * user is sent Home with "You don’t have access to that for House 12."
+   */
   fallback?: ReactNode;
 }
 
 /**
  * Renders a screen only for a user who holds `permission` in the active
- * home. For the interface only: the platform enforces every permission.
+ * home; anyone else lands on Home with a toast (TEN-103). For the
+ * interface only: the platform enforces every permission.
  */
 export function RequirePermission({
   permission,
   children,
-  fallback = null,
+  fallback,
 }: RequirePermissionProps) {
-  return useCan(PERMISSION_ACTIONS[permission]) ? children : fallback;
+  const isAllowed = useCan(PERMISSION_ACTIONS[permission]);
+  const shouldRedirect = !isAllowed && fallback === undefined;
+
+  useEffect(() => {
+    if (shouldRedirect) {
+      redirectHomeWithoutAccess();
+    }
+  }, [shouldRedirect]);
+
+  if (isAllowed) {
+    return children;
+  }
+  return fallback ?? null;
 }

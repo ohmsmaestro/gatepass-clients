@@ -9,10 +9,14 @@ import type { ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect } from "react";
 import { tenantRouteRegistry } from "../../navigation/route-registry";
+import { useAccountDeletedStore } from "../../state/accountDeleted";
+import { useAppVersionStore } from "../../lib/appVersion";
 import { environment } from "../env";
+import { useHasHome, useHomeAccessStore } from "../homeAccess";
 import { AppStack } from "./AppStack";
 import { AuthStack } from "./AuthStack";
 import { navigationRef } from "./navigationRef";
+import { NoHomeStack } from "./NoHomeStack";
 import { OnboardingStack } from "./OnboardingStack";
 import { screenComponentFor } from "./screen-components";
 
@@ -24,8 +28,6 @@ const rootScreens = designRouteScreens(tenantRouteRegistry, "Root");
 const ROOT_ROUTE_STATUS: Partial<Record<string, SessionStatus>> = {
   Boot: "booting",
   AccountDeleted: "signedOut",
-  NoHome: "signedIn",
-  ForceUpdate: "signedIn",
 };
 
 /** The navigator group each session status shows. */
@@ -53,11 +55,14 @@ function rootScreenElements(status: SessionStatus | null) {
 
 /**
  * Root native stack: Boot (01) | AuthStack | OnboardingStack | AppStack |
- * NoHome, plus AccountDeleted (63).
+ * NoHome, plus AccountDeleted (63) and ForceUpdate.
  *
  * The groups are conditional on `useSessionStore().status`, so signing in,
  * finishing onboarding and signing out replace the whole tree and reset
- * history; no screen navigates across groups. `AppLock` (04) is not a route
+ * history; no screen navigates across groups. A signed-in account without
+ * a home gets the NoHome group instead of the main app (TEN-107), and a
+ * build the platform no longer supports gets `ForceUpdate` alone, whatever
+ * the session is. `AppLock` (04) is not a route
  * here: it is an overlay drawn above the NavigationContainer (App.tsx).
  *
  * Development switch: with `EXPO_PUBLIC_DESIGN_PREVIEW=true` every group is
@@ -74,6 +79,28 @@ export function RootNavigator() {
 
 function SessionNavigator() {
   const status = useSessionStore((session) => session.status);
+  const isUpdateRequired = useAppVersionStore(
+    (appVersion) => appVersion.isUpdateRequired,
+  );
+  const hasHome = useHasHome();
+  const isJoiningHome = useHomeAccessStore(
+    (homeAccess) => homeAccess.isJoiningHome,
+  );
+
+  if (isUpdateRequired) {
+    // Nothing else is registered, so no link or gesture leads past it.
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen
+          name="ForceUpdate"
+          component={screenComponentFor("ForceUpdate")}
+          options={{ gestureEnabled: false }}
+        />
+      </Stack.Navigator>
+    );
+  }
+
+  const showsNoHome = status === "signedIn" && (!hasHome || isJoiningHome);
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {status === "signedOut" ? (
@@ -82,8 +109,11 @@ function SessionNavigator() {
       {status === "onboarding" ? (
         <Stack.Screen name="OnboardingStack" component={OnboardingStack} />
       ) : null}
-      {status === "signedIn" ? (
+      {status === "signedIn" && !showsNoHome ? (
         <Stack.Screen name="AppStack" component={AppStack} />
+      ) : null}
+      {showsNoHome ? (
+        <Stack.Screen name="NoHomeStack" component={NoHomeStack} />
       ) : null}
       {rootScreenElements(status)}
     </Stack.Navigator>
@@ -92,6 +122,9 @@ function SessionNavigator() {
 
 function DesignPreviewNavigator() {
   const status = useSessionStore((session) => session.status);
+  const wasAccountDeleted = useAccountDeletedStore(
+    (accountDeleted) => accountDeleted.result !== null,
+  );
 
   // Stands in for the conditional groups: a session change still lands on
   // the right group with a clean history.
@@ -99,10 +132,17 @@ function DesignPreviewNavigator() {
     if (status !== "booting" && navigationRef.isReady()) {
       navigationRef.reset({
         index: 0,
-        routes: [{ name: STATUS_GROUP[status] }],
+        routes: [
+          {
+            name:
+              status === "signedOut" && wasAccountDeleted
+                ? "AccountDeleted"
+                : STATUS_GROUP[status],
+          },
+        ],
       });
     }
-  }, [status]);
+  }, [status, wasAccountDeleted]);
 
   return (
     <Stack.Navigator

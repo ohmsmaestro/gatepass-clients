@@ -27,12 +27,21 @@ export function useStartSignup() {
  * 11: `POST /auth/signup/complete` creates the account with its password
  * and the Terms and Privacy consents, then starts the session. A new
  * account has no PIN, so the root navigator opens Create PIN next.
+ *
+ * The consents say what the tick box said; the contract's consent entry is
+ * `{ type, granted }` with no document version, so the platform records
+ * the version in force. Throws `CONSENT_REQUIRED` when either is missing.
  */
 export function useCompleteSignup() {
   const apiClient = useApiClient();
   const enterSession = useSessionEntry();
   return useMutation({
-    mutationFn: async (input: { signupToken: string; password: string }) => {
+    mutationFn: async (input: {
+      signupToken: string;
+      password: string;
+      /** The "I agree to the Terms and Privacy notice" tick. */
+      hasAgreedToTermsAndPrivacy: boolean;
+    }) => {
       const device = await readDeviceInfo();
       const { data: authSession } = await apiClient.POST(
         "/auth/signup/complete",
@@ -41,8 +50,8 @@ export function useCompleteSignup() {
             signupToken: input.signupToken,
             password: input.password,
             consents: [
-              { type: "TERMS", granted: true },
-              { type: "PRIVACY", granted: true },
+              { type: "TERMS", granted: input.hasAgreedToTermsAndPrivacy },
+              { type: "PRIVACY", granted: input.hasAgreedToTermsAndPrivacy },
             ],
             device,
           },

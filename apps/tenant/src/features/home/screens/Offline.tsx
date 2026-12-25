@@ -29,16 +29,11 @@ import {
 import { HomeHeader } from "../components/HomeHeader";
 
 /**
- * Receipts and tokens are not saved on the phone until the payments
- * screens are built, so the row that promises them is not drawn yet.
- */
-const ARE_RECEIPTS_SAVED_OFFLINE = false;
-
-/**
  * Home without a connection: what still works, the passes made on the
  * phone that wait to sync (each opens 20 with its QR and code) and "Make a
- * pass offline". The row that promises saved receipts is left out until
- * the payments screens save them.
+ * pass offline". Receipts that were opened and tokens that were delivered
+ * are kept on the phone, so the Payments tab still shows them: the row
+ * that says so is drawn for whoever may see payments or buy power.
  */
 export function Offline() {
   const theme = useTheme();
@@ -47,6 +42,9 @@ export function Offline() {
   const user = useSessionStore((session) => session.user);
   const tenantContext = useTenantContext();
   const canManagePasses = useCan("passes.manage");
+  const canSeeMoney = useCan("money.view");
+  const canBuyPower = useCan("power.buy");
+  const canSeeSavedPayments = canSeeMoney || canBuyPower;
   const queuedPasses = useOfflinePassQueue(tenantContext?.tenancyId ?? "");
   const [isChecking, setChecking] = useState(false);
 
@@ -119,7 +117,7 @@ export function Offline() {
             <WorksRow icon="check" text={copy.home.offline.worksMakingPasses} />
           ) : null}
           <WorksRow icon="check" text={copy.home.offline.worksSharingCodes} />
-          {ARE_RECEIPTS_SAVED_OFFLINE ? (
+          {canSeeSavedPayments ? (
             <WorksRow icon="check" text={copy.home.offline.worksReceipts} />
           ) : null}
           <WorksRow

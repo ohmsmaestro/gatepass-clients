@@ -70,6 +70,9 @@ export const homeCopy = {
     remindersOff: "Reminders off",
     payRent: "Pay rent →",
     hiddenAmount: "••••",
+    // Not designed: what a screen reader says for a masked amount
+    // ("Hide balances on home" / "Tap to reveal amounts", 52).
+    hiddenAmountLabel: "Amount hidden. Tap to show amounts.",
   },
 
   quickActions: {

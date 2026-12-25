@@ -4,7 +4,9 @@
  * Public surface of the feature: route registrations and public hooks only.
  * Other features import from here, never from the folders below.
  */
+import { ChangePin } from "./screens/ChangePin";
 import { CreatePin } from "./screens/CreatePin";
+import { ForceUpdate } from "./screens/ForceUpdate";
 import { ForgotPassword } from "./screens/ForgotPassword";
 import { NewDevice } from "./screens/NewDevice";
 import { ResetSuccess } from "./screens/ResetSuccess";
@@ -19,6 +21,8 @@ export const authScreens = {
   ResetPassword: ForgotPassword,
   ResetPasswordDone: ResetSuccess,
   CreatePin,
+  ChangePin,
+  ForceUpdate,
 } as const;
 
 /** The lock overlay (04) and the privacy cover; mounted by App.tsx, not by a navigator. */

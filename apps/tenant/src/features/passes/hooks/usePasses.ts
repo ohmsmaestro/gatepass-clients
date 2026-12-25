@@ -2,6 +2,7 @@ import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type PassListTab, queryKeys, staleTimes } from "../../../data/keys";
 import {
+  fetchEventArrivals,
   fetchFileUrl,
   fetchPass,
   fetchPassOptions,
@@ -75,5 +76,29 @@ export function useFileUrl(fileId: string | undefined) {
     gcTime: FILE_URL_STALE_MILLISECONDS,
     retry: false,
     queryFn: () => fetchFileUrl(apiClient, fileId ?? ""),
+  });
+}
+
+/** Arrivals are re-read this often while 26 is on screen and no live messages arrive. */
+const ARRIVALS_REFRESH_MILLISECONDS = 20_000;
+
+/**
+ * Arrivals of an event pass (26): `GET /tenant/passes/{id}/arrivals`,
+ * newest first. `shouldPoll` is on while the screen is focused and the
+ * live connection is down; with it up, `event.arrival` invalidates this.
+ * `null` data means the platform has nothing for the pass yet.
+ */
+export function useEventArrivals(
+  passId: string | undefined,
+  options?: { shouldPoll?: boolean },
+) {
+  const apiClient = useApiClient();
+  const activeTenancyId = useSessionStore((session) => session.activeTenancyId);
+  return useQuery({
+    queryKey: queryKeys.eventArrivals(activeTenancyId ?? "", passId ?? ""),
+    enabled: activeTenancyId !== null && passId !== undefined,
+    staleTime: staleTimes.eventArrivals,
+    refetchInterval: options?.shouldPoll ? ARRIVALS_REFRESH_MILLISECONDS : false,
+    queryFn: () => fetchEventArrivals(apiClient, passId ?? ""),
   });
 }

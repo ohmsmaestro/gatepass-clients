@@ -41,6 +41,100 @@ export const queryKeys = {
     [...queryKeys.tenancy(tenancyId), "file", fileId] as const,
   walkInRequest: (tenancyId: string, walkInRequestId: string) =>
     [...queryKeys.tenancy(tenancyId), "walk-in", walkInRequestId] as const,
+  /** Arrivals of one event pass (26). */
+  eventArrivals: (tenancyId: string, passId: string) =>
+    [...queryKeys.tenancy(tenancyId), "arrivals", passId] as const,
+  /** Prefix of every filter of the visit log (28). */
+  visitLists: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "visits"] as const,
+  visits: (tenancyId: string, category: string) =>
+    [...queryKeys.visitLists(tenancyId), category] as const,
+  /** Prefix of every tab of the notification centre (29). */
+  notificationLists: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "notifications"] as const,
+  notifications: (tenancyId: string, category: string) =>
+    [...queryKeys.notificationLists(tenancyId), category] as const,
+  notificationPreferences: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "notification-preferences"] as const,
+  /** The tenancy card (31): terms in force, history, documents. */
+  tenancyDetail: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "tenancy"] as const,
+  proposal: (tenancyId: string, proposalId: string) =>
+    [...queryKeys.tenancy(tenancyId), "proposal", proposalId] as const,
+  household: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "household"] as const,
+  wallet: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "wallet"] as const,
+  banks: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "banks"] as const,
+  help: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "help"] as const,
+  supportConversation: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "support", "conversation"] as const,
+  privacyExport: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "privacy-export"] as const,
+  accountDeletion: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "account-deletion"] as const,
+  /** The bills hub (34): rent status, open charges, power. */
+  bills: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "bills"] as const,
+  /** Checkout (35): plans, service charge, methods, payee. */
+  rentOptions: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "rent-options"] as const,
+  /** Banks that can pay by USSD (35, the power method sheet). */
+  ussdBanks: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "banks", "ussd"] as const,
+  /** Prefix of every payment intent being watched. */
+  payments: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "payment"] as const,
+  payment: (tenancyId: string, intentId: string) =>
+    [...queryKeys.payments(tenancyId), intentId] as const,
+  /** Prefix of every filter of the payment history (40). */
+  paymentHistoryLists: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "payment-history"] as const,
+  paymentHistory: (tenancyId: string, kind: string) =>
+    [...queryKeys.paymentHistoryLists(tenancyId), kind] as const,
+  /** Prefix of every receipt. */
+  receipts: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "receipt"] as const,
+  receipt: (tenancyId: string, reference: string) =>
+    [...queryKeys.receipts(tenancyId), reference] as const,
+  /** A statement or visit-log export being prepared. */
+  exportJob: (tenancyId: string, exportId: string) =>
+    [...queryKeys.tenancy(tenancyId), "export", exportId] as const,
+  /** Prefix of the landlord-recorded payments (44). */
+  offAppPayments: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "off-app"] as const,
+  offAppPaymentsAwaiting: (tenancyId: string) =>
+    [...queryKeys.offAppPayments(tenancyId), "awaiting"] as const,
+  offAppPayment: (tenancyId: string, offAppPaymentId: string) =>
+    [...queryKeys.offAppPayments(tenancyId), "record", offAppPaymentId] as const,
+  /** Prefix of every dispute case (43). */
+  disputes: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "dispute"] as const,
+  dispute: (tenancyId: string, disputeId: string) =>
+    [...queryKeys.disputes(tenancyId), disputeId] as const,
+  meters: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "meters"] as const,
+  /** Fee and estimated units of the preset amounts for one meter (46). */
+  powerQuotes: (tenancyId: string, meterId: string) =>
+    [...queryKeys.tenancy(tenancyId), "power-quotes", meterId] as const,
+  /** The list of electricity purchases ("Recent tokens"). */
+  powerPurchases: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "power-purchases"] as const,
+  /** Prefix of every electricity purchase being watched. */
+  powerPurchaseDetails: (tenancyId: string) =>
+    [...queryKeys.tenancy(tenancyId), "power-purchase"] as const,
+  powerPurchase: (tenancyId: string, purchaseId: string) =>
+    [...queryKeys.powerPurchaseDetails(tenancyId), purchaseId] as const,
+  /** Signed-in devices (52). Belongs to the account, not to a home. */
+  devices: () => [...queryKeys.session, "devices"] as const,
+  consents: () => [...queryKeys.session, "consents"] as const,
+  /** A legal document (Terms, Privacy notice). Readable before sign-in. */
+  legalDocument: (documentType: string) =>
+    ["public", "legal", documentType] as const,
+  /** Minimum supported version and flags: `GET /public/app-config`. */
+  appConfig: () => ["public", "app-config"] as const,
 } as const;
 
 /** How long each read stays fresh, in milliseconds (SYSTEM_DESIGN section 10). */
@@ -51,4 +145,32 @@ export const staleTimes = {
   passOptions: 5 * 60_000,
   passes: 30_000,
   pass: 15_000,
+  eventArrivals: 10_000,
+  walkInRequest: 0,
+  visits: 60_000,
+  notifications: 30_000,
+  notificationPreferences: 10 * 60_000,
+  tenancyDetail: 5 * 60_000,
+  proposal: 0,
+  household: 2 * 60_000,
+  wallet: 30_000,
+  banks: 24 * 60 * 60_000,
+  bills: 60_000,
+  rentOptions: 0,
+  payment: 0,
+  paymentHistory: 60_000,
+  receipt: 24 * 60 * 60_000,
+  offAppPayments: 30_000,
+  dispute: 60_000,
+  meters: 10 * 60_000,
+  powerQuotes: 5 * 60_000,
+  powerPurchases: 60_000,
+  powerPurchase: 0,
+  devices: 0,
+  consents: 10 * 60_000,
+  legalDocument: 24 * 60 * 60_000,
+  help: 24 * 60 * 60_000,
+  supportConversation: 0,
+  privacyExport: 5 * 60_000,
+  appConfig: 60 * 60_000,
 } as const;

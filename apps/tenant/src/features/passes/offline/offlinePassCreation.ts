@@ -13,6 +13,7 @@ import type { PassFormValues } from "../model/passForm";
 import type { Pass } from "../model/passView";
 import { deliveryWindow } from "../model/passWindow";
 import {
+  destroyDevicePassKey,
   ensureDevicePassKey,
   readDevicePassKeyStatus,
   signWithDevicePassKey,
@@ -323,7 +324,11 @@ export async function offlinePassProblem(
   }
   const now = serverNow();
   const keyStatus = await readDevicePassKeyStatus();
-  if (keyStatus === null || context === null || context.tenancyId !== tenancyId) {
+  if (
+    keyStatus === null ||
+    context === null ||
+    context.tenancyId !== tenancyId
+  ) {
     return "NOT_PREPARED";
   }
   if (Date.parse(keyStatus.validUntil) <= now.getTime()) {
@@ -426,8 +431,7 @@ export async function createOfflinePass(
   const window = windowOf(values, now);
   const trimmedName = values.name.trim();
   const trimmedNote = values.noteForGate.trim();
-  const guestName =
-    values.type === "GUEST" && trimmedName ? trimmedName : null;
+  const guestName = values.type === "GUEST" && trimmedName ? trimmedName : null;
   const company =
     values.type === "DELIVERY" && trimmedName ? trimmedName : null;
   const clientRef = Crypto.randomUUID();
@@ -439,7 +443,8 @@ export async function createOfflinePass(
       unitId: context.signing.unitId,
       unitLabel: context.signing.unitLabel,
       typeCode: values.type === "DELIVERY" ? "D" : "G",
-      validFromEpochSecond: window.validFrom.getTime() / MILLISECONDS_PER_SECOND,
+      validFromEpochSecond:
+        window.validFrom.getTime() / MILLISECONDS_PER_SECOND,
       validUntilEpochSecond:
         window.validUntil.getTime() / MILLISECONDS_PER_SECOND,
       partySize: values.partySize,
@@ -493,6 +498,33 @@ export async function removeOfflinePass(clientRef: string): Promise<void> {
       .getState()
       .items.filter((item) => item.clientRef !== clientRef),
   );
+}
+
+/**
+ * The user has left a home (removed from the household, or the tenancy
+ * ended): nothing that could still sign or upload a pass for it stays on
+ * the phone (TEN-153). The passes waiting for that home are dropped, its
+ * signing claims and reserved gate codes are forgotten, and the device
+ * pass key is destroyed; a home the user still has gets a new key at the
+ * next registration (`ensureDevicePassKey`).
+ */
+export async function destroyOfflinePassMaterial(
+  tenancyId: string,
+): Promise<void> {
+  // The stored queue may not have been read yet (loss noticed at start-up).
+  await loadOfflinePasses().catch(() => undefined);
+  const { items, context } = useOfflinePassStore.getState();
+  const remainingItems = items.filter((item) => item.tenancyId !== tenancyId);
+  if (context?.tenancyId === tenancyId) {
+    useOfflinePassStore.setState({ context: null });
+  }
+  await Promise.all([
+    destroyDevicePassKey(),
+    remainingItems.length === items.length
+      ? Promise.resolve()
+      : setItems(remainingItems),
+    context?.tenancyId === tenancyId ? persistContext(null) : Promise.resolve(),
+  ]);
 }
 
 function uploadItemOf(item: OfflinePassQueueItem): OfflinePassItem {
@@ -599,7 +631,9 @@ export async function syncOfflinePasses(
   // phone's pool at once, before the next read of the form data tops it up.
   await forgetGateCodes(
     results
-      .map((result) => waitingItems.find((item) => item.clientRef === result.clientRef))
+      .map((result) =>
+        waitingItems.find((item) => item.clientRef === result.clientRef),
+      )
       .flatMap((item) => (item === undefined ? [] : [item.gateCode])),
   );
 
@@ -629,7 +663,8 @@ function rejectionReason(item: OfflinePassQueueItem): string {
   if (knownReason !== undefined) {
     return knownReason;
   }
-  const firstSentence = (item.rejectionMessage ?? "").trim().split(/[.!?]\s/)[0] ?? "";
+  const firstSentence =
+    (item.rejectionMessage ?? "").trim().split(/[.!?]\s/)[0] ?? "";
   return firstSentence.replace(/[.!]+$/, "");
 }
 

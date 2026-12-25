@@ -25,12 +25,18 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { AppToastBridge } from "../components/AppToastBridge";
+import { GlobalErrorHandling } from "../components/GlobalErrorHandling";
+import { RootErrorBoundary } from "../components/RootErrorBoundary";
+import { StepUpPinSheet } from "../components/StepUpPinSheet";
 import { copy } from "../copy/en";
 import { AppLock, SplashArt } from "../features/auth";
+import { appVersionHeaders } from "../lib/appVersion";
 import { useConnectivityWiring } from "../lib/connectivity";
 import { noteServerDate, restoreServerClockOffset } from "../lib/serverClock";
 import { tenantRouteRegistry } from "../navigation/route-registry";
 import { environment } from "./env";
+import { useHomeAccessWatch } from "./homeAccess";
 import { linking } from "./navigation/linking";
 import { navigationRef } from "./navigation/navigationRef";
 import { RootNavigator } from "./navigation/RootNavigator";
@@ -41,7 +47,8 @@ void SplashScreen.preventAutoHideAsync();
 void restoreServerClockOffset().catch(() => undefined);
 
 /**
- * Root of the app: fonts, theme, API client, app lock, navigation.
+ * Root of the app: fonts, theme, error boundary, API client, app lock,
+ * navigation.
  * The native splash stays up until Manrope and Space Grotesk are loaded.
  */
 export function TenantApp() {
@@ -63,35 +70,58 @@ export function TenantApp() {
   return (
     <SafeAreaProvider>
       <ThemeProvider scheme="light">
-        <ApiProvider
-          baseUrl={environment.apiUrl}
-          clientName={CLIENT_NAME}
-          refreshAccessToken={refreshAccessToken}
-          getAdditionalHeaders={tenancyHeaders}
-          onServerDate={noteServerDate}
-        >
-          <DesignRouteProvider registry={tenantRouteRegistry}>
-            {/* 04 · Unlock is drawn above the navigator, so the screen
+        {/* "Something went wrong" / "Restart" mounts everything below again. */}
+        <RootErrorBoundary>
+          <ApiProvider
+            baseUrl={environment.apiUrl}
+            clientName={CLIENT_NAME}
+            refreshAccessToken={refreshAccessToken}
+            getAdditionalHeaders={requestHeaders}
+            onServerDate={noteServerDate}
+          >
+            <SessionFoundation />
+            <DesignRouteProvider registry={tenantRouteRegistry}>
+              {/* 04 · Unlock is drawn above the navigator, so the screen
                 underneath is kept while the app is locked. */}
-            <AppLockGate
-              renderLockScreen={() => <AppLock />}
-              renderPrivacyCover={() => <SplashArt />}
-            >
-              <ToastProvider>
-                <ThemedNavigation />
-              </ToastProvider>
-            </AppLockGate>
-          </DesignRouteProvider>
-        </ApiProvider>
+              <AppLockGate
+                renderLockScreen={() => <AppLock />}
+                renderPrivacyCover={() => <SplashArt />}
+              >
+                <ToastProvider>
+                  <AppToastBridge />
+                  <ThemedNavigation />
+                  {/* The one PIN sheet: any hook asks for it (lib/stepUp.ts). */}
+                  <StepUpPinSheet />
+                </ToastProvider>
+              </AppLockGate>
+            </DesignRouteProvider>
+          </ApiProvider>
+        </RootErrorBoundary>
       </ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
-/** Every request names the home it is about (`X-Tenancy-Id`). */
-function tenancyHeaders(): Record<string, string> {
+/**
+ * Every request names the home it is about (`X-Tenancy-Id`) and the build
+ * that sends it (`X-App-Version`, `X-App-Platform`).
+ */
+function requestHeaders(): Record<string, string> {
   const { activeTenancyId } = useSessionStore.getState();
-  return activeTenancyId ? { "X-Tenancy-Id": activeTenancyId } : {};
+  return {
+    ...appVersionHeaders(),
+    ...(activeTenancyId ? { "X-Tenancy-Id": activeTenancyId } : {}),
+  };
+}
+
+/**
+ * What runs for the whole app, signed in or not: the global error
+ * handler with the supported-version check, and the watch that notices
+ * the active home leaving the account.
+ */
+function SessionFoundation() {
+  useHomeAccessWatch();
+  return <GlobalErrorHandling />;
 }
 
 function ThemedNavigation() {

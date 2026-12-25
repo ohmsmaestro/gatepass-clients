@@ -7,7 +7,9 @@ import {
 import { afterPassChanged } from "../../../data/invalidate";
 import { queryKeys } from "../../../data/keys";
 import {
+  type HostRequestAnswer,
   type ShareChannel,
+  answerHostRequest,
   createPass,
   endPass,
   extendPass,
@@ -153,6 +155,31 @@ export function useResumePass() {
 /** "End staff pass" / "End event": `POST /tenant/passes/{id}/end`. */
 export function useEndPass() {
   return usePassAction(endPass);
+}
+
+/**
+ * Answers a guard's "ask host": `POST /tenant/passes/{id}/extend` with
+ * `allowNow` ("Let in now") or `decline` ("Not yet", "No").
+ */
+export function useAnswerHostRequest() {
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      passId,
+      answer,
+    }: {
+      passId: string;
+      answer: HostRequestAnswer;
+    }) => answerHostRequest(apiClient, passId, answer),
+    onSuccess(pass) {
+      storePassAnswer(
+        queryClient,
+        useSessionStore.getState().activeTenancyId,
+        pass,
+      );
+    },
+  });
 }
 
 /**

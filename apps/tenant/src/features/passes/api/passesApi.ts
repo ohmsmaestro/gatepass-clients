@@ -17,6 +17,10 @@ export type ShareChannel = Schema<"TenantSharePassRequest">["channel"];
 export type OfflinePassItem = Schema<"TenantOfflinePassItem">;
 export type OfflinePassResult = Schema<"TenantOfflinePassResult">;
 
+export type EventArrivals = Schema<"TenantEventArrivals">;
+/** How a guard's ask is answered: let the guest in now, or refuse. */
+export type HostRequestAnswer = "ALLOW_NOW" | "DECLINE";
+
 export const PASSES_PER_PAGE = 25;
 const ONE_HOUR_MINUTES = 60;
 
@@ -199,6 +203,46 @@ export async function endPass(
     params: { header: tenancyHeader(), path: { id: passId } },
   });
   return requireAnswer(pass, "end pass");
+}
+
+/**
+ * Answers a guard's "ask host" (`POST /tenant/passes/{id}/extend` with
+ * `allowNow` or `decline`): the start moves to now, or the pass is left as
+ * it is. "+1 hour" on an ended pass is `extendPass`.
+ */
+export async function answerHostRequest(
+  apiClient: GatepassApiClient,
+  passId: string,
+  answer: HostRequestAnswer,
+): Promise<Pass> {
+  const { data: pass } = await apiClient.POST("/tenant/passes/{id}/extend", {
+    params: { header: tenancyHeader(), path: { id: passId } },
+    body: answer === "ALLOW_NOW" ? { allowNow: true } : { decline: true },
+  });
+  return requireAnswer(pass, "host request");
+}
+
+/**
+ * Who has arrived at an event, newest first: `GET
+ * /tenant/passes/{id}/arrivals`. `null` when the platform has no arrivals
+ * for the pass (404), so the screen shows "No arrivals yet".
+ */
+export async function fetchEventArrivals(
+  apiClient: GatepassApiClient,
+  passId: string,
+): Promise<EventArrivals | null> {
+  try {
+    const { data: arrivals } = await apiClient.GET(
+      "/tenant/passes/{id}/arrivals",
+      { params: { header: tenancyHeader(), path: { id: passId } } },
+    );
+    return arrivals ?? null;
+  } catch (thrownValue) {
+    if (thrownValue instanceof AppError && thrownValue.status === 404) {
+      return null;
+    }
+    throw thrownValue;
+  }
 }
 
 /** Records that a share target was opened: `POST /tenant/passes/{id}/shares`. */

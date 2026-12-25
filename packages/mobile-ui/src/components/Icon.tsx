@@ -20,9 +20,11 @@ export type IconName =
   | "close"
   | "copy"
   | "document"
+  | "download"
   | "eye"
   | "eyeOff"
   | "gate"
+  | "gear"
   | "home"
   | "image"
   | "info"
@@ -43,6 +45,7 @@ export type IconName =
   | "search"
   | "share"
   | "shieldCheck"
+  | "signOut"
   | "ticket"
   | "trash"
   | "upload"
@@ -329,6 +332,29 @@ function iconShapes(name: IconName): ReactNode {
         <>
           <Path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4V7.5z" />
           <Path d="M14 6v2.5M14 11v2M14 15.5V18" />
+        </>
+      );
+    case "gear":
+      return (
+        <>
+          <Circle cx={12} cy={12} r={3} />
+          <Path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
+        </>
+      );
+    case "signOut":
+      return (
+        <>
+          <Path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+          <Path d="M15.5 8l4 4-4 4" />
+          <Path d="M19.5 12H10" />
+        </>
+      );
+    case "download":
+      return (
+        <>
+          <Path d="M12 5v11" />
+          <Path d="M7.5 11.5L12 16l4.5-4.5" />
+          <Path d="M5 19.5h14" />
         </>
       );
     case "upload":

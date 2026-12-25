@@ -77,7 +77,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-dev-client",
     "expo-font",
     "expo-secure-store",
-    "expo-notifications",
+    [
+      "expo-notifications",
+      {
+        // A push that names no channel lands on "Gate activity"; the app
+        // creates the six channels at start (TEN-113).
+        defaultChannel: "gate-activity",
+        // iOS wakes the app for a data-only push (walk-in recap, expiry).
+        enableBackgroundRemoteNotifications: true,
+      },
+    ],
     "expo-web-browser",
     [
       "expo-contacts",
@@ -87,6 +96,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           "Gatepass reads the name of the contact you pick to fill in a pass. Nothing from your contacts is uploaded.",
       },
     ],
+    [
+      "expo-image-picker",
+      {
+        // Asked only when "Change photo" (50) or the chat's attach button (65) is tapped.
+        photosPermission:
+          "Gatepass opens your photos so you can choose a profile photo or a picture to send to support.",
+        cameraPermission:
+          "Gatepass uses the camera so you can take a profile photo or a picture to send to support.",
+        microphonePermission: false,
+      },
+    ],
     // A plugin written in this file is passed as a function; Expo runs it
     // like a named one, but the config type only lists the named forms.
     withQueriedUrlSchemes as unknown as string,
@@ -94,6 +114,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     appVariant: APP_VARIANT,
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl,
+    // Left out, the app derives it from the API URL (`wss://<host>/ws`).
+    wsUrl: process.env.EXPO_PUBLIC_WS_URL,
     publicWebUrl: "https://gatepass.ng",
     landlordAppUrl: "gatepass-landlord://",
     guardAppUrl: "gatepass-guard://",

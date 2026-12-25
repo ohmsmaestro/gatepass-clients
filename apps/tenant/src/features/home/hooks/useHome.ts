@@ -2,27 +2,31 @@ import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { afterWalkInAnswered } from "../../../data/invalidate";
 import { queryKeys, staleTimes } from "../../../data/keys";
+import { useIsRealtimeConnected } from "../../../data/realtime";
 import { decideWalkIn, fetchHome, fetchTenancies } from "../api/homeApi";
 
-/** Home is re-read this often while it is on screen (there is no live channel yet). */
+/** Without the live connection, Home is re-read this often while it is on screen. */
 const HOME_REFRESH_MILLISECONDS = 60_000;
-/** A walk-in request is time-boxed, so Home is re-read faster while one is open. */
+/** A walk-in request is time-boxed: without the live connection Home is re-read faster while one is open. */
 const WALK_IN_REFRESH_MILLISECONDS = 5_000;
 
 /**
  * Everything Home (16) draws: `GET /tenant/home`. Sections the caller may
  * not see are left out by the platform. Disabled without an active home.
+ * Live messages keep it current (data/realtimeActions.ts); the intervals
+ * are the fallback while the live connection is down.
  */
 export function useHome(options?: { isOnScreen?: boolean }) {
   const apiClient = useApiClient();
   const activeTenancyId = useSessionStore((session) => session.activeTenancyId);
   const isOnScreen = options?.isOnScreen ?? true;
+  const isRealtimeConnected = useIsRealtimeConnected();
   return useQuery({
     queryKey: queryKeys.home(activeTenancyId ?? ""),
     enabled: activeTenancyId !== null,
     staleTime: staleTimes.home,
     refetchInterval: (query) => {
-      if (!isOnScreen) {
+      if (!isOnScreen || isRealtimeConnected) {
         return false;
       }
       return query.state.data?.activeWalkIn

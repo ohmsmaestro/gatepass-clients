@@ -2,6 +2,7 @@ import { coreColors, lineColors } from "@gatepass/tokens";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
+import { Icon } from "./Icon";
 
 interface ToggleRowProps {
   title: string;
@@ -10,6 +11,12 @@ interface ToggleRowProps {
   isOn: boolean;
   onChangeOn: (isOn: boolean) => void;
   isDisabled?: boolean;
+  /**
+   * Always on and not the user's to change: a small lock sits after the
+   * title and a tap calls `onLockedPress` (to say why) instead of switching.
+   */
+  isLocked?: boolean;
+  onLockedPress?: () => void;
 }
 
 const KNOB_INSET = 3;
@@ -24,6 +31,8 @@ export function ToggleRow({
   isOn,
   onChangeOn,
   isDisabled = false,
+  isLocked = false,
+  onLockedPress,
 }: ToggleRowProps) {
   const theme = useTheme();
   const knobDiameter = theme.sizes.switchHeight - KNOB_INSET * 2;
@@ -31,18 +40,23 @@ export function ToggleRow({
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={detail ? `${title}. ${detail}` : title}
-      accessibilityState={{ checked: isOn, disabled: isDisabled }}
+      accessibilityState={{ checked: isOn, disabled: isDisabled || isLocked }}
       disabled={isDisabled}
-      onPress={() => onChangeOn(!isOn)}
+      onPress={() => (isLocked ? onLockedPress?.() : onChangeOn(!isOn))}
       style={[
         styles.row,
         { minHeight: theme.sizes.touchTarget, opacity: isDisabled ? 0.5 : 1 },
       ]}
     >
       <View style={styles.text}>
-        <AppText variant="body" weight="semiBold">
-          {title}
-        </AppText>
+        <View style={styles.title}>
+          <AppText variant="body" weight="semiBold">
+            {title}
+          </AppText>
+          {isLocked ? (
+            <Icon name="lock" size={14} color={theme.colors.textSecondary} />
+          ) : null}
+        </View>
         {detail ? (
           <AppText variant="meta" tone="secondary">
             {detail}
@@ -77,5 +91,6 @@ export function ToggleRow({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   text: { flex: 1, gap: 2 },
+  title: { flexDirection: "row", alignItems: "center", gap: 6 },
   track: { justifyContent: "center", paddingHorizontal: KNOB_INSET },
 });

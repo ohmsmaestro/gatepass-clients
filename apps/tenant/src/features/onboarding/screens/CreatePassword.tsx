@@ -80,7 +80,6 @@ export function CreatePassword() {
   );
   const completeSignup = useCompleteSignup();
   const [signupError, setSignupError] = useState<AppError | null>(null);
-  const [hasTriedWithoutConsent, setHasTriedWithoutConsent] = useState(false);
 
   const formSchema = useMemo(() => createPasswordFormSchema(phone), [phone]);
   const { control, handleSubmit, formState } =
@@ -103,29 +102,26 @@ export function CreatePassword() {
     password !== confirmPassword &&
     formState.touchedFields.confirmPassword === true;
 
-  const submit = handleSubmit(
-    (formValues) => {
-      if (signupToken === null) {
-        return;
-      }
-      setSignupError(null);
-      completeSignup.mutate(
-        { signupToken, password: formValues.password },
-        { onError: (thrownValue) => setSignupError(toAppError(thrownValue)) },
-      );
-    },
-    (formErrors) => {
-      if (formErrors.hasAgreed) {
-        setHasTriedWithoutConsent(true);
-      }
-    },
-  );
+  const submit = handleSubmit((formValues) => {
+    if (signupToken === null) {
+      return;
+    }
+    setSignupError(null);
+    completeSignup.mutate(
+      {
+        signupToken,
+        password: formValues.password,
+        hasAgreedToTermsAndPrivacy: formValues.hasAgreed,
+      },
+      { onError: (thrownValue) => setSignupError(toAppError(thrownValue)) },
+    );
+  });
 
   const arePasswordsReady =
     checkMobilePassword(password, phone).isValid &&
     password === confirmPassword;
-  const shouldShowConsentError =
-    (hasTriedWithoutConsent || isConsentRefused) && !hasAgreed;
+  // The platform refused the consents it was sent (`CONSENT_REQUIRED`).
+  const shouldShowConsentError = isConsentRefused;
 
   return (
     <Screen
@@ -133,8 +129,9 @@ export function CreatePassword() {
       footer={
         <Button
           label={copy.createPassword.continueLabel}
-          // Stays enabled without consent so a tap can say what is missing.
-          disabled={!arePasswordsReady || isSignupExpired}
+          // Every rule met, both entries the same and the consent ticked
+          // (TEN-132).
+          disabled={!arePasswordsReady || !hasAgreed || isSignupExpired}
           isLoading={completeSignup.isPending}
           onPress={() => void submit()}
         />
@@ -222,7 +219,12 @@ export function CreatePassword() {
             render={({ field }) => (
               <Checkbox
                 isChecked={field.value}
-                onChangeChecked={field.onChange}
+                onChangeChecked={(isChecked) => {
+                  field.onChange(isChecked);
+                  if (isConsentRefused) {
+                    setSignupError(null);
+                  }
+                }}
                 accessibilityLabel={
                   copy.createPassword.consentAccessibilityLabel
                 }

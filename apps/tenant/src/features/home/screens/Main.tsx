@@ -26,13 +26,19 @@ import { LoadFailedState } from "../../../components/LoadFailedState";
 import { StaleDataBanner } from "../../../components/StaleDataBanner";
 import { copy } from "../../../copy/en";
 import { useCan, useTenantContext } from "../../../lib/access";
+import { PushHealthBanner } from "../../notifications";
+import { PendingPaymentBanner } from "../../payments";
 import { EstateNoticeCard } from "../components/EstateNoticeCard";
 import { ExpectedToday } from "../components/ExpectedToday";
 import { HomeHeader } from "../components/HomeHeader";
 import { HomeSkeleton } from "../components/HomeSkeleton";
 import { RecentPayments } from "../components/RecentPayments";
 import { RentCard } from "../components/RentCard";
-import { WalkInApprovalCard } from "../components/WalkInApprovalCard";
+import {
+  WalkInApprovalCard,
+  useHeldWalkInRequest,
+} from "../components/WalkInApprovalCard";
+import { useBalanceMask } from "../hooks/useBalanceMask";
 import { useHome } from "../hooks/useHome";
 import { billsCell, expectedRowTarget } from "../model/homeView";
 
@@ -68,8 +74,10 @@ export function Main() {
   const canBuyPower = useCan("power.buy");
   const homeQuery = useHome({ isOnScreen: isFocused });
   const [isPullRefreshing, setPullRefreshing] = useState(false);
+  const balanceMask = useBalanceMask();
 
   const home = homeQuery.data;
+  const heldWalkIn = useHeldWalkInRequest(home?.activeWalkIn);
   const fullName = user ? `${user.firstName} ${user.lastName}` : "";
   const unitLabel = home?.unit.label ?? tenantContext?.unitLabel ?? "";
   const estateName = home?.estate.name ?? tenantContext?.estateName ?? "";
@@ -222,7 +230,7 @@ export function Main() {
               label: copy.home.today.powerLabel,
               value: copy.home.today.noMeterValue,
               detail: copy.home.today.addMeter,
-              onPress: () => navigation.navigate("Power"),
+              onPress: () => navigation.navigate("AddMeter"),
             },
           ]
         : []),
@@ -231,8 +239,17 @@ export function Main() {
           {
             key: "bills",
             label: copy.home.today.billsLabel,
-            ...billsCell(home.bills),
-            onPress: () => navigation.navigate("Bills"),
+            ...(balanceMask.isMasked && home.bills.amountDueKobo
+              ? {
+                  // Masked: the first tap shows the amounts.
+                  ...billsCell(home.bills),
+                  value: copy.home.rent.hiddenAmount,
+                  onPress: balanceMask.reveal,
+                }
+              : {
+                  ...billsCell(home.bills),
+                  onPress: () => navigation.navigate("Bills"),
+                }),
           },
         ]
       : []),
@@ -267,14 +284,17 @@ export function Main() {
             )}
           </AppText>
         ) : null}
-        {canAnswerWalkIn && home.activeWalkIn ? (
+        <PushHealthBanner />
+        {canSeeMoney || canBuyPower ? <PendingPaymentBanner /> : null}
+        {canAnswerWalkIn && heldWalkIn ? (
           <WalkInApprovalCard
             // A new request starts with a clean card.
-            key={home.activeWalkIn.id}
-            walkInRequest={home.activeWalkIn}
+            key={heldWalkIn.walkInRequest.id}
+            walkInRequest={heldWalkIn.walkInRequest}
+            hasLeftHome={heldWalkIn.hasLeftHome}
             onOpenPress={() =>
               navigation.navigate("WalkInRequest", {
-                id: home.activeWalkIn?.id,
+                requestId: heldWalkIn.walkInRequest.id,
               })
             }
           />
@@ -286,6 +306,8 @@ export function Main() {
               navigation.navigate("MeStack", { screen: "Tenancy" })
             }
             onPayRentPress={() => navigation.navigate("PayRent")}
+            isAmountMasked={balanceMask.isMasked}
+            onRevealPress={balanceMask.reveal}
           />
         ) : null}
         {quickActions.length > 0 ? (
@@ -325,8 +347,14 @@ export function Main() {
             payments={home.recentPayments}
             onSeeAllPress={() => navigation.navigate("Payments")}
             onPaymentPress={(payment) =>
-              navigation.navigate("Receipt", { reference: payment.reference })
+              // An electricity row opens its token; the others their receipt.
+              navigation.navigate(
+                payment.kind === "ELECTRICITY" ? "PowerPurchase" : "Receipt",
+                { reference: payment.reference },
+              )
             }
+            areAmountsMasked={balanceMask.isMasked}
+            onRevealPress={balanceMask.reveal}
           />
         ) : null}
       </ScrollView>

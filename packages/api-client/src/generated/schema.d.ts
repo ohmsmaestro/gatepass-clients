@@ -4602,6 +4602,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guard/guards/pin-reset/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a guard PIN reset code
+         * @description First step of a PIN reset on the gate phone: resolves an `RST-` reset code (single use, 24 hours) to the guard it was issued for, so the phone can show whose PIN is being set before the guard types a new one. The code is not redeemed. Added with the gate slice of M3. Screens: 71 · Enter PIN (GuardLoginPin.dc.html).
+         */
+        post: operations["guardLookupPinResetCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guard/guards/pin-reset": {
         parameters: {
             query?: never;
@@ -4791,7 +4811,7 @@ export interface paths {
         };
         /**
          * Delta sync of the gate cache
-         * @description Section 9.5. Returns the changes with `seq` greater than the cursor, collapsed to the latest change per record, in `seq` order, at most `limit` (the phone asks for 500). No cursor, a cursor older than the 30-day change log, or `fullResync: true` → the phone drops its synced collections and pages through a snapshot (`cursor=snapshot:<n>`), then continues from the snapshot's `seq`. Run on enrolment, app start, every 60 s online, on `SYNC_HINT` and on "Try sync now"; always after `POST /guard/events/batch` and before the heartbeat. Screens: 73 · Start shift (GuardShiftStart.dc.html); 74 · Scan or enter code (GuardScan.dc.html); 94 · Offline sync (GuardSync.dc.html).
+         * @description Section 9.5. Returns the changes after the cursor, collapsed to the latest change per record, oldest first, at most `limit` (the phone asks for 500). No cursor starts a full resync: every page carries `fullResync: true`, the phone drops its synced collections on the first one and follows `nextCursor` while `hasMore` is true, then continues with deltas from the last `nextCursor`. As built the cursor is opaque in both modes (there is no readable `snapshot:<n>` form): always send back the `nextCursor` of the previous page unchanged. A cursor that cannot be read or is older than the 30-day change log is refused with `410 SYNC_CURSOR_EXPIRED`; the phone then starts again without a cursor. A change is served once every transaction that began before it has finished, so a page can trail a write by a moment but never skips one. Collections served today: `keys`, `deviceKeys`, `rules`, `guards`, `roster`, `handover`, `units`, `passes`, `tombstones`, `reservedCodes`, `visitsInside`; `watchlist` and `announcements` are not sent yet. Run on enrolment, app start, every 60 s online, on `SYNC_HINT` and on "Try sync now"; always after `POST /guard/events/batch` and before the heartbeat. Screens: 73 · Start shift (GuardShiftStart.dc.html); 74 · Scan or enter code (GuardScan.dc.html); 94 · Offline sync (GuardSync.dc.html).
          */
         get: operations["guardPullSync"];
         put?: never;
@@ -4813,7 +4833,7 @@ export interface paths {
         put?: never;
         /**
          * Upload queued gate events
-         * @description Sections 9.5 and 9.8. Up to 100 events, oldest `deviceSeq` first (a check-out is never sent before its check-in). The batch is signed with the gate device key: `X-Device-Signature` over the exact raw request body bytes. The whole batch is rejected when the device is not `ACTIVE` or the signature fails; otherwise each event gets its own result. `eventId` is the server's primary key, so a retry returns `DUPLICATE` with the original result. A missing required payload field rejects that event only; unknown payload fields are ignored. Events uploaded with a revoked token are rejected `DEVICE_REVOKED` and quarantined for the security lead. Screens: 75 · Pass valid (GuardResult.dc.html); 77 · Entry denied (GuardDeny.dc.html); 78 · Delivery pass (GuardDelivery.dc.html); 79 · Staff pass (GuardStaffResult.dc.html); 80 · Event pass (GuardEvent.dc.html); 83 · Checked in (GuardCheckedIn.dc.html); 87 · Visitor turned away (GuardWalkInDeclined.dc.html); 89 · Check out (GuardCheckOut.dc.html); 94 · Offline sync (GuardSync.dc.html).
+         * @description Sections 9.5 and 9.8. Up to 100 events, oldest `deviceSeq` first (a check-out is never sent before its check-in). The batch is signed with the gate device key: `X-Device-Signature` over the exact raw request body bytes. The whole batch is rejected when the device is not `ACTIVE` (`401 DEVICE_REVOKED`) or the signature is missing or fails (`403 ACCESS_DENIED` with `details: [{ field: "X-Device-Signature", issue: "DEVICE_SIGNATURE_INVALID" }]`); otherwise each event gets its own result. A rejected event carries `code` (`VALIDATION_FAILED`, `VISIT_ID_CONFLICT`, `PASS_NOT_FOUND`) and `details: [{ field, issue }]` and is not stored, so it can be corrected and sent again under the same `eventId`. A check-out whose check-in has not arrived is accepted and matched when the check-in comes. `eventId` is the server's primary key, so a retry returns `DUPLICATE` with the original result. A missing required payload field rejects that event only; unknown payload fields are ignored. As built, a batch sent with a revoked token is refused whole with `401 DEVICE_REVOKED` and nothing is kept; quarantine for the security lead is not built yet. Screens: 75 · Pass valid (GuardResult.dc.html); 77 · Entry denied (GuardDeny.dc.html); 78 · Delivery pass (GuardDelivery.dc.html); 79 · Staff pass (GuardStaffResult.dc.html); 80 · Event pass (GuardEvent.dc.html); 83 · Checked in (GuardCheckedIn.dc.html); 87 · Visitor turned away (GuardWalkInDeclined.dc.html); 89 · Check out (GuardCheckOut.dc.html); 94 · Offline sync (GuardSync.dc.html).
          */
         post: operations["guardUploadEvents"];
         delete?: never;
@@ -16218,11 +16238,17 @@ export interface components {
         /**
          * @example {
          *       "guardFirstName": "Musa",
+         *       "guardLastName": "Abubakar",
+         *       "guardName": "Musa Abubakar",
          *       "addedBy": "Ibrahim (Security lead)"
          *     }
          */
         GuardSetupLookupResponse: {
             guardFirstName: string;
+            /** @description Additive: the guard's last name, so the welcome screen can greet them in full. */
+            guardLastName?: string;
+            /** @description Additive: first and last name joined, as the console shows it. */
+            guardName?: string;
             /** @description Display name of the console user who added the guard. */
             addedBy: string;
         };
@@ -16322,6 +16348,30 @@ export interface components {
             /** @description The guard's upcoming rostered shifts. */
             shifts: components["schemas"]["GuardRosterShift"][];
             supervisor: components["schemas"]["GuardSupervisor"];
+        };
+        /**
+         * @example {
+         *       "resetCode": "RST-9034"
+         *     }
+         */
+        GuardPinResetLookupRequest: {
+            /** @description Guard PIN reset code, `RST-` + 4 digits. */
+            resetCode: string;
+        };
+        /**
+         * @example {
+         *       "guardId": "01939f00-0a10-7c00-8a00-000000000022",
+         *       "guardFirstName": "Tunde",
+         *       "guardLastName": "Adeyemi",
+         *       "guardName": "Tunde Adeyemi"
+         *     }
+         */
+        GuardPinResetLookupResponse: {
+            guardId: components["schemas"]["Id"];
+            guardFirstName: string;
+            guardLastName: string;
+            /** @description First and last name joined. */
+            guardName: string;
         };
         /**
          * @example {
@@ -16547,7 +16597,8 @@ export interface components {
          *         "tag": "G1"
          *       },
          *       "startsAt": "2026-12-24T06:00:00Z",
-         *       "endsAt": "2026-12-24T18:00:00Z"
+         *       "endsAt": "2026-12-24T18:00:00Z",
+         *       "setBy": "Palm Estate security"
          *     }
          */
         GuardShiftAssignment: {
@@ -16556,13 +16607,19 @@ export interface components {
             gate: components["schemas"]["GuardGate"];
             startsAt: components["schemas"]["Timestamp"];
             endsAt: components["schemas"]["Timestamp"];
+            /** @description Additive: who set the post, for "Set by …" on screen 73, e.g. "Palm Estate security". */
+            setBy?: string;
+            /** @description Additive: the security lead to call, with a masked number; absent when the estate has none. */
+            supervisor?: components["schemas"]["GuardSupervisor"];
         };
         /**
          * @example {
          *       "fromGuard": "Tunde A.",
          *       "note": "Generator man comes at 9. House 12 expects a delivery.",
          *       "visitorsInside": 4,
-         *       "incidentsLastNight": 0
+         *       "incidentsLastNight": 0,
+         *       "previousShiftName": "Night shift",
+         *       "endedAt": "2026-12-24T06:00:00Z"
          *     }
          */
         GuardShiftBriefingHandover: {
@@ -16571,6 +16628,24 @@ export interface components {
             note?: string | null;
             visitorsInside: number;
             incidentsLastNight: number;
+            /** @description Additive: the shift that handed over, e.g. "Night shift"; absent when there was none. */
+            previousShiftName?: string;
+            /** @description Additive: when the previous shift ended. */
+            endedAt?: components["schemas"]["Timestamp"];
+            /** @description Additive: the visitors still inside, for the list screen 73 draws under the count. */
+            visitors?: {
+                visitId: components["schemas"]["Id"];
+                /** @description Kind of visitor as display text, e.g. "Staff". */
+                label?: string;
+                visitorName: string;
+                unitLabel?: string;
+            }[];
+            /** @description Additive: last night's incidents as lines to read. Always empty until incidents are built. */
+            incidents?: {
+                title: string;
+                detail?: string;
+                at: components["schemas"]["Timestamp"];
+            }[];
         };
         /**
          * @description Drives "Pass list up to date · 214 valid passes · synced 6:58 am".
@@ -18269,8 +18344,12 @@ export interface components {
          */
         GuardVerifyResponse: {
             verdict: components["schemas"]["GuardVerdict"];
-            /** @description Why the verdict is `CHECK` or `DENY`; null on `ALLOW`. Assumption: a `GateEvent` deny-reason value (`REVOKED`, `EXPIRED`, `NOT_YET_VALID`, `UNKNOWN_CODE`, `ACCESS_PAUSED`, `PASS_PAUSED`, `ALREADY_USED`, `LIMIT_REACHED`, `OUTSIDE_SCHEDULE`, `WATCHLIST_STOP`) or another section 9.6 check reason; clients must tolerate unknown values. */
+            /** @description Why the verdict is `CHECK` or `DENY`; null on `ALLOW`. Assumption: a `GateEvent` deny-reason value (`REVOKED`, `EXPIRED`, `NOT_YET_VALID`, `UNKNOWN_CODE`, `ACCESS_PAUSED`, `PASS_PAUSED`, `ALREADY_USED`, `LIMIT_REACHED`, `OUTSIDE_SCHEDULE`, `WATCHLIST_STOP`) or another section 9.6 check reason; clients must tolerate unknown values. As built: `DENY` comes with `UNKNOWN_CODE`, `REVOKED`, `EXPIRED` (the pass was swept and tombstoned), `ENDED`, `ALREADY_USED`, `ACCESS_PAUSED` or `PASS_PAUSED`; `CHECK` comes with `NOT_YET_VALID`, `EXPIRED` (past its window, not yet swept), `OUTSIDE_SCHEDULE`, `LIMIT_REACHED`, `WRONG_GATE` or `PASS_NOT_SYNCED`. */
             reason: string | null;
+            /** @description Additive: one line for the guard to read on `CHECK` and `DENY`; absent on `ALLOW`. */
+            message?: string;
+            /** @description Additive: on `DENY` for a dead pass, its tombstone, so the phone can store it at once. */
+            tombstone?: components["schemas"]["GuardSyncTombstoneRecord"];
             pass?: components["schemas"]["GuardSyncPassRecord"];
             watchlist?: components["schemas"]["GuardVerifyWatchlist"];
         };
@@ -30297,6 +30376,32 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    guardLookupPinResetCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardPinResetLookupRequest"];
+            };
+        };
+        responses: {
+            /** @description Whose code it is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardPinResetLookupResponse"];
+                };
+            };
+            /** @description Notable codes: `GUARD_CODE_INVALID` (422), `GUARD_CODE_EXPIRED` (410), `DEVICE_REVOKED` (401). */
+            default: components["responses"]["Error"];
+        };
+    };
     guardResetGuardPin: {
         parameters: {
             query?: never;
@@ -30513,7 +30618,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Opaque cursor from the previous page (`nextCursor`). Omit for a full resync; `snapshot:<n>` while paging a snapshot.
+                 * @description Opaque cursor from the previous page (`nextCursor`), sent back unchanged. Omit for a full resync.
                  * @example c41
                  */
                 cursor?: string;

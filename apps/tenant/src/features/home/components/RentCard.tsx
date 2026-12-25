@@ -16,6 +16,9 @@ interface RentCardProps {
   rent: NonNullable<Home["rent"]>;
   onTenancyPress: () => void;
   onPayRentPress: () => void;
+  /** "Hide balances on home": the amount reads "••••" until tapped. */
+  isAmountMasked?: boolean;
+  onRevealPress?: () => void;
 }
 
 /**
@@ -24,7 +27,13 @@ interface RentCardProps {
  * "Pay rent →". Shown
  * to the tenant only; the platform leaves `rent` out for household members.
  */
-export function RentCard({ rent, onTenancyPress, onPayRentPress }: RentCardProps) {
+export function RentCard({
+  rent,
+  onTenancyPress,
+  onPayRentPress,
+  isAmountMasked = false,
+  onRevealPress,
+}: RentCardProps) {
   const dueYear = Number(rent.dueOn.slice(0, 4));
   const yearProgress = rentPeriodProgress(rent);
   const isOverdue = rent.daysLeft < 0;
@@ -44,6 +53,15 @@ export function RentCard({ rent, onTenancyPress, onPayRentPress }: RentCardProps
         <View style={styles.amount}>
           {rent.amountKobo === undefined ? (
             <AppText variant="heading">{copy.home.rent.hiddenAmount}</AppText>
+          ) : isAmountMasked ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={copy.home.rent.hiddenAmountLabel}
+              hitSlop={8}
+              onPress={onRevealPress}
+            >
+              <AppText variant="heading">{copy.home.rent.hiddenAmount}</AppText>
+            </Pressable>
           ) : (
             <MoneyText amountKobo={rent.amountKobo} dimension="hero" />
           )}

@@ -19,7 +19,7 @@ import {
   useToast,
 } from "@gatepass/mobile-ui";
 import { useIsFocused } from "@react-navigation/native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
   useTenantNavigation,
@@ -28,6 +28,7 @@ import {
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { StaleDataBanner } from "../../../components/StaleDataBanner";
 import { copy } from "../../../copy/en";
+import { useIsRealtimeConnected } from "../../../data/realtime";
 import { useCan } from "../../../lib/access";
 import { useIsOnline } from "../../../lib/connectivity";
 import { toAppError } from "../../../lib/errors";
@@ -50,7 +51,7 @@ import {
   passGateCode,
 } from "../model/passView";
 
-/** The detail is re-read this often while it is on screen (no live channel yet). */
+/** Without the live connection, the detail is re-read this often while it is on screen. */
 const REFRESH_MILLISECONDS = 20_000;
 
 /**
@@ -63,18 +64,31 @@ export function PassDetail() {
   const route = useTenantRoute<"PassDetail">();
   const passId = route.params?.passId;
   const isFocused = useIsFocused();
+  const isRealtimeConnected = useIsRealtimeConnected();
   const passQuery = usePass(passId);
   const pass = passQuery.data;
   const canManagePasses = useCan("passes.manage");
   const refetchPass = passQuery.refetch;
 
   useEffect(() => {
-    if (!isFocused) {
+    // `pass.updated` re-reads the pass; this is the fallback without it.
+    if (!isFocused || isRealtimeConnected) {
       return undefined;
     }
     const interval = setInterval(() => void refetchPass(), REFRESH_MILLISECONDS);
     return () => clearInterval(interval);
-  }, [isFocused, refetchPass]);
+  }, [isFocused, isRealtimeConnected, refetchPass]);
+
+  // Opened by a guard's "ask host" push (`ask`): the question sheet comes
+  // up over the detail, once.
+  const shouldAsk = route.params?.ask === true;
+  const hasOpenedAsk = useRef(false);
+  useEffect(() => {
+    if (shouldAsk && passId !== undefined && !hasOpenedAsk.current) {
+      hasOpenedAsk.current = true;
+      navigation.navigate("HostRequestSheet", { passId });
+    }
+  }, [shouldAsk, passId, navigation]);
 
   const backToPasses = () =>
     navigation.navigate("MainTabs", { screen: "Passes" });

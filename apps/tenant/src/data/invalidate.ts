@@ -36,7 +36,7 @@ export function afterPassChanged(
   ]);
 }
 
-/** A walk-in request was answered: the Home card and the request itself. */
+/** A walk-in request was answered: the Home card, the visit log and the lists. */
 export function afterWalkInAnswered(
   queryClient: QueryClient,
   tenancyId: string,
@@ -44,7 +44,159 @@ export function afterWalkInAnswered(
   return invalidateAll(queryClient, [
     queryKeys.home(tenancyId),
     queryKeys.passLists(tenancyId),
+    queryKeys.visitLists(tenancyId),
   ]);
+}
+
+/**
+ * Someone checked in or out at the gate: Home, the pass lists and details,
+ * event arrivals and the visit log all show it.
+ */
+export function afterGateActivity(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.home(tenancyId),
+    queryKeys.passLists(tenancyId),
+    queryKeys.passDetails(tenancyId),
+    queryKeys.visitLists(tenancyId),
+  ]);
+}
+
+/** A notification arrived or was read: every tab of the centre and the Home bell. */
+export function afterNotificationsChanged(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.notificationLists(tenancyId),
+    queryKeys.home(tenancyId),
+  ]);
+}
+
+/** A member was invited, edited or removed. */
+export function afterHouseholdChanged(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [queryKeys.household(tenancyId)]);
+}
+
+/** Terms were accepted or countered, or the agreement was signed. */
+export function afterTenancyTermsChanged(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.tenancyDetail(tenancyId),
+    queryKeys.home(tenancyId),
+  ]);
+}
+
+/**
+ * A payment reached its end (paid, failed, expired or cancelled): Home,
+ * the bills, the checkout, the history, the tenancy card and the wallet
+ * all read it.
+ */
+export function afterPaymentSettled(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.home(tenancyId),
+    queryKeys.bills(tenancyId),
+    queryKeys.rentOptions(tenancyId),
+    queryKeys.paymentHistoryLists(tenancyId),
+    queryKeys.tenancyDetail(tenancyId),
+    queryKeys.wallet(tenancyId),
+  ]);
+}
+
+/**
+ * A landlord-recorded payment was recorded, confirmed or rejected: the
+ * record, the bills, the checkout, the history, Home, the tenancy card and
+ * the alerts.
+ */
+export function afterOffAppAnswered(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.offAppPayments(tenancyId),
+    queryKeys.bills(tenancyId),
+    queryKeys.rentOptions(tenancyId),
+    queryKeys.paymentHistoryLists(tenancyId),
+    queryKeys.home(tenancyId),
+    queryKeys.tenancyDetail(tenancyId),
+    queryKeys.notificationLists(tenancyId),
+  ]);
+}
+
+/** A report was sent, answered or withdrawn: the case, the receipts and the history. */
+export function afterDisputeChanged(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.disputes(tenancyId),
+    queryKeys.receipts(tenancyId),
+    queryKeys.paymentHistoryLists(tenancyId),
+    queryKeys.offAppPayments(tenancyId),
+  ]);
+}
+
+/**
+ * An electricity purchase was delivered or refunded: the purchases, the
+ * history, Home ("Power left"), the bills and the wallet.
+ */
+export function afterPowerPurchaseSettled(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.powerPurchases(tenancyId),
+    queryKeys.paymentHistoryLists(tenancyId),
+    queryKeys.home(tenancyId),
+    queryKeys.bills(tenancyId),
+    queryKeys.wallet(tenancyId),
+  ]);
+}
+
+/** A meter was saved, renamed or removed. */
+export function afterMetersChanged(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.meters(tenancyId),
+    queryKeys.home(tenancyId),
+    queryKeys.bills(tenancyId),
+  ]);
+}
+
+/** The profile, the phone number, the PIN or a consent changed. */
+export function afterAccountChanged(queryClient: QueryClient): Promise<void> {
+  return invalidateAll(queryClient, [queryKeys.me(), queryKeys.consents()]);
+}
+
+/** A phone was signed out, or the password changed (which may sign phones out). */
+export function afterDevicesChanged(queryClient: QueryClient): Promise<void> {
+  return invalidateAll(queryClient, [queryKeys.devices()]);
+}
+
+/**
+ * The live connection came back: messages are hints, never the only copy,
+ * so everything on screen for this home is read again.
+ */
+export function afterRealtimeReconnected(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return queryClient.invalidateQueries({
+    queryKey: queryKeys.tenancy(tenancyId),
+    refetchType: "active",
+  });
 }
 
 /** The list of homes changed: an invite was accepted or a membership was lost. */

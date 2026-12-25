@@ -12,6 +12,22 @@ export function InviteRequested() {
   const route = useTenantRoute<"InviteRequestSent">();
   const sentToPhone = route.params?.sentToPhone;
 
+  /**
+   * "Back to start": Welcome during sign-up. Signed in without a home
+   * there is no Welcome in the stack, and the start is "No home" (or the
+   * first screen of whichever stack this is).
+   */
+  function backToStart() {
+    const routeNames: readonly string[] = navigation.getState().routeNames;
+    if (routeNames.includes("Welcome")) {
+      navigation.reset({ index: 0, routes: [{ name: "Welcome" }] });
+    } else if (routeNames.includes("NoHome")) {
+      navigation.reset({ index: 0, routes: [{ name: "NoHome" }] });
+    } else {
+      navigation.popToTop();
+    }
+  }
+
   const summaryRows: KeyValueRow[] = [
     // "Sent to" is shown only when a number was typed on 08.
     ...(sentToPhone
@@ -46,8 +62,7 @@ export function InviteRequested() {
       }}
       secondaryAction={{
         label: copy.inviteRequested.backToStart,
-        onPress: () =>
-          navigation.reset({ index: 0, routes: [{ name: "Welcome" }] }),
+        onPress: backToStart,
       }}
     />
   );

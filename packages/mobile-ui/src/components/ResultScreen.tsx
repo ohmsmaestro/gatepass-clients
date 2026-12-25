@@ -39,6 +39,12 @@ interface ResultScreenProps {
   children?: ReactNode;
   primaryAction: ResultAction;
   secondaryAction?: ResultAction;
+  /** Draws the second action as an outline button ("Choose another way to pay") instead of a text button. */
+  secondaryActionVariant?: "text" | "secondary";
+  /** A text link under the buttons: "Get help". */
+  tertiaryAction?: ResultAction;
+  /** Drawn in place of the buttons, e.g. two buttons side by side (tenant 38). */
+  footer?: ReactNode;
 }
 
 const BADGE_ICON_RATIO = 0.42;
@@ -56,7 +62,7 @@ export function ResultScreen({
     <Screen
       scheme={scheme}
       margin="flow"
-      footer={<ResultActions {...contentProps} />}
+      footer={contentProps.footer ?? <ResultActions {...contentProps} />}
     >
       <ResultContent {...contentProps} />
     </Screen>
@@ -157,16 +163,26 @@ function ResultContent({
 function ResultActions({
   primaryAction,
   secondaryAction,
+  secondaryActionVariant = "text",
+  tertiaryAction,
 }: Omit<ResultScreenProps, "scheme">) {
   return (
     <View style={styles.actions}>
       <Button label={primaryAction.label} onPress={primaryAction.onPress} />
       {secondaryAction ? (
         <Button
-          variant="text"
-          dimension="medium"
+          variant={secondaryActionVariant}
+          dimension={secondaryActionVariant === "text" ? "medium" : "large"}
           label={secondaryAction.label}
           onPress={secondaryAction.onPress}
+        />
+      ) : null}
+      {tertiaryAction ? (
+        <Button
+          variant="text"
+          dimension="medium"
+          label={tertiaryAction.label}
+          onPress={tertiaryAction.onPress}
         />
       ) : null}
     </View>

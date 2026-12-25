@@ -14,6 +14,20 @@ export interface DevicePreferences {
   lastHomeLabel: string | null;
   /** Accounts that have already seen the first-run coach on this phone. */
   firstRunSeenUserIds: string[];
+  /** "Lock app when I leave it" (tenant 52): lock after a minute away. On unless switched off. */
+  lockOnLeave: boolean;
+  /** "Hide balances on home" (tenant 52): amounts are masked until tapped. */
+  hideBalances: boolean;
+  /**
+   * Tenant app: the account whose deletion was requested from this phone,
+   * and when the platform will carry it out (ISO time, `null` when it did
+   * not say). Kept across the sign-out that follows the request, so a
+   * sign-in during the grace period can offer to keep the account.
+   */
+  pendingAccountDeletion: {
+    userId: string;
+    scheduledFor: string | null;
+  } | null;
 }
 
 const DEFAULT_DEVICE_PREFERENCES: DevicePreferences = {
@@ -21,6 +35,9 @@ const DEFAULT_DEVICE_PREFERENCES: DevicePreferences = {
   rememberedPhone: null,
   lastHomeLabel: null,
   firstRunSeenUserIds: [],
+  lockOnLeave: true,
+  hideBalances: false,
+  pendingAccountDeletion: null,
 };
 
 interface DevicePreferencesStore extends DevicePreferences {
@@ -60,6 +77,9 @@ export function createDevicePreferencesStore(
         rememberedPhone: currentState.rememberedPhone,
         lastHomeLabel: currentState.lastHomeLabel,
         firstRunSeenUserIds: currentState.firstRunSeenUserIds,
+        lockOnLeave: currentState.lockOnLeave,
+        hideBalances: currentState.hideBalances,
+        pendingAccountDeletion: currentState.pendingAccountDeletion,
       };
       await storage.write("devicePreferences", JSON.stringify(preferences));
     }

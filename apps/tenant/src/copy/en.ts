@@ -1,4 +1,17 @@
+import { foundationCopy } from "./foundation";
+import { staffAndEventPassesCopy } from "./staffAndEventPasses";
+import { gateCopy } from "./gate";
+import { notificationsCopy } from "./notifications";
+import { tenancyCopy } from "./tenancy";
+import { profileCopy } from "./profile";
+import { securityCopy } from "./security";
+import { householdCopy } from "./household";
+import { privacyCopy } from "./privacy";
+import { supportCopy } from "./support";
 import { homeCopy } from "./home";
+import { paymentsCopy } from "./payments";
+import { disputesCopy } from "./disputes";
+import { powerCopy } from "./power";
 import { passesCopy } from "./passes";
 
 /**
@@ -401,6 +414,19 @@ export const copy = {
 
   home: homeCopy,
   passes: passesCopy,
+  foundation: foundationCopy,
+  staffAndEventPasses: staffAndEventPassesCopy,
+  gate: gateCopy,
+  notifications: notificationsCopy,
+  tenancy: tenancyCopy,
+  profile: profileCopy,
+  security: securityCopy,
+  household: householdCopy,
+  privacy: privacyCopy,
+  support: supportCopy,
+  payments: paymentsCopy,
+  disputes: disputesCopy,
+  power: powerCopy,
 
   /** Development only; never shown in preview or production builds. */
   developer: {

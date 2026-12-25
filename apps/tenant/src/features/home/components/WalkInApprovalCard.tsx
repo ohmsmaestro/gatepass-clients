@@ -1,139 +1,128 @@
-import { firstNameOf, formatCountdown } from "@gatepass/core";
-import { useSubmissionKey } from "@gatepass/mobile-shell";
+import { formatCountdown } from "@gatepass/core";
 import {
   AppText,
   Banner,
   Button,
   RingProgress,
-  useCountdown,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "../../../copy/en";
-import { toAppError } from "../../../lib/errors";
-import { useWalkInDecision } from "../hooks/useHome";
+import { useWalkInAnswer } from "../../gate/hooks/useWalkInRequest";
+import {
+  type WalkInOutcome,
+  ANSWERED_ROW_MILLISECONDS,
+  announcedSeconds,
+  countdownRingFraction,
+} from "../../gate/model/walkInState";
+import {
+  outcomeRowMessage,
+  walkInPurposeWords,
+} from "../../gate/model/walkInWords";
 import type { WalkInRequest } from "../model/homeView";
 
 interface WalkInApprovalCardProps {
   walkInRequest: WalkInRequest;
   /** The card body opens the request (27). */
   onOpenPress: () => void;
+  /**
+   * Home no longer lists the request (`useHeldWalkInRequest`): if it was
+   * not answered on this card, someone else answered it.
+   */
+  hasLeftHome?: boolean;
 }
 
-type Outcome =
-  | { kind: "allowed" }
-  | { kind: "declined" }
-  | { kind: "alreadyAnswered"; answeredBy?: string }
-  | { kind: "expired" };
-
-/** The request is open for about a minute before the phone call starts. */
-const FALLBACK_WINDOW_SECONDS = 60;
-
-function outcomeFromStatus(walkInRequest: WalkInRequest): Outcome | null {
-  switch (walkInRequest.status) {
-    case "APPROVED":
-      return { kind: "allowed" };
-    case "DECLINED":
-      return { kind: "declined" };
-    case "NO_ANSWER":
-    case "TURNED_AWAY":
-    case "CANCELLED":
-      return { kind: "expired" };
-    case "PENDING":
-    case "CALLING":
-    case "ESCALATED":
-      return null;
+/**
+ * Keeps Home's walk-in request for a minute after the platform stops
+ * listing it, so the card can show its status row ("Chinedu was let in ·
+ * Gate 1 notified") before it goes. Returns `null` when there is nothing
+ * to show.
+ */
+export function useHeldWalkInRequest(
+  activeWalkIn: WalkInRequest | null | undefined,
+): { walkInRequest: WalkInRequest; hasLeftHome: boolean } | null {
+  const [heldRequest, setHeldRequest] = useState<WalkInRequest | null>(
+    activeWalkIn ?? null,
+  );
+  if (activeWalkIn && activeWalkIn !== heldRequest) {
+    setHeldRequest(activeWalkIn);
   }
+  const hasLeftHome = !activeWalkIn && heldRequest !== null;
+  useEffect(() => {
+    if (!hasLeftHome) {
+      return undefined;
+    }
+    const timer = setTimeout(
+      () => setHeldRequest(null),
+      ANSWERED_ROW_MILLISECONDS,
+    );
+    return () => clearTimeout(timer);
+  }, [hasLeftHome]);
+  const walkInRequest = activeWalkIn ?? heldRequest;
+  return walkInRequest ? { walkInRequest, hasLeftHome } : null;
 }
 
 /**
  * Walk-in approval card of Home (16): countdown ring, who is at the gate,
- * "Decline" and "Let in". After the answer the card becomes a status row.
- * Never optimistic: the row appears only when the platform has answered.
+ * "Decline" and "Let in". After the answer the card becomes a status row
+ * for 60 seconds, then goes. Never optimistic: the row appears only when
+ * the platform has answered. The decision logic is the gate feature's,
+ * shared with the request view (27).
  */
 export function WalkInApprovalCard({
   walkInRequest,
   onOpenPress,
+  hasLeftHome = false,
 }: WalkInApprovalCardProps) {
   const theme = useTheme();
-  const decisionMutation = useWalkInDecision();
-  const { keyFor } = useSubmissionKey();
-  const [localOutcome, setLocalOutcome] = useState<Outcome | null>(null);
-  const [failedDecision, setFailedDecision] = useState<
-    "ALLOW" | "DECLINE" | null
-  >(null);
+  const walkInAnswer = useWalkInAnswer(walkInRequest);
+  const { phase, secondsUntilCall, pendingDecision, failedDecision } =
+    walkInAnswer;
+  const outcome: WalkInOutcome | null =
+    walkInAnswer.outcome ?? (hasLeftHome ? { kind: "alreadyAnswered" } : null);
+  const [isRowDismissed, setRowDismissed] = useState(false);
+  const isSettled = outcome !== null;
 
-  const callAt = Date.parse(walkInRequest.callAt);
-  const secondsLeft = useCountdown(Number.isNaN(callAt) ? null : callAt);
-  const visitorFirstName = firstNameOf(walkInRequest.visitorName);
-  const outcome = localOutcome ?? outcomeFromStatus(walkInRequest);
-
-  function decide(decision: "ALLOW" | "DECLINE") {
-    setFailedDecision(null);
-    decisionMutation.mutate(
-      {
-        walkInRequestId: walkInRequest.id,
-        decision,
-        idempotencyKey: keyFor({ id: walkInRequest.id, decision }),
-      },
-      {
-        onSuccess() {
-          setLocalOutcome({
-            kind: decision === "ALLOW" ? "allowed" : "declined",
-          });
-        },
-        onError(thrownValue) {
-          const appError = toAppError(thrownValue);
-          if (appError.code === "WALKIN_ALREADY_DECIDED") {
-            setLocalOutcome({ kind: "alreadyAnswered" });
-          } else if (appError.code === "WALKIN_EXPIRED") {
-            setLocalOutcome({ kind: "expired" });
-          } else {
-            setFailedDecision(decision);
-          }
-        },
-      },
+  // The status row stays for a minute, then the card is removed.
+  useEffect(() => {
+    if (!isSettled) {
+      return undefined;
+    }
+    const timer = setTimeout(
+      () => setRowDismissed(true),
+      ANSWERED_ROW_MILLISECONDS,
     );
-  }
+    return () => clearTimeout(timer);
+  }, [isSettled]);
 
   if (outcome !== null) {
-    const walkInCopy = copy.home.walkIn;
-    const message =
-      outcome.kind === "allowed"
-        ? walkInCopy.letInResult(visitorFirstName, walkInRequest.gate)
-        : outcome.kind === "declined"
-          ? walkInCopy.declinedResult(visitorFirstName, walkInRequest.gate)
-          : outcome.kind === "expired"
-            ? walkInCopy.expired(walkInRequest.gate, visitorFirstName)
-            : walkInRequest.decidedByFirstName
-              ? walkInCopy.alreadyAnsweredBy(
-                  walkInRequest.decidedByFirstName,
-                  visitorFirstName,
-                )
-              : walkInCopy.alreadyAnswered;
+    if (isRowDismissed) {
+      return null;
+    }
     return (
       <Banner
         tone={
           outcome.kind === "allowed"
             ? "allow"
-            : outcome.kind === "expired"
+            : outcome.kind === "ended"
               ? "check"
               : "neutral"
         }
-        icon={outcome.kind === "expired" ? "clock" : "check"}
+        icon={outcome.kind === "ended" ? "clock" : "check"}
         announce="status"
-        message={message}
+        message={outcomeRowMessage(outcome, walkInRequest)}
       />
     );
   }
 
-  const isCalling = secondsLeft === 0;
-  const countdownText = isCalling
-    ? walkInRequest.status === "ESCALATED"
+  const isCounting = phase === "counting";
+  const countdownText = isCounting
+    ? formatCountdown(secondsUntilCall)
+    : phase === "householdCalling"
       ? copy.home.walkIn.callingHousehold
-      : copy.home.walkIn.callingYou
-    : formatCountdown(secondsLeft);
+      : copy.home.walkIn.callingYou;
+  const isSending = pendingDecision !== null;
 
   return (
     <View
@@ -156,15 +145,17 @@ export function WalkInApprovalCard({
         style={styles.body}
       >
         <RingProgress
-          fraction={isCalling ? 0 : secondsLeft / FALLBACK_WINDOW_SECONDS}
+          fraction={isCounting ? countdownRingFraction(secondsUntilCall) : 0}
           tone="check"
           accessibilityLabel={
-            isCalling
-              ? countdownText
-              : copy.home.walkIn.countdownLabel(countdownText)
+            isCounting
+              ? copy.home.walkIn.countdownLabel(
+                  formatCountdown(announcedSeconds(secondsUntilCall)),
+                )
+              : countdownText
           }
         >
-          {isCalling ? null : (
+          {isCounting ? (
             <AppText
               style={{
                 fontFamily: theme.fonts.numeric.bold,
@@ -174,21 +165,20 @@ export function WalkInApprovalCard({
             >
               {countdownText}
             </AppText>
-          )}
+          ) : null}
         </RingProgress>
         <View style={styles.words}>
           <AppText variant="meta" tone="check" weight="bold">
-            {isCalling
-              ? countdownText
-              : copy.home.walkIn.gateLine(walkInRequest.gate)}
+            {isCounting
+              ? copy.home.walkIn.gateLine(walkInRequest.gate)
+              : countdownText}
           </AppText>
           <AppText variant="bodyLarge" weight="bold">
             {copy.home.walkIn.title(walkInRequest.visitorName)}
           </AppText>
           <AppText variant="bodySmall" tone="secondary">
             {copy.home.walkIn.detail(
-              walkInRequest.purposeText?.trim() ||
-                copy.home.walkIn.purpose[walkInRequest.purpose],
+              walkInPurposeWords(walkInRequest),
               walkInRequest.guardFirstName,
             )}
           </AppText>
@@ -197,7 +187,7 @@ export function WalkInApprovalCard({
       {failedDecision !== null ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => decide(failedDecision)}
+          onPress={() => walkInAnswer.decide(failedDecision)}
         >
           <AppText variant="bodySmall" tone="deny" accessibilityRole="alert">
             {copy.home.walkIn.sendFailed}
@@ -210,24 +200,18 @@ export function WalkInApprovalCard({
             label={copy.home.walkIn.decline}
             variant="secondary"
             dimension="medium"
-            disabled={decisionMutation.isPending}
-            isLoading={
-              decisionMutation.isPending &&
-              decisionMutation.variables?.decision === "DECLINE"
-            }
-            onPress={() => decide("DECLINE")}
+            disabled={isSending}
+            isLoading={pendingDecision === "DECLINE"}
+            onPress={() => walkInAnswer.decide("DECLINE")}
           />
         </View>
         <View style={styles.action}>
           <Button
             label={copy.home.walkIn.letIn}
             dimension="medium"
-            disabled={decisionMutation.isPending}
-            isLoading={
-              decisionMutation.isPending &&
-              decisionMutation.variables?.decision === "ALLOW"
-            }
-            onPress={() => decide("ALLOW")}
+            disabled={isSending}
+            isLoading={pendingDecision === "ALLOW"}
+            onPress={() => walkInAnswer.decide("ALLOW")}
           />
         </View>
       </View>
