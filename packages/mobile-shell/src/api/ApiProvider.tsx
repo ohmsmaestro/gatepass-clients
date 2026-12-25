@@ -1,0 +1,110 @@
+import {
+  type GatepassApiClient,
+  type GatepassApiClientOptions,
+  AppError,
+  createGatepassApiClient,
+} from "@gatepass/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
+import { endSessionLocally } from "../session/session-service";
+import { useSessionStore } from "../session/session-store";
+
+const ApiClientContext = createContext<GatepassApiClient | null>(null);
+
+const MAXIMUM_QUERY_RETRIES = 2;
+
+function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        retry(failureCount, error) {
+          // Retry transport failures only; an API answer is final.
+          const isRetryable = error instanceof AppError && error.isNetworkError;
+          return isRetryable && failureCount < MAXIMUM_QUERY_RETRIES;
+        },
+      },
+      mutations: { retry: false },
+    },
+  });
+}
+
+interface ApiProviderProps {
+  /** API origin with the version prefix, e.g. `https://api.gatepass.ng/api/v1`. */
+  baseUrl: string;
+  /** `X-Client` value: `tenant-app`, `landlord-app` or `guard-app`. */
+  clientName: string;
+  /**
+   * Exchanges the stored refresh token for a new access token; build it
+   * with `createSessionRefresher`.
+   */
+  refreshAccessToken?: GatepassApiClientOptions["refreshAccessToken"];
+  /** Extra headers per request, e.g. `X-Tenancy-Id`. */
+  getAdditionalHeaders?: () => Record<string, string>;
+  children: ReactNode;
+}
+
+/**
+ * Provides TanStack Query and the typed API client. The client reads the
+ * access token from the session store and ends the session when a request
+ * stays unauthorized after a refresh.
+ */
+export function ApiProvider({
+  baseUrl,
+  clientName,
+  refreshAccessToken,
+  getAdditionalHeaders,
+  children,
+}: ApiProviderProps) {
+  const [queryClient] = useState(createQueryClient);
+
+  const apiClient = useMemo(
+    () =>
+      createGatepassApiClient({
+        baseUrl,
+        getAccessToken: () => useSessionStore.getState().accessToken,
+        refreshAccessToken,
+        onSessionExpired() {
+          if (useSessionStore.getState().status === "signedOut") {
+            return;
+          }
+          void endSessionLocally({ notice: "sessionExpired" });
+          queryClient.clear();
+        },
+        getDefaultHeaders: () => ({
+          "X-Client": clientName,
+          ...getAdditionalHeaders?.(),
+        }),
+      }),
+    [
+      baseUrl,
+      clientName,
+      refreshAccessToken,
+      getAdditionalHeaders,
+      queryClient,
+    ],
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ApiClientContext.Provider value={apiClient}>
+        {children}
+      </ApiClientContext.Provider>
+    </QueryClientProvider>
+  );
+}
+
+/** The typed API client. Feature hooks call this; screens never do. */
+export function useApiClient(): GatepassApiClient {
+  const apiClient = useContext(ApiClientContext);
+  if (apiClient === null) {
+    throw new Error("useApiClient must be used inside <ApiProvider>.");
+  }
+  return apiClient;
+}

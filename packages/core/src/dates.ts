@@ -1,0 +1,247 @@
+/**
+ * Dates and times are always shown in the estate's time zone,
+ * `Africa/Lagos`, whatever the phone or browser is set to.
+ */
+export const ESTATE_TIME_ZONE = "Africa/Lagos";
+
+const DISPLAY_LOCALE = "en-GB";
+
+export type DateInput = string | number | Date;
+
+interface LagosDateParts {
+  year: number;
+  monthName: string;
+  day: number;
+  weekdayName: string;
+  hour24: number;
+  minute: number;
+}
+
+const partsFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+  timeZone: ESTATE_TIME_ZONE,
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function toDate(dateInput: DateInput): Date {
+  return dateInput instanceof Date ? dateInput : new Date(dateInput);
+}
+
+function readLagosParts(dateInput: DateInput): LagosDateParts {
+  const partValues: Record<string, string> = {};
+  for (const datePart of partsFormatter.formatToParts(toDate(dateInput))) {
+    partValues[datePart.type] = datePart.value;
+  }
+  return {
+    year: Number(partValues.year),
+    monthName: partValues.month ?? "",
+    day: Number(partValues.day),
+    weekdayName: partValues.weekday ?? "",
+    hour24: Number(partValues.hour),
+    minute: Number(partValues.minute),
+  };
+}
+
+function formatTimeFromParts(dateParts: LagosDateParts): string {
+  const period = dateParts.hour24 >= 12 ? "pm" : "am";
+  const hour12 = dateParts.hour24 % 12 === 0 ? 12 : dateParts.hour24 % 12;
+  return `${hour12}:${String(dateParts.minute).padStart(2, "0")} ${period}`;
+}
+
+/** `6 Jan 2027` */
+export function formatDate(dateInput: DateInput): string {
+  const dateParts = readLagosParts(dateInput);
+  return `${dateParts.day} ${dateParts.monthName} ${dateParts.year}`;
+}
+
+/** `24 Dec` */
+export function formatDayAndMonth(dateInput: DateInput): string {
+  const dateParts = readLagosParts(dateInput);
+  return `${dateParts.day} ${dateParts.monthName}`;
+}
+
+/** `Sat 20 Dec` */
+export function formatDayAndDate(dateInput: DateInput): string {
+  const dateParts = readLagosParts(dateInput);
+  return `${dateParts.weekdayName} ${dateParts.day} ${dateParts.monthName}`;
+}
+
+/** `2:14 pm` */
+export function formatTime(dateInput: DateInput): string {
+  return formatTimeFromParts(readLagosParts(dateInput));
+}
+
+/** `4 Jan 2026, 10:12 am` */
+export function formatDateTime(dateInput: DateInput): string {
+  const dateParts = readLagosParts(dateInput);
+  return `${dateParts.day} ${dateParts.monthName} ${dateParts.year}, ${formatTimeFromParts(dateParts)}`;
+}
+
+/** `2:00 – 6:00 pm`, or `11:00 am – 2:00 pm` when the period differs. */
+export function formatTimeRange(
+  startInput: DateInput,
+  endInput: DateInput,
+): string {
+  const startText = formatTime(startInput);
+  const endText = formatTime(endInput);
+  const startPeriod = startText.slice(-2);
+  const endPeriod = endText.slice(-2);
+  const startWithoutPeriod = startText.slice(0, -3);
+  return startPeriod === endPeriod
+    ? `${startWithoutPeriod} – ${endText}`
+    : `${startText} – ${endText}`;
+}
+
+/** The calendar day in Lagos as `YYYY-MM-DD`, for comparing days. */
+export function lagosDayKey(dateInput: DateInput): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: ESTATE_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(toDate(dateInput));
+}
+
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** `Today`, `Yesterday`, a weekday within the last week, else `6 Jan 2027`. */
+export function formatRelativeDay(
+  dateInput: DateInput,
+  nowInput: DateInput = new Date(),
+): string {
+  const dayKey = lagosDayKey(dateInput);
+  const now = toDate(nowInput);
+  if (dayKey === lagosDayKey(now)) {
+    return "Today";
+  }
+  if (dayKey === lagosDayKey(now.getTime() - MILLISECONDS_PER_DAY)) {
+    return "Yesterday";
+  }
+  const ageMilliseconds = now.getTime() - toDate(dateInput).getTime();
+  if (ageMilliseconds > 0 && ageMilliseconds < 7 * MILLISECONDS_PER_DAY) {
+    return readLagosParts(dateInput).weekdayName;
+  }
+  return formatDate(dateInput);
+}
+
+/** Countdown text: `48` → `0:48`, `1781` → `29:41`. */
+export function formatCountdown(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** Duration text: `168` minutes → `2 h 48 min`. */
+export function formatDuration(totalMinutes: number): string {
+  const safeMinutes = Math.max(0, Math.round(totalMinutes));
+  const hours = Math.floor(safeMinutes / 60);
+  const minutes = safeMinutes % 60;
+  if (hours === 0) {
+    return `${minutes} min`;
+  }
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+}
+
+export type PartOfDay = "Morning" | "Afternoon" | "Evening" | "Night";
+
+/** Greeting bucket in Lagos time. */
+export function partOfDay(dateInput: DateInput = new Date()): PartOfDay {
+  const hour = readLagosParts(dateInput).hour24;
+  if (hour >= 5 && hour < 12) {
+    return "Morning";
+  }
+  if (hour >= 12 && hour < 17) {
+    return "Afternoon";
+  }
+  if (hour >= 17 && hour < 21) {
+    return "Evening";
+  }
+  return "Night";
+}
+
+/** `Wed 23 Dec, 11:59 pm` */
+export function formatDayDateAndTime(dateInput: DateInput): string {
+  const dateParts = readLagosParts(dateInput);
+  return `${dateParts.weekdayName} ${dateParts.day} ${dateParts.monthName}, ${formatTimeFromParts(dateParts)}`;
+}
+
+/** `Today, 11:58 pm`; other days read `Fri 25 Dec, 11:58 pm`. */
+export function formatRelativeDayAndTime(
+  dateInput: DateInput,
+  nowInput: DateInput = new Date(),
+): string {
+  if (lagosDayKey(dateInput) === lagosDayKey(nowInput)) {
+    return `Today, ${formatTime(dateInput)}`;
+  }
+  return formatDayDateAndTime(dateInput);
+}
+
+const DATE_OF_BIRTH_DIGIT_COUNT = 8;
+const EARLIEST_BIRTH_YEAR = 1900;
+
+/**
+ * Date of birth while it is typed as `DD / MM / YYYY`:
+ * `14031968` → `14 / 03 / 1968`.
+ */
+export function formatDateOfBirthInput(enteredText: string): string {
+  const digitsOnly = enteredText
+    .replace(/\D/g, "")
+    .slice(0, DATE_OF_BIRTH_DIGIT_COUNT);
+  return [digitsOnly.slice(0, 2), digitsOnly.slice(2, 4), digitsOnly.slice(4)]
+    .filter((digitGroup) => digitGroup.length > 0)
+    .join(" / ");
+}
+
+/**
+ * A typed `DD / MM / YYYY` as the contract's date, `1968-03-14`. Returns
+ * `null` while it is incomplete or when it is not a real calendar day.
+ */
+export function parseDateOfBirth(enteredText: string): string | null {
+  const digitsOnly = enteredText.replace(/\D/g, "");
+  if (digitsOnly.length !== DATE_OF_BIRTH_DIGIT_COUNT) {
+    return null;
+  }
+  const day = Number(digitsOnly.slice(0, 2));
+  const month = Number(digitsOnly.slice(2, 4));
+  const year = Number(digitsOnly.slice(4));
+  if (year < EARLIEST_BIRTH_YEAR) {
+    return null;
+  }
+  const calendarDay = new Date(Date.UTC(year, month - 1, day));
+  const isRealDay =
+    calendarDay.getUTCFullYear() === year &&
+    calendarDay.getUTCMonth() === month - 1 &&
+    calendarDay.getUTCDate() === day;
+  if (!isRealDay) {
+    return null;
+  }
+  return `${digitsOnly.slice(4)}-${digitsOnly.slice(2, 4)}-${digitsOnly.slice(0, 2)}`;
+}
+
+/**
+ * Whole years between a `YYYY-MM-DD` birth date and today in Lagos, for the
+ * "at least 18" rule of the identity check.
+ */
+export function ageInYears(
+  dateOfBirth: string,
+  nowInput: DateInput = new Date(),
+): number {
+  const [birthYear = 0, birthMonth = 0, birthDay = 0] = dateOfBirth
+    .split("-")
+    .map(Number);
+  const [currentYear = 0, currentMonth = 0, currentDay = 0] = lagosDayKey(
+    nowInput,
+  )
+    .split("-")
+    .map(Number);
+  const hasHadBirthdayThisYear =
+    currentMonth > birthMonth ||
+    (currentMonth === birthMonth && currentDay >= birthDay);
+  return currentYear - birthYear - (hasHadBirthdayThisYear ? 0 : 1);
+}

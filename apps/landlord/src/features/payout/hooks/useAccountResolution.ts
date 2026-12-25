@@ -1,0 +1,90 @@
+import { useApiClient } from "@gatepass/mobile-shell";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toAppError } from "../../../shared/api/errors";
+import {
+  requireLandlordProfileHeader,
+  useLandlordProfileId,
+} from "../../../shared/api/landlordProfile";
+import {
+  type AccountResolution,
+  resolutionFromError,
+} from "../model/accountResolution";
+
+const RESOLVE_DEBOUNCE_MILLISECONDS = 400;
+
+interface AccountResolutionInput {
+  bankCode: string;
+  /** Ten digits, or `null` while the number is incomplete. */
+  accountNumber: string | null;
+}
+
+/**
+ * Looks up the account name (`POST /landlord/payout-account/resolve`) and
+ * compares it with the verified legal name. It runs 400 ms after the last
+ * change, only with a bank and exactly ten digits, and an answer for an
+ * older bank or number is discarded.
+ */
+export function useAccountResolution({
+  bankCode,
+  accountNumber,
+}: AccountResolutionInput) {
+  const apiClient = useApiClient();
+  const landlordProfileId = useLandlordProfileId();
+  const [resolution, setResolution] = useState<AccountResolution>({
+    kind: "idle",
+  });
+  const [retryCount, setRetryCount] = useState(0);
+  const latestRequest = useRef(0);
+
+  useEffect(() => {
+    latestRequest.current += 1;
+    const requestNumber = latestRequest.current;
+    if (bankCode.length === 0 || accountNumber === null) {
+      setResolution({ kind: "idle" });
+      return undefined;
+    }
+    setResolution({ kind: "checking" });
+    const debounceTimer = setTimeout(() => {
+      void (async () => {
+        let nextResolution: AccountResolution;
+        try {
+          const { data: resolvedAccount } = await apiClient.POST(
+            "/landlord/payout-account/resolve",
+            {
+              params: {
+                header: requireLandlordProfileHeader(landlordProfileId),
+              },
+              body: { bankCode, accountNumber },
+            },
+          );
+          if (!resolvedAccount) {
+            throw new Error("The account answer was empty.");
+          }
+          nextResolution = {
+            kind: resolvedAccount.nameMatch === "MATCH" ? "match" : "mismatch",
+            accountName: resolvedAccount.accountName,
+          };
+        } catch (thrownValue) {
+          nextResolution = resolutionFromError(toAppError(thrownValue));
+        }
+        // A newer bank or number has been entered since: drop this answer.
+        if (latestRequest.current === requestNumber) {
+          setResolution(nextResolution);
+        }
+      })();
+    }, RESOLVE_DEBOUNCE_MILLISECONDS);
+    return () => clearTimeout(debounceTimer);
+  }, [apiClient, landlordProfileId, bankCode, accountNumber, retryCount]);
+
+  const retry = useCallback(
+    () => setRetryCount((currentCount) => currentCount + 1),
+    [],
+  );
+  /** The save answered `ACCOUNT_NAME_MISMATCH`: show it in the status row. */
+  const markMismatch = useCallback(
+    (accountName: string) => setResolution({ kind: "mismatch", accountName }),
+    [],
+  );
+
+  return { resolution, retry, markMismatch };
+}

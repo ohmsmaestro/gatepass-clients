@@ -1,0 +1,68 @@
+import { coreColors, statusColors } from "@gatepass/tokens";
+import { StyleSheet, View } from "react-native";
+import { useTheme } from "../theme/ThemeProvider";
+import { AppText } from "./AppText";
+
+interface AvatarProps {
+  /** One or two letters, e.g. "AO". */
+  initials: string;
+  /** `lime` on night-green screens, `dark` tile on cards, `tint` green pastel. */
+  tone?: "lime" | "dark" | "tint";
+  shape?: "circle" | "tile";
+  dimension?: "large" | "small";
+}
+
+/** Initials avatar. Hidden from screen readers: the name beside it is read. */
+export function Avatar({
+  initials,
+  tone = "tint",
+  shape = "circle",
+  dimension = "small",
+}: AvatarProps) {
+  const theme = useTheme();
+  const edgeLength =
+    dimension === "large" ? theme.sizes.avatar : theme.sizes.avatarSmall;
+  const colors = {
+    lime: { background: coreColors.lime, text: coreColors.nightGreen },
+    dark: { background: coreColors.nightGreen, text: coreColors.lime },
+    tint: { background: statusColors.allow.tint, text: coreColors.green },
+  }[tone];
+
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.avatar,
+        {
+          width: edgeLength,
+          height: edgeLength,
+          borderRadius:
+            shape === "circle" ? theme.radii.pill : theme.radii.tile,
+          backgroundColor: colors.background,
+        },
+      ]}
+    >
+      <AppText
+        variant={dimension === "large" ? "heading" : "body"}
+        weight="bold"
+        style={{ color: colors.text }}
+      >
+        {initials}
+      </AppText>
+    </View>
+  );
+}
+
+/** "Emeka Okafor" → "EO"; a single name gives one letter. */
+export function initialsOf(fullName: string): string {
+  const nameParts = fullName.trim().split(/\s+/).filter(Boolean);
+  const firstInitial = nameParts[0]?.[0] ?? "";
+  const lastInitial =
+    nameParts.length > 1 ? (nameParts[nameParts.length - 1]?.[0] ?? "") : "";
+  return `${firstInitial}${lastInitial}`.toUpperCase();
+}
+
+const styles = StyleSheet.create({
+  avatar: { alignItems: "center", justifyContent: "center" },
+});

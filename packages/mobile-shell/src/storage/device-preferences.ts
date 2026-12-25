@@ -1,0 +1,101 @@
+import { create } from "zustand";
+import { type SecureStorage, secureStorage } from "./secure-storage";
+
+/**
+ * What the phone remembers between accounts and across sign-out. Nothing
+ * here is a secret: it decides the first screen and prefills sign-in.
+ */
+export interface DevicePreferences {
+  /** False until the welcome screen has been shown once. */
+  firstLaunchDone: boolean;
+  /** E.164 number of the last account that signed in on this phone. */
+  rememberedPhone: string | null;
+  /** "House 12, Palm Estate", shown under "Welcome back". */
+  lastHomeLabel: string | null;
+  /** Accounts that have already seen the first-run coach on this phone. */
+  firstRunSeenUserIds: string[];
+}
+
+const DEFAULT_DEVICE_PREFERENCES: DevicePreferences = {
+  firstLaunchDone: false,
+  rememberedPhone: null,
+  lastHomeLabel: null,
+  firstRunSeenUserIds: [],
+};
+
+interface DevicePreferencesStore extends DevicePreferences {
+  isHydrated: boolean;
+  /** Reads the stored preferences once at start-up. */
+  hydrate: () => Promise<void>;
+  update: (changes: Partial<DevicePreferences>) => Promise<void>;
+  markFirstRunSeen: (userId: string) => Promise<void>;
+  /** "Not you? Sign out": forgets the remembered number and home. */
+  forgetAccount: () => Promise<void>;
+}
+
+function readStoredPreferences(storedText: string | null): DevicePreferences {
+  if (storedText === null) {
+    return DEFAULT_DEVICE_PREFERENCES;
+  }
+  try {
+    const storedValue: unknown = JSON.parse(storedText);
+    if (typeof storedValue !== "object" || storedValue === null) {
+      return DEFAULT_DEVICE_PREFERENCES;
+    }
+    return { ...DEFAULT_DEVICE_PREFERENCES, ...storedValue };
+  } catch {
+    return DEFAULT_DEVICE_PREFERENCES;
+  }
+}
+
+export function createDevicePreferencesStore(
+  storage: SecureStorage = secureStorage,
+) {
+  return create<DevicePreferencesStore>()((setState, getState) => {
+    async function persist(changes: Partial<DevicePreferences>) {
+      setState(changes);
+      const currentState = getState();
+      const preferences: DevicePreferences = {
+        firstLaunchDone: currentState.firstLaunchDone,
+        rememberedPhone: currentState.rememberedPhone,
+        lastHomeLabel: currentState.lastHomeLabel,
+        firstRunSeenUserIds: currentState.firstRunSeenUserIds,
+      };
+      await storage.write("devicePreferences", JSON.stringify(preferences));
+    }
+
+    return {
+      ...DEFAULT_DEVICE_PREFERENCES,
+      isHydrated: false,
+
+      async hydrate() {
+        if (getState().isHydrated) {
+          return;
+        }
+        const storedText = await storage.read("devicePreferences");
+        setState({ ...readStoredPreferences(storedText), isHydrated: true });
+      },
+
+      update: persist,
+
+      markFirstRunSeen(userId) {
+        const seenUserIds = getState().firstRunSeenUserIds;
+        return seenUserIds.includes(userId)
+          ? Promise.resolve()
+          : persist({ firstRunSeenUserIds: [...seenUserIds, userId] });
+      },
+
+      forgetAccount() {
+        return persist({ rememberedPhone: null, lastHomeLabel: null });
+      },
+    };
+  });
+}
+
+/**
+ * The app-wide device preferences.
+ *
+ * Kept in the secure store for now. The architecture places them in a plain
+ * MMKV instance (`device`); they move there with the persisted query cache.
+ */
+export const useDevicePreferencesStore = createDevicePreferencesStore();

@@ -1,0 +1,179 @@
+import type { ColorSchemeName } from "@gatepass/tokens";
+import { type ReactNode, useEffect, useRef } from "react";
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  StyleSheet,
+  View,
+} from "react-native";
+import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
+import { AppText } from "./AppText";
+import { ConcentricRings } from "./Brand";
+import { Button } from "./Button";
+import { Icon, type IconName } from "./Icon";
+import { KeyValueCard, type KeyValueRow } from "./KeyValueCard";
+import { Screen } from "./Screen";
+
+interface ResultAction {
+  label: string;
+  onPress: () => void;
+}
+
+interface ResultScreenProps {
+  /** `success` green (default), `light` for red or amber results on paper. */
+  scheme?: ColorSchemeName;
+  /** Glyph inside the 96 pt circle; defaults to a tick. */
+  iconName?: IconName;
+  heading: string;
+  body?: string;
+  /** White summary card of label / value rows under the body. */
+  summaryRows?: readonly KeyValueRow[];
+  /** Any other summary content, e.g. a receipt. */
+  children?: ReactNode;
+  primaryAction: ResultAction;
+  secondaryAction?: ResultAction;
+}
+
+const BADGE_ICON_RATIO = 0.42;
+
+/**
+ * Full-screen result template the design repeats after every completed
+ * flow: concentric circles, icon circle that pops in, 28 pt heading, body,
+ * summary card, primary button and an optional text button.
+ */
+export function ResultScreen({
+  scheme = "success",
+  ...contentProps
+}: ResultScreenProps) {
+  return (
+    <Screen
+      scheme={scheme}
+      margin="flow"
+      footer={<ResultActions {...contentProps} />}
+    >
+      <ResultContent {...contentProps} />
+    </Screen>
+  );
+}
+
+function ResultContent({
+  iconName = "check",
+  heading,
+  body,
+  summaryRows,
+  children,
+}: Omit<ResultScreenProps, "scheme">) {
+  const theme = useTheme();
+  const badgeScale = useRef(new Animated.Value(0.6)).current;
+
+  useEffect(() => {
+    let isCancelled = false;
+    void AccessibilityInfo.isReduceMotionEnabled().then(
+      (isReduceMotionEnabled) => {
+        if (isCancelled) {
+          return;
+        }
+        if (isReduceMotionEnabled) {
+          badgeScale.setValue(1);
+          return;
+        }
+        const [controlX1, controlY1, controlX2, controlY2] =
+          theme.motion.easing;
+        Animated.timing(badgeScale, {
+          toValue: 1,
+          duration: theme.motion.resultPopDurationMilliseconds,
+          easing: Easing.bezier(controlX1, controlY1, controlX2, controlY2),
+          useNativeDriver: true,
+        }).start();
+      },
+    );
+    return () => {
+      isCancelled = true;
+    };
+  }, [badgeScale, theme.motion]);
+
+  return (
+    <View style={styles.content}>
+      <View style={styles.badgeArea}>
+        <ConcentricRings
+          innerDiameter={theme.sizes.resultBadge + 64}
+          ringGap={72}
+        />
+        <Animated.View
+          style={[
+            styles.badge,
+            {
+              width: theme.sizes.resultBadge,
+              height: theme.sizes.resultBadge,
+              borderRadius: theme.radii.pill,
+              backgroundColor: theme.colors.accent,
+              transform: [{ scale: badgeScale }],
+            },
+          ]}
+        >
+          <Icon
+            name={iconName}
+            size={Math.round(theme.sizes.resultBadge * BADGE_ICON_RATIO)}
+            color={theme.colors.background}
+            strokeWidth={2.2}
+          />
+        </Animated.View>
+      </View>
+      <AppText variant="flowHeading" align="center">
+        {heading}
+      </AppText>
+      {body ? (
+        <AppText tone="secondary" align="center">
+          {body}
+        </AppText>
+      ) : null}
+      {summaryRows && summaryRows.length > 0 ? (
+        <View style={styles.summary}>
+          <ThemeProvider scheme="light">
+            <KeyValueCard rows={summaryRows} />
+          </ThemeProvider>
+        </View>
+      ) : null}
+      {children ? <View style={styles.summary}>{children}</View> : null}
+    </View>
+  );
+}
+
+function ResultActions({
+  primaryAction,
+  secondaryAction,
+}: Omit<ResultScreenProps, "scheme">) {
+  return (
+    <View style={styles.actions}>
+      <Button label={primaryAction.label} onPress={primaryAction.onPress} />
+      {secondaryAction ? (
+        <Button
+          variant="text"
+          dimension="medium"
+          label={secondaryAction.label}
+          onPress={secondaryAction.onPress}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 16,
+  },
+  badgeArea: {
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
+    height: 220,
+    overflow: "hidden",
+  },
+  badge: { alignItems: "center", justifyContent: "center" },
+  summary: { alignSelf: "stretch", marginTop: 8 },
+  actions: { gap: 4 },
+});

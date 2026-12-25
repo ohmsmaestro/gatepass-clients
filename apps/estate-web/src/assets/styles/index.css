@@ -1,0 +1,70 @@
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/space-grotesk";
+@import "./tailwind.css";
+
+@layer base {
+  html {
+    @apply font-body;
+  }
+
+  body {
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    @apply bg-paper text-base text-content;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-focus ring-offset-2;
+  }
+
+  ::selection {
+    @apply bg-lime text-ink;
+  }
+}
+
+@layer utilities {
+  /* Wrong-code feedback on the one-time code boxes (151 · Confirm it's you). */
+  .animate-shake {
+    animation: gp-shake 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes gp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .page-break {
+    margin-top: 1rem;
+    display: block;
+    page-break-before: always;
+  }
+}

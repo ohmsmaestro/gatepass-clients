@@ -1,0 +1,149 @@
+import { type ReactNode, useState } from "react";
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  type TextInputProps,
+  View,
+} from "react-native";
+import { useTheme } from "../theme/ThemeProvider";
+
+interface TextFieldProps extends TextInputProps {
+  label: string;
+  error?: string;
+  /** Red border without a message under the field (the message is elsewhere). */
+  isInvalid?: boolean;
+  helperText?: string;
+  /** Fixed text before the value, e.g. `+234` or `₦`. */
+  prefix?: string;
+  trailingSlot?: ReactNode;
+  /** Draws the red asterisk of a required field after the label. */
+  isRequired?: boolean;
+}
+
+/** Labelled field: 54 pt high, radius 16, green border on focus, red on error. */
+export function TextField({
+  label,
+  error,
+  isInvalid = false,
+  helperText,
+  prefix,
+  trailingSlot,
+  isRequired = false,
+  editable = true,
+  onFocus,
+  onBlur,
+  style,
+  ...textInputProps
+}: TextFieldProps) {
+  const theme = useTheme();
+  const [isFocused, setIsFocused] = useState(false);
+  const hasError = Boolean(error);
+  const hasErrorBorder = hasError || isInvalid;
+
+  const borderColor = hasErrorBorder
+    ? theme.colors.status.deny.border
+    : isFocused
+      ? theme.colors.accent
+      : theme.colors.border;
+
+  return (
+    <View style={styles.field}>
+      <Text
+        style={{
+          color: theme.colors.textLabel,
+          fontFamily: theme.fonts.interface.semiBold,
+          fontSize: theme.fontSizes.label,
+        }}
+      >
+        {label}
+        {isRequired ? (
+          <Text style={{ color: theme.colors.status.deny.solid }}> *</Text>
+        ) : null}
+      </Text>
+      <View
+        style={[
+          styles.inputRow,
+          {
+            minHeight: theme.sizes.field,
+            borderRadius: theme.radii.field,
+            borderColor,
+            borderWidth: isFocused || hasErrorBorder ? 1.5 : 1,
+            backgroundColor: editable
+              ? theme.colors.surface
+              : theme.colors.surfaceAlternate,
+          },
+        ]}
+      >
+        {prefix ? (
+          <Text
+            style={{
+              color: theme.colors.textSecondary,
+              fontFamily: theme.fonts.interface.semiBold,
+              fontSize: theme.fontSizes.bodyLarge,
+            }}
+          >
+            {prefix}
+          </Text>
+        ) : null}
+        <TextInput
+          accessibilityLabel={label}
+          editable={editable}
+          placeholderTextColor={theme.colors.textPlaceholder}
+          onFocus={(focusEvent) => {
+            setIsFocused(true);
+            onFocus?.(focusEvent);
+          }}
+          onBlur={(blurEvent) => {
+            setIsFocused(false);
+            onBlur?.(blurEvent);
+          }}
+          style={[
+            styles.input,
+            {
+              color: theme.colors.textPrimary,
+              fontFamily: theme.fonts.interface.medium,
+              fontSize: theme.fontSizes.bodyLarge,
+            },
+            style,
+          ]}
+          {...textInputProps}
+        />
+        {trailingSlot}
+      </View>
+      {hasError ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{
+            color: theme.colors.status.deny.text,
+            fontFamily: theme.fonts.interface.medium,
+            fontSize: theme.fontSizes.label,
+          }}
+        >
+          {error}
+        </Text>
+      ) : helperText ? (
+        <Text
+          style={{
+            color: theme.colors.textSecondary,
+            fontFamily: theme.fonts.interface.regular,
+            fontSize: theme.fontSizes.label,
+          }}
+        >
+          {helperText}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { gap: 8 },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 16,
+  },
+  input: { flex: 1, paddingVertical: 0 },
+});

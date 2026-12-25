@@ -1,0 +1,210 @@
+import {
+  DESIGN_ROUTE_INDEX_ROUTE_NAME,
+  DesignRouteIndexScreen,
+  type SessionStatus,
+  designRouteScreens,
+  useSessionStore,
+} from "@gatepass/mobile-shell";
+import type { ParamListBase } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useEffect } from "react";
+import { environment } from "../shared/bootstrap/env";
+import { resolveLandlordContext } from "../shared/bootstrap/landlordContext";
+import { usePendingNavigationStore } from "../shared/bootstrap/pendingNavigation";
+import { usePushRegistrar } from "../shared/push/push";
+import { AuthStack } from "./AuthStack";
+import { flowScreens, sheetScreens } from "./FlowScreens";
+import { MainTabs } from "./MainTabs";
+import { navigationRef } from "./navigationRef";
+import { RegistrationStack } from "./RegistrationStack";
+import { landlordRouteRegistry } from "./route-registry";
+import { screenComponentFor } from "./screen-components";
+
+const Stack = createNativeStackNavigator<ParamListBase>();
+
+/** Splash and the "no landlord account" notice. */
+const bootScreens = designRouteScreens(landlordRouteRegistry, "Root", "Boot");
+
+/** Flow routes a signed-out or half-registered user can open (106 links to them). */
+const LEGAL_ROUTES: ReadonlySet<string> = new Set(["Terms", "PrivacyPolicy"]);
+/** Sheets a signed-out user can open. */
+const SIGNED_OUT_SHEET_ROUTES: ReadonlySet<string> = new Set([
+  "InviteCodeEntry",
+]);
+
+/** The navigator group each session status shows. */
+const STATUS_GROUP: Record<SessionStatus, string> = {
+  booting: "Splash",
+  signedOut: "AuthStack",
+  onboarding: "RegistrationStack",
+  signedIn: "MainTabs",
+};
+
+function screenElements(
+  screens: typeof flowScreens,
+  isIncluded: (routeName: string) => boolean = () => true,
+) {
+  return screens
+    .filter((screen) => isIncluded(screen.name))
+    .map((screen) => (
+      <Stack.Screen
+        key={screen.name}
+        name={screen.name}
+        component={screenComponentFor(screen.name)}
+        options={{ presentation: screen.presentation }}
+      />
+    ));
+}
+
+/**
+ * Root native stack: Splash | AuthStack | RegistrationStack | MainTabs, the
+ * flow screens without a tab bar and the sheets.
+ *
+ * The groups are conditional on the bootstrap state (landlord SYSTEM_DESIGN
+ * section 3): signing in, finishing set-up and signing out replace the
+ * whole tree and reset history, so no screen navigates across the gate. The
+ * app lock is not a route: it is an overlay above the NavigationContainer
+ * (LandlordApp.tsx).
+ *
+ * Development switch: with `EXPO_PUBLIC_DESIGN_PREVIEW=true` every group is
+ * registered at once, so routes that are not built or not designed stay
+ * reachable from the placeholders and from the route index.
+ */
+export function RootNavigator() {
+  useSignedInEffects();
+  return environment.designPreview ? (
+    <DesignPreviewNavigator />
+  ) : (
+    <SessionNavigator />
+  );
+}
+
+/** Work that starts when the main app is mounted. */
+function useSignedInEffects() {
+  const status = useSessionStore((session) => session.status);
+  const pushRegistrar = usePushRegistrar();
+
+  useEffect(() => {
+    if (status !== "signedIn") {
+      return undefined;
+    }
+    // "Add your first property" on 110 asked for the route before the main
+    // app existed.
+    const requestedRoute = usePendingNavigationStore
+      .getState()
+      .takeRequestedRoute();
+    if (requestedRoute === null) {
+      return undefined;
+    }
+    // After the first frame, so the tabs are under the pushed screen.
+    const timer = setTimeout(() => {
+      if (navigationRef.isReady()) {
+        navigationRef.navigate(requestedRoute);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  useEffect(() => {
+    if (status !== "signedIn") {
+      return;
+    }
+    // Keeps the device token current; never prompts.
+    void pushRegistrar
+      .readPermissionStatus()
+      .then((permissionStatus) =>
+        permissionStatus === "granted" ? pushRegistrar.register() : undefined,
+      )
+      .catch(() => undefined);
+  }, [status, pushRegistrar]);
+}
+
+function SessionNavigator() {
+  const status = useSessionStore((session) => session.status);
+  const hasLandlordAccess = useSessionStore(
+    (session) => resolveLandlordContext(session.memberships) !== null,
+  );
+  const hasSession = status === "onboarding" || status === "signedIn";
+
+  if (status === "booting" || (hasSession && !hasLandlordAccess)) {
+    const onlyRouteName = status === "booting" ? "Splash" : "NoLandlordAccess";
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {screenElements(
+          bootScreens,
+          (routeName) => routeName === onlyRouteName,
+        )}
+      </Stack.Navigator>
+    );
+  }
+
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      {status === "signedOut" ? (
+        <Stack.Screen name="AuthStack" component={AuthStack} />
+      ) : null}
+      {status === "signedIn" ? (
+        <Stack.Screen name="MainTabs" component={MainTabs} />
+      ) : null}
+      {/* The key drops the stack's history whenever the status changes. */}
+      <Stack.Screen
+        name="RegistrationStack"
+        component={RegistrationStack}
+        navigationKey={status}
+      />
+      <Stack.Group>
+        {screenElements(
+          flowScreens,
+          (routeName) => status === "signedIn" || LEGAL_ROUTES.has(routeName),
+        )}
+      </Stack.Group>
+      <Stack.Group screenOptions={{ presentation: "transparentModal" }}>
+        {screenElements(
+          sheetScreens,
+          (routeName) =>
+            status === "signedIn" ||
+            (status === "signedOut" && SIGNED_OUT_SHEET_ROUTES.has(routeName)),
+        )}
+      </Stack.Group>
+    </Stack.Navigator>
+  );
+}
+
+function DesignPreviewNavigator() {
+  const status = useSessionStore((session) => session.status);
+
+  // Stands in for the conditional groups: a session change still lands on
+  // the right group with a clean history.
+  useEffect(() => {
+    if (status !== "booting" && navigationRef.isReady()) {
+      navigationRef.reset({
+        index: 0,
+        routes: [{ name: STATUS_GROUP[status] }],
+      });
+    }
+  }, [status]);
+
+  return (
+    <Stack.Navigator
+      initialRouteName="Splash"
+      screenOptions={{ headerShown: false }}
+    >
+      {screenElements(bootScreens)}
+      <Stack.Screen name="AuthStack" component={AuthStack} />
+      <Stack.Screen
+        name="RegistrationStack"
+        component={RegistrationStack}
+        navigationKey={status}
+      />
+      <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Group>{screenElements(flowScreens)}</Stack.Group>
+      <Stack.Group screenOptions={{ presentation: "transparentModal" }}>
+        {screenElements(sheetScreens)}
+      </Stack.Group>
+      <Stack.Screen
+        name={DESIGN_ROUTE_INDEX_ROUTE_NAME}
+        component={DesignRouteIndexScreen}
+      />
+    </Stack.Navigator>
+  );
+}
