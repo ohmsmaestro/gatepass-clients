@@ -640,16 +640,11 @@ export function requestSyncAfterAction(): void {
 }
 
 /**
- * `sync.hint {cursor}` from realtime, or `SYNC_HINT` from push: a cycle
- * starts at once unless the hinted cursor is the one already stored.
+ * `sync.hint {cause}` from realtime, or `SYNC_HINT` from push: something
+ * changed on the platform, so a cycle starts at once. The hint names no
+ * cursor; hints that arrive while a cycle runs share the one after it.
  */
-export function onSyncHint(
-  hintedCursor: string | null,
-  transport: "realtimeHint" | "pushHint",
-): void {
-  if (hintedCursor !== null && hintedCursor === metaRepository.get("sync_cursor")) {
-    return;
-  }
+export function onSyncHint(transport: "realtimeHint" | "pushHint"): void {
   void requestSync(transport);
 }
 

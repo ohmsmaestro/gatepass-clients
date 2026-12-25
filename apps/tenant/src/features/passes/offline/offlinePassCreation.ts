@@ -11,7 +11,10 @@ import {
 } from "../api/passesApi";
 import type { PassFormValues } from "../model/passForm";
 import type { Pass } from "../model/passView";
-import { deliveryWindow } from "../model/passWindow";
+import {
+  deliveryWindow,
+  startOfWindow,
+} from "../model/passWindow";
 import {
   destroyDevicePassKey,
   ensureDevicePassKey,
@@ -96,6 +99,12 @@ export interface OfflinePassContext {
   tenancyId: string;
   signing: NonNullable<PassOptions["signing"]>;
   reservedGateCodes: NonNullable<PassOptions["reservedGateCodes"]>;
+  /**
+   * The estate has paused gate access for the home, as far as the phone
+   * last heard (`suspended` on a pass, `ACCESS_PAUSED` on a refused pass
+   * or in a push). The form data does not say, so it is kept from those.
+   */
+  isAccessPaused?: boolean;
 }
 
 /** Why a pass cannot be signed on the phone right now. */
@@ -107,7 +116,8 @@ export type OfflinePassProblem =
   | "NOT_PREPARED"
   | "KEY_EXPIRED"
   | "CLOCK_UNKNOWN"
-  | "WINDOW_OVER";
+  | "WINDOW_OVER"
+  | "ACCESS_PAUSED";
 
 interface OfflinePassState {
   /** False until the stored queue was read after app start. */
@@ -240,12 +250,66 @@ export async function rememberOfflinePassContext(
       tenancyId,
       signing: passOptions.signing,
       reservedGateCodes: passOptions.reservedGateCodes,
+      // The form data does not say whether access is paused: what the
+      // phone knew about this home stays.
+      ...(currentContext?.tenancyId === tenancyId &&
+      currentContext.isAccessPaused === true
+        ? { isAccessPaused: true }
+        : {}),
     };
     useOfflinePassStore.setState({ context });
     await persistContext(context);
   } else if (currentContext?.tenancyId === tenancyId) {
     useOfflinePassStore.setState({ context: null });
     await persistContext(null);
+  }
+}
+
+/**
+ * Keeps whether the estate has paused gate access for a home, so that a
+ * pass is not signed offline for a gate that will refuse it. Told by
+ * every answer that says so: `suspended` on the home's open passes,
+ * `ACCESS_PAUSED` on a refused pass, and the `ACCESS_PAUSED` /
+ * `ACCESS_RESUMED` pushes.
+ */
+export async function noteGateAccess(
+  tenancyId: string,
+  isAccessPaused: boolean,
+): Promise<void> {
+  await loadOfflinePasses();
+  const currentContext = useOfflinePassStore.getState().context;
+  if (
+    currentContext === null ||
+    currentContext.tenancyId !== tenancyId ||
+    (currentContext.isAccessPaused === true) === isAccessPaused
+  ) {
+    return;
+  }
+  const context: OfflinePassContext = { ...currentContext, isAccessPaused };
+  useOfflinePassStore.setState({ context });
+  await persistContext(context);
+}
+
+/** Statuses in which a pass can still be used, so its `suspended` flag is current. */
+const OPEN_PASS_STATUSES: ReadonlySet<string> = new Set([
+  "SCHEDULED",
+  "ACTIVE",
+  "PAUSED",
+]);
+
+/** `noteGateAccess` from passes just read: any open pass says whether access is paused. */
+export async function noteGateAccessFromPasses(
+  tenancyId: string,
+  passes: readonly Pick<Pass, "status" | "suspended">[],
+): Promise<void> {
+  const openPasses = passes.filter((pass) =>
+    OPEN_PASS_STATUSES.has(pass.status),
+  );
+  if (openPasses.length > 0) {
+    await noteGateAccess(
+      tenancyId,
+      openPasses.some((pass) => pass.suspended),
+    );
   }
 }
 
@@ -299,7 +363,7 @@ function windowOf(
         MILLISECONDS_PER_SECOND,
     );
   return {
-    validFrom: wholeSeconds(window.validFrom),
+    validFrom: wholeSeconds(startOfWindow(window, now)),
     validUntil: wholeSeconds(window.validUntil),
   };
 }
@@ -333,6 +397,9 @@ export async function offlinePassProblem(
   }
   if (Date.parse(keyStatus.validUntil) <= now.getTime()) {
     return "KEY_EXPIRED";
+  }
+  if (context.isAccessPaused === true) {
+    return "ACCESS_PAUSED";
   }
   const window = windowOf(values, now);
   if (window.validUntil.getTime() <= now.getTime()) {
@@ -375,6 +442,8 @@ export function offlinePassProblemMessage(problem: OfflinePassProblem): string {
       return offlineCopy.checkClock;
     case "WINDOW_OVER":
       return copy.passes.whenSheet.endInPast;
+    case "ACCESS_PAUSED":
+      return copy.passes.newPass.accessPausedNoHome;
   }
 }
 
@@ -647,6 +716,10 @@ export async function syncOfflinePasses(
     await ensureDevicePassKey(apiClient, { isForced: true }).catch(
       () => undefined,
     );
+  }
+  if (rejected.some((item) => item.rejectionCode === "ACCESS_PAUSED")) {
+    // The estate paused gate access while the phone was offline.
+    await noteGateAccess(tenancyId, true);
   }
   return { accepted, rejected };
 }

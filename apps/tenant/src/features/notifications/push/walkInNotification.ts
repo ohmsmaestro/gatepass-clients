@@ -100,8 +100,8 @@ function candidateTenancyIds(pushTenancyId: string | undefined): string[] {
 /**
  * Makes the session usable in a process that has just been started for
  * the action: the account snapshot gives the homes, and the stored refresh
- * token gives an access token (one extra round trip until the platform
- * sends an action token, gap P-10). `false` when there is no session.
+ * token gives an access token (the extra round trip of a push that came
+ * without an action token). `false` when there is no session.
  */
 async function restoreSessionForAction(): Promise<boolean> {
   const session = useSessionStore.getState();
@@ -123,11 +123,90 @@ type DecisionOutcome =
   | { kind: "ended" }
   | { kind: "failed" };
 
+/** What the platform said to one try of a decision. */
+function outcomeOfRefusal(thrownValue: unknown): DecisionOutcome | null {
+  if (!(thrownValue instanceof AppError)) {
+    return null;
+  }
+  if (thrownValue.code === "WALKIN_ALREADY_DECIDED") {
+    return { kind: "alreadyAnswered" };
+  }
+  if (thrownValue.code === "WALKIN_EXPIRED") {
+    return { kind: "ended" };
+  }
+  return null;
+}
+
+/**
+ * Sends the decision with the `actionToken` of the push (SYSTEM_DESIGN
+ * 8.3): a single-use bearer for this request's decision only, so the
+ * answer needs no session and no refresh round trip with the app killed.
+ * `null` when the platform does not take the token (already used, revoked
+ * with the session): the caller then answers with the session.
+ */
+async function sendDecisionWithActionToken(
+  requestId: string,
+  decision: WalkInDecision,
+  actionToken: string,
+  pushTenancyId: string | undefined,
+  idempotencyKey: string,
+): Promise<DecisionOutcome | null> {
+  const actionClient = createGatepassApiClient({
+    baseUrl: environment.apiUrl,
+    getAccessToken: () => actionToken,
+    getDefaultHeaders: () => ({ "X-Client": CLIENT_NAME }),
+    requestTimeoutMilliseconds: DECISION_TIMEOUT_MILLISECONDS,
+  });
+  for (let attempt = 0; attempt < DECISION_TRIES; attempt += 1) {
+    try {
+      await actionClient.POST("/tenant/walk-in-requests/{id}/decision", {
+        params: {
+          path: { id: requestId },
+          header: {
+            "X-Tenancy-Id":
+              pushTenancyId ??
+              useSessionStore.getState().activeTenancyId ??
+              "",
+            "Idempotency-Key": idempotencyKey,
+          },
+        },
+        body: { decision },
+      });
+      return { kind: "sent" };
+    } catch (thrownValue) {
+      const refusedOutcome = outcomeOfRefusal(thrownValue);
+      if (refusedOutcome !== null) {
+        return refusedOutcome;
+      }
+      if (!(thrownValue instanceof AppError && thrownValue.isNetworkError)) {
+        // The token was not taken: the session may still answer.
+        return null;
+      }
+      // A transport failure: the second try follows at once.
+    }
+  }
+  return { kind: "failed" };
+}
+
 async function sendDecision(
   requestId: string,
   decision: WalkInDecision,
   pushTenancyId: string | undefined,
+  actionToken: string | undefined,
 ): Promise<DecisionOutcome> {
+  const idempotencyKey = await walkInIdempotencyKey(requestId, decision);
+  if (actionToken !== undefined && actionToken !== "") {
+    const tokenOutcome = await sendDecisionWithActionToken(
+      requestId,
+      decision,
+      actionToken,
+      pushTenancyId,
+      idempotencyKey,
+    );
+    if (tokenOutcome !== null) {
+      return tokenOutcome;
+    }
+  }
   const actionClient = createGatepassApiClient({
     baseUrl: environment.apiUrl,
     getAccessToken: () => useSessionStore.getState().accessToken,
@@ -135,7 +214,6 @@ async function sendDecision(
     getDefaultHeaders: () => ({ "X-Client": CLIENT_NAME }),
     requestTimeoutMilliseconds: DECISION_TIMEOUT_MILLISECONDS,
   });
-  const idempotencyKey = await walkInIdempotencyKey(requestId, decision);
 
   for (let attempt = 0; attempt < DECISION_TRIES; attempt += 1) {
     try {
@@ -168,16 +246,12 @@ async function sendDecision(
       }
       return { kind: "ended" };
     } catch (thrownValue) {
-      if (thrownValue instanceof AppError) {
-        if (thrownValue.code === "WALKIN_ALREADY_DECIDED") {
-          return { kind: "alreadyAnswered" };
-        }
-        if (thrownValue.code === "WALKIN_EXPIRED") {
-          return { kind: "ended" };
-        }
-        if (!thrownValue.isNetworkError) {
-          return { kind: "failed" };
-        }
+      const refusedOutcome = outcomeOfRefusal(thrownValue);
+      if (refusedOutcome !== null) {
+        return refusedOutcome;
+      }
+      if (thrownValue instanceof AppError && !thrownValue.isNetworkError) {
+        return { kind: "failed" };
       }
       // A transport failure: the second try follows at once.
     }
@@ -273,7 +347,12 @@ export async function answerWalkInFromNotification(
   }
   let outcome: DecisionOutcome;
   try {
-    outcome = await sendDecision(requestId, decision, pushData.tenancyId);
+    outcome = await sendDecision(
+      requestId,
+      decision,
+      pushData.tenancyId,
+      pushData.values.actionToken,
+    );
   } catch {
     outcome = { kind: "failed" };
   }

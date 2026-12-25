@@ -10,6 +10,7 @@ import {
 } from "../../../data/invalidate";
 import { queryKeys } from "../../../data/keys";
 import { usePushRegistrar } from "../../../lib/push";
+import { noteGateAccess } from "../../passes/offline/offlinePassCreation";
 import { handleNotificationResponse } from "./backgroundHandlers";
 import { useForegroundPushStore } from "./foregroundPush";
 import { setUpPushChannelsAndCategories } from "./pushChannels";
@@ -88,6 +89,17 @@ export function usePushHandling(): void {
         }
         const { activeTenancyId } = useSessionStore.getState();
         applyPushCacheEffect(queryClient, activeTenancyId, pushData);
+        const accessTenancyId = pushData.tenancyId ?? activeTenancyId;
+        if (
+          accessTenancyId !== null &&
+          (pushData.type === "ACCESS_PAUSED" ||
+            pushData.type === "ACCESS_RESUMED")
+        ) {
+          void noteGateAccess(
+            accessTenancyId,
+            pushData.type === "ACCESS_PAUSED",
+          );
+        }
 
         if (WALK_IN_CLOSING_TYPES.has(pushData.type) && pushData.id) {
           void dismissWalkInNotifications(pushData.id);

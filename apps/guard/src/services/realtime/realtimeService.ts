@@ -60,12 +60,13 @@ function sosMessageOf(data: Record<string, unknown>): SosMessage | null {
   }
   return {
     incidentId,
-    type: textOf(data.type) ?? textOf(data.sosType),
+    // `sosType` on both transports: a push uses `type` for the message name.
+    type: textOf(data.sosType) ?? textOf(data.type),
     status: textOf(data.status),
     gateId: textOf(data.gateId),
     gateName: textOf(data.gateName),
     raisedByFirstName:
-      textOf(data.raisedByFirstName) ?? textOf(data.guardFirstName),
+      textOf(data.raisedByFirstName) ?? textOf(data.raisedBy),
     ...(Array.isArray(data.recipients)
       ? { recipients: data.recipients as SosMessage["recipients"] }
       : {}),
@@ -80,9 +81,9 @@ export function handleRealtimeMessage(
 ): void {
   switch (TYPE_BY_PUSH_NAME[type] ?? type) {
     case "sync.hint":
-      // The platform sends `{cause}`; a cursor, when present, lets the
-      // engine skip a cycle it has already run.
-      onSyncHint(textOf(data.cursor), transport);
+      // `{cause}`: what changed. The hint carries no cursor, so every hint
+      // asks for a cycle (the engine collapses hints that arrive together).
+      onSyncHint(transport);
       return;
     case "pass.host_answer": {
       const passId = textOf(data.passId);
@@ -132,8 +133,8 @@ export function handleRealtimeMessage(
       onDeviceRevoked();
       return;
     case "device.locked":
-      // Not a message the platform sends today (a lock arrives as
-      // `429 DEVICE_LOCKED`); honoured if it ever does.
+      // The platform's lock, also answered as `429 DEVICE_LOCKED` to the
+      // call that caused it.
       void adoptPlatformLock(textOf(data.lockedUntil) ?? undefined);
       return;
     case "guard.signed_out":

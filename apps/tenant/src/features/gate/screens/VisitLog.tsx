@@ -37,6 +37,7 @@ import {
   type VisitFilter,
   VISIT_FILTERS,
   VISIT_LOG_EXPORT_ENABLED,
+  VISIT_LOG_EXPORT_FORMAT,
   groupVisitsByDay,
   visitMatchesFilter,
 } from "../model/visitLogView";
@@ -103,7 +104,7 @@ export function VisitLog() {
             icon="download"
             accessibilityLabel={logCopy.downloadLabel}
             disabled={visitExport.isPreparing}
-            onPress={() => visitExport.startExport("PDF")}
+            onPress={() => visitExport.startExport(VISIT_LOG_EXPORT_FORMAT)}
           />
         ) : undefined
       }

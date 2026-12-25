@@ -16,7 +16,11 @@ import { PUSH_CHANNELS, type PushChannelId } from "./pushChannels";
  */
 export const PUSH_TYPES = [
   "WALKIN_REQUEST",
+  "WALKIN_CALL",
+  "WALKIN_HOUSEHOLD",
   "PASS_HOST_REQUEST",
+  "PASS_ALLOW_EARLY",
+  "PASS_EXTEND_REQUEST",
   "VISITOR_ARRIVED",
   "VISITOR_LEFT",
   "STAFF_CHECKIN",
@@ -97,17 +101,31 @@ function withId(path: string, fallback: string) {
 
 const always = (link: string) => () => link;
 
+/** A walk-in request and its two reminders (the call, the household's turn). */
+const WALK_IN_REQUEST_RULE: PushTypeRule = {
+  channel: PUSH_CHANNELS.gateRequests,
+  link: withId("walk-in", "gatepass://home"),
+  effect: "walkInRequested",
+};
+
+/**
+ * The guard asks the host about a pass. SYSTEM_DESIGN 8.3 names the push
+ * `PASS_HOST_REQUEST`; the platform sends, and the inbox lists, the
+ * catalogue codes `PASS_ALLOW_EARLY` and `PASS_EXTEND_REQUEST`.
+ */
+const HOST_REQUEST_RULE: PushTypeRule = {
+  channel: PUSH_CHANNELS.gateRequests,
+  link: (id) => (id ? `gatepass://passes/${id}?ask=1` : "gatepass://passes"),
+  effect: "passAsked",
+};
+
 const PUSH_TYPE_RULES: Record<PushType, PushTypeRule> = {
-  WALKIN_REQUEST: {
-    channel: PUSH_CHANNELS.gateRequests,
-    link: withId("walk-in", "gatepass://home"),
-    effect: "walkInRequested",
-  },
-  PASS_HOST_REQUEST: {
-    channel: PUSH_CHANNELS.gateRequests,
-    link: (id) => (id ? `gatepass://passes/${id}?ask=1` : "gatepass://passes"),
-    effect: "passAsked",
-  },
+  WALKIN_REQUEST: WALK_IN_REQUEST_RULE,
+  WALKIN_CALL: WALK_IN_REQUEST_RULE,
+  WALKIN_HOUSEHOLD: WALK_IN_REQUEST_RULE,
+  PASS_HOST_REQUEST: HOST_REQUEST_RULE,
+  PASS_ALLOW_EARLY: HOST_REQUEST_RULE,
+  PASS_EXTEND_REQUEST: HOST_REQUEST_RULE,
   VISITOR_ARRIVED: {
     channel: PUSH_CHANNELS.gateActivity,
     link: withId("passes", "gatepass://passes"),
@@ -264,6 +282,24 @@ function isPushType(type: string): type is PushType {
   return type in PUSH_TYPE_RULES;
 }
 
+/**
+ * The names `data` may give the id of what a push or an inbox card is
+ * about, in the order they are tried. The platform does not send
+ * `data.id`: it names the entity (`requestId`, `passId`, …).
+ */
+const TARGET_ID_NAMES = [
+  "id",
+  "requestId",
+  "walkInRequestId",
+  "passId",
+  "proposalId",
+  "offAppPaymentId",
+  "purchaseId",
+  "intentId",
+  "reference",
+  "disputeId",
+] as const;
+
 /** Reads the `data` of a notification; `null` when it carries no type. */
 export function readPushData(rawData: unknown): PushData | null {
   if (typeof rawData !== "object" || rawData === null) {
@@ -283,7 +319,9 @@ export function readPushData(rawData: unknown): PushData | null {
   }
   return {
     type,
-    id: values.id ?? values.requestId,
+    id: TARGET_ID_NAMES.map((name) => values[name]).find(
+      (value) => value !== undefined && value !== "",
+    ),
     deepLink: values.deepLink,
     tenancyId: values.tenancyId,
     values,
@@ -349,6 +387,10 @@ export function applyPushCacheEffect(
     case "accessChanged":
       void queryClient.invalidateQueries({
         queryKey: queryKeys.passLists(tenancyId),
+      });
+      // `suspended` is on every pass, the open detail included.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.passDetails(tenancyId),
       });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.passOptions(tenancyId),

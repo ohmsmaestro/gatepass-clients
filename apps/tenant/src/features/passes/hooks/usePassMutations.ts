@@ -1,3 +1,4 @@
+import { AppError } from "@gatepass/api-client";
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import {
   type QueryClient,
@@ -21,6 +22,7 @@ import {
   updatePassOnLatestVersion,
 } from "../api/passesApi";
 import type { CreatePassRequest, UpdatePassRequest } from "../model/passForm";
+import { noteGateAccess } from "../offline/offlinePassCreation";
 import type { Pass, PassDetail } from "../model/passView";
 
 /**
@@ -65,6 +67,17 @@ export function useCreatePass() {
         useSessionStore.getState().activeTenancyId,
         pass,
       );
+    },
+    onError(thrownValue) {
+      const tenancyId = useSessionStore.getState().activeTenancyId;
+      if (
+        tenancyId !== null &&
+        thrownValue instanceof AppError &&
+        thrownValue.code === "ACCESS_PAUSED"
+      ) {
+        // The estate paused gate access: no pass is signed offline either.
+        void noteGateAccess(tenancyId, true);
+      }
     },
   });
 }

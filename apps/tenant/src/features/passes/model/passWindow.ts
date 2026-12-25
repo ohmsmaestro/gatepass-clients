@@ -42,6 +42,20 @@ export function roundUpToTimeStep(now: Date): Date {
   return new Date(Math.ceil(now.getTime() / stepMilliseconds) * stepMilliseconds);
 }
 
+/**
+ * The start the platform and the gate are given. The sheet shows times on
+ * 5-minute marks, so "now" reads as the next mark (1:52 → 1:55); a pass
+ * that would begin within that step begins now, otherwise a guest already
+ * at the gate is "early" on the gate phone until the mark passes.
+ */
+export function startOfWindow(window: PassWindow, now: Date): Date {
+  const millisecondsUntilStart = window.validFrom.getTime() - now.getTime();
+  const isWithinCurrentStep =
+    millisecondsUntilStart > 0 &&
+    millisecondsUntilStart <= TIME_STEP_MINUTES * MILLISECONDS_PER_MINUTE;
+  return isWithinCurrentStep ? now : window.validFrom;
+}
+
 /** Guest default: today, from now rounded to 5 minutes, for 4 hours. */
 export function defaultGuestWindow(now: Date): PassWindow {
   const validFrom = roundUpToTimeStep(now);

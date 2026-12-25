@@ -88,6 +88,8 @@ export interface NotificationIcon {
 
 const TYPE_ICONS: Record<string, NotificationIcon> = {
   WALKIN_REQUEST: { name: "gate", tone: "check" },
+  WALKIN_CALL: { name: "gate", tone: "check" },
+  WALKIN_HOUSEHOLD: { name: "gate", tone: "check" },
   WALKIN_RECAP: { name: "gate", tone: "allow" },
   WALKIN_EXPIRED: { name: "gate", tone: "neutral" },
   VISITOR_ARRIVED: { name: "person", tone: "allow" },
@@ -95,6 +97,8 @@ const TYPE_ICONS: Record<string, NotificationIcon> = {
   STAFF_CHECKIN: { name: "people", tone: "allow" },
   OVERSTAY: { name: "clock", tone: "check" },
   PASS_HOST_REQUEST: { name: "ticket", tone: "check" },
+  PASS_ALLOW_EARLY: { name: "ticket", tone: "check" },
+  PASS_EXTEND_REQUEST: { name: "ticket", tone: "check" },
   RENT_REMINDER: { name: "home", tone: "check" },
   RENT_LATE_REMINDER: { name: "home", tone: "deny" },
   LEVY_BILLED: { name: "document", tone: "check" },
@@ -161,20 +165,6 @@ export function isExpandedInPlace(notification: Notification): boolean {
   return notification.type === "ANNOUNCEMENT";
 }
 
-/** The names `data` may give the id of what a notification is about. */
-const TARGET_ID_NAMES = [
-  "id",
-  "requestId",
-  "walkInRequestId",
-  "passId",
-  "proposalId",
-  "offAppPaymentId",
-  "purchaseId",
-  "intentId",
-  "reference",
-  "disputeId",
-] as const;
-
 /**
  * The in-app link a card opens: `data.deepLink` when the platform sent
  * one, else the link its type implies (the same table the push taps use).
@@ -184,13 +174,8 @@ export function notificationLink(notification: Notification): string | null {
   if (isExpandedInPlace(notification)) {
     return null;
   }
-  const data = notification.data;
-  const targetId = TARGET_ID_NAMES.map((name) => data[name]).find(
-    (value): value is string => typeof value === "string" && value !== "",
-  );
   const pushData = readPushData({
-    ...data,
-    id: targetId,
+    ...notification.data,
     type: notification.type,
   });
   if (pushData === null) {

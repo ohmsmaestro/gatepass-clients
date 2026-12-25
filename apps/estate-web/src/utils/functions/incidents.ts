@@ -189,7 +189,9 @@ function timelineTitle(
       }
       return `Raised by ${actorName}`;
     case "ALERTED":
-      return `${incidentDetail.recipients.total} people alerted`;
+      return incidentDetail.recipients.total === 1
+        ? "1 person alerted"
+        : `${incidentDetail.recipients.total} people alerted`;
     case "DELIVERED":
       return `Delivered to ${actorName}`;
     case "SEEN":

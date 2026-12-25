@@ -8,7 +8,10 @@ import {
   fetchPassOptions,
   fetchPassPage,
 } from "../api/passesApi";
-import { rememberOfflinePassContext } from "../offline/offlinePassCreation";
+import {
+  noteGateAccessFromPasses,
+  rememberOfflinePassContext,
+} from "../offline/offlinePassCreation";
 
 /** A read URL of a file lives a few minutes; it is asked for again after this. */
 const FILE_URL_STALE_MILLISECONDS = 4 * 60_000;
@@ -25,7 +28,14 @@ export function usePasses(tab: PassListTab, options?: { isEnabled?: boolean }) {
     enabled: activeTenancyId !== null && (options?.isEnabled ?? true),
     staleTime: staleTimes.passes,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => fetchPassPage(apiClient, tab, pageParam),
+    queryFn: async ({ pageParam }) => {
+      const passPage = await fetchPassPage(apiClient, tab, pageParam);
+      if (activeTenancyId !== null) {
+        // `suspended` on an open pass: whether the estate paused gate access.
+        await noteGateAccessFromPasses(activeTenancyId, passPage.items);
+      }
+      return passPage;
+    },
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 }
@@ -38,7 +48,13 @@ export function usePass(passId: string | undefined) {
     queryKey: queryKeys.pass(activeTenancyId ?? "", passId ?? ""),
     enabled: activeTenancyId !== null && passId !== undefined,
     staleTime: staleTimes.pass,
-    queryFn: () => fetchPass(apiClient, passId ?? ""),
+    queryFn: async () => {
+      const pass = await fetchPass(apiClient, passId ?? "");
+      if (activeTenancyId !== null) {
+        await noteGateAccessFromPasses(activeTenancyId, [pass]);
+      }
+      return pass;
+    },
   });
 }
 

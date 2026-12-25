@@ -16,7 +16,7 @@ import type {
  * Deny: `UNKNOWN_CODE`, `REVOKED`, `EXPIRED` (swept), `ENDED`,
  * `ALREADY_USED`, `ACCESS_PAUSED`, `PASS_PAUSED`, `WATCHLIST_STOP`.
  * Check: `NOT_YET_VALID`, `EXPIRED` (past its window), `OUTSIDE_SCHEDULE`,
- * `LIMIT_REACHED`, `WRONG_GATE`, `PASS_NOT_SYNCED`.
+ * `LIMIT_REACHED`, `WRONG_GATE`, `WATCHLIST_WARN`, `PASS_NOT_SYNCED`.
  */
 export interface OnlineVerdict {
   verdict: Verdict;
@@ -112,6 +112,10 @@ export function mapOnlineVerdict(
           return check("LIMIT_REACHED", "LIMIT_REACHED", "GuardCheck");
         case "WRONG_GATE":
           return check("OTHER_GATE", "OTHER", "GuardCheck");
+        case "WATCHLIST_WARN":
+          // An entry added since the last sync: the warning the phone
+          // would have shown itself.
+          return check("WATCHLIST_WARN", "OTHER", "GuardCheck");
         default:
           // `PASS_NOT_SYNCED` and anything newer than this build.
           return null;

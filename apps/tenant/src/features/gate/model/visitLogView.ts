@@ -13,11 +13,14 @@ export type Visit = Schema<"TenantVisit">;
 export type VisitCategory = Visit["category"];
 export type VisitStats = Schema<"TenantVisitListResponse">["stats"];
 
+/** "Download log": `POST /tenant/visits/export` (TEN-162). */
+export const VISIT_LOG_EXPORT_ENABLED = true;
+
 /**
- * "Download log" is built but switched off until the platform serves
- * `POST /tenant/visits/export` (TEN-162).
+ * The file the download asks for. The platform prepares the log as CSV
+ * only for now; `PDF` is answered `422 VALIDATION_FAILED`.
  */
-export const VISIT_LOG_EXPORT_ENABLED = false;
+export const VISIT_LOG_EXPORT_FORMAT = "CSV";
 
 /** The chips of the log. Event guests are listed under "Guest". */
 export type VisitFilter = "ALL" | "GUEST" | "DELIVERY" | "STAFF" | "WALK_IN";

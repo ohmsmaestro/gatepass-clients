@@ -88,7 +88,27 @@ function supportTopic(conversationId: string): string {
   return `/topic/support/${conversationId}`;
 }
 
-interface RealtimeConnectionOptions {
+/**
+ * The destinations of a signed-in user: the user's notification queue
+ * and, in a home, its gate topic, the money topic for the tenant (a
+ * member asking for it is refused) and the topic of each open support chat.
+ */
+export function realtimeDestinations(
+  tenancyId: string | null,
+  hearsMoney: boolean,
+  supportConversationIds: readonly string[],
+): readonly string[] {
+  return tenancyId === null
+    ? [NOTIFICATIONS_QUEUE]
+    : [
+        NOTIFICATIONS_QUEUE,
+        gateTopic(tenancyId),
+        ...(hearsMoney ? [moneyTopic(tenancyId)] : []),
+        ...supportConversationIds.map(supportTopic),
+      ];
+}
+
+export interface RealtimeConnectionOptions {
   /** The current access token, or `null` when there is none. */
   readAccessToken: () => string | null;
   /**
@@ -108,7 +128,7 @@ interface RealtimeConnectionOptions {
  * wanted destinations can change while connected (home switch, chat open):
  * the difference is subscribed and unsubscribed in place.
  */
-function createRealtimeConnection(options: RealtimeConnectionOptions) {
+export function createRealtimeConnection(options: RealtimeConnectionOptions) {
   ensureTextEncoding();
   const subscriptions = new Map<string, StompSubscription>();
   let wantedDestinations: readonly string[] = [];
@@ -292,15 +312,11 @@ export function useRealtimeConnection(): void {
   // The destinations follow the active home, the role and an open chat
   // without dropping the socket.
   useEffect(() => {
-    wantedDestinations =
-      tenancyId === null
-        ? [NOTIFICATIONS_QUEUE]
-        : [
-            NOTIFICATIONS_QUEUE,
-            gateTopic(tenancyId),
-            ...(hearsMoney ? [moneyTopic(tenancyId)] : []),
-            ...supportConversationIds.map(supportTopic),
-          ];
+    wantedDestinations = realtimeDestinations(
+      tenancyId,
+      hearsMoney,
+      supportConversationIds,
+    );
     activeConnection?.setDestinations(wantedDestinations);
   }, [tenancyId, hearsMoney, supportConversationIds]);
 }

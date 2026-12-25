@@ -4811,7 +4811,7 @@ export interface paths {
         };
         /**
          * Delta sync of the gate cache
-         * @description Section 9.5. Returns the changes after the cursor, collapsed to the latest change per record, oldest first, at most `limit` (the phone asks for 500). No cursor starts a full resync: every page carries `fullResync: true`, the phone drops its synced collections on the first one and follows `nextCursor` while `hasMore` is true, then continues with deltas from the last `nextCursor`. As built the cursor is opaque in both modes (there is no readable `snapshot:<n>` form): always send back the `nextCursor` of the previous page unchanged. A cursor that cannot be read or is older than the 30-day change log is refused with `410 SYNC_CURSOR_EXPIRED`; the phone then starts again without a cursor. A change is served once every transaction that began before it has finished, so a page can trail a write by a moment but never skips one. Collections served today: `keys`, `deviceKeys`, `rules`, `guards`, `roster`, `handover`, `units`, `passes`, `tombstones`, `reservedCodes`, `visitsInside`; `watchlist` and `announcements` are not sent yet. Run on enrolment, app start, every 60 s online, on `SYNC_HINT` and on "Try sync now"; always after `POST /guard/events/batch` and before the heartbeat. Screens: 73 · Start shift (GuardShiftStart.dc.html); 74 · Scan or enter code (GuardScan.dc.html); 94 · Offline sync (GuardSync.dc.html).
+         * @description Section 9.5. Returns the changes after the cursor, collapsed to the latest change per record, oldest first, at most `limit` (the phone asks for 500). No cursor starts a full resync: every page carries `fullResync: true`, the phone drops its synced collections on the first one and follows `nextCursor` while `hasMore` is true, then continues with deltas from the last `nextCursor`. As built the cursor is opaque in both modes (there is no readable `snapshot:<n>` form): always send back the `nextCursor` of the previous page unchanged. A cursor that cannot be read or is older than the 30-day change log is refused with `410 SYNC_CURSOR_EXPIRED`; the phone then starts again without a cursor. A change is served once every transaction that began before it has finished, so a page can trail a write by a moment but never skips one. Collections served today: `keys`, `deviceKeys`, `rules`, `guards`, `roster`, `handover`, `units`, `passes`, `tombstones`, `reservedCodes`, `visitsInside`, `watchlist` and `announcements`. A snapshot holds the live passes whose window ended no more than 24 hours ago and begins within 7 days, plus every staff pass; a pass made further ahead is sent as a change when its start comes within the 7 days. Run on enrolment, app start, every 60 s online, on the hint (`sync.hint` `{cause}` on the phone's realtime topic, or the data push `SYNC_HINT`) and on "Try sync now"; always after `POST /guard/events/batch` and before the heartbeat. Screens: 73 · Start shift (GuardShiftStart.dc.html); 74 · Scan or enter code (GuardScan.dc.html); 94 · Offline sync (GuardSync.dc.html).
          */
         get: operations["guardPullSync"];
         put?: never;
@@ -11432,11 +11432,13 @@ export interface components {
             visitor: string;
             /** @enum {string} */
             category: "GUEST" | "DELIVERY" | "STAFF" | "EVENT_GUEST" | "WALK_IN";
+            /** @description When the visitor came in. For a refusal (`DENIED`, `TURNED_AWAY`): when it happened. */
             in: components["schemas"]["Timestamp"] | null;
+            /** @description When the visitor left; null while inside. For a refusal: the same moment as `in`. */
             out: components["schemas"]["Timestamp"] | null;
             gate: string;
             /**
-             * @description Assumption: enum not pinned by the catalogue.
+             * @description `ADMITTED` for a visit; `DENIED` (a pass refused) and `TURNED_AWAY` (a walk-in refused) carry the time of the refusal in both `in` and `out`.
              * @enum {string}
              */
             outcome: "ADMITTED" | "DENIED" | "TURNED_AWAY";
@@ -15730,7 +15732,7 @@ export interface components {
          * @example POST_REVOCATION
          * @enum {string}
          */
-        GuardVisitFlag: "POST_REVOCATION" | "DUPLICATE_ENTRY" | "OVER_LIMIT" | "CLOCK_DOUBT" | "OFFLINE_WALK_IN" | "UNVERIFIED_APPROVAL";
+        GuardVisitFlag: "POST_REVOCATION" | "DUPLICATE_ENTRY" | "OVER_LIMIT" | "CLOCK_DOUBT" | "OFFLINE_WALK_IN" | "UNVERIFIED_APPROVAL" | "AUTO_CLOSED";
         /**
          * @example DRIVERS_LICENCE
          * @enum {string}
@@ -17860,6 +17862,7 @@ export interface components {
             trustedTime: components["schemas"]["Timestamp"];
             rostered: boolean;
             rosterShiftId?: components["schemas"]["Id"] | null;
+            /** @description The guard's PIN was judged on the phone with no signal. Such a guard could not call `POST /guard/shift/start`, so the server begins the shift from this event, at its time (the rostered shift named by `rosterShiftId` when it is that guard's and still waiting, else a shift that is not on the roster). */
             signedInOffline: boolean;
         };
         /**
@@ -17880,6 +17883,18 @@ export interface components {
             totals: components["schemas"]["GuardShiftTotals"];
             /** @enum {string} */
             reason: "HANDOVER" | "NEXT_GUARD_SIGNED_IN";
+            /** @description The handover of a guard who signed in with no signal and so holds no guard token for `POST /guard/shift/handover`. When present the server ends the guard's open shift at the time of the event, stores the note and the next guard, and sends the shift report, as that endpoint does. Omitted (or `null`) by a guard who holds a token and calls the endpoint. */
+            handover?: components["schemas"]["GuardShiftEndedHandover"] | null;
+        };
+        /**
+         * @example {
+         *       "note": "Gate arm sticks. Generator fuel is low.",
+         *       "nextGuardId": "01939f00-0a10-7c00-8a00-000000000032"
+         *     }
+         */
+        GuardShiftEndedHandover: {
+            note?: string | null;
+            nextGuardId?: components["schemas"]["Id"] | null;
         };
         /**
          * @description Envelope shared by every gate event. Created on the phone with a UUIDv7 `eventId` (the server's primary key and the idempotency unit of gate sync), `deviceTime` and a per-device monotonically increasing `deviceSeq`.
@@ -18344,7 +18359,7 @@ export interface components {
          */
         GuardVerifyResponse: {
             verdict: components["schemas"]["GuardVerdict"];
-            /** @description Why the verdict is `CHECK` or `DENY`; null on `ALLOW`. Assumption: a `GateEvent` deny-reason value (`REVOKED`, `EXPIRED`, `NOT_YET_VALID`, `UNKNOWN_CODE`, `ACCESS_PAUSED`, `PASS_PAUSED`, `ALREADY_USED`, `LIMIT_REACHED`, `OUTSIDE_SCHEDULE`, `WATCHLIST_STOP`) or another section 9.6 check reason; clients must tolerate unknown values. As built: `DENY` comes with `UNKNOWN_CODE`, `REVOKED`, `EXPIRED` (the pass was swept and tombstoned), `ENDED`, `ALREADY_USED`, `ACCESS_PAUSED` or `PASS_PAUSED`; `CHECK` comes with `NOT_YET_VALID`, `EXPIRED` (past its window, not yet swept), `OUTSIDE_SCHEDULE`, `LIMIT_REACHED`, `WRONG_GATE` or `PASS_NOT_SYNCED`. */
+            /** @description Why the verdict is `CHECK` or `DENY`; null on `ALLOW`. Assumption: a `GateEvent` deny-reason value (`REVOKED`, `EXPIRED`, `NOT_YET_VALID`, `UNKNOWN_CODE`, `ACCESS_PAUSED`, `PASS_PAUSED`, `ALREADY_USED`, `LIMIT_REACHED`, `OUTSIDE_SCHEDULE`, `WATCHLIST_STOP`) or another section 9.6 check reason; clients must tolerate unknown values. As built: `DENY` comes with `UNKNOWN_CODE`, `REVOKED`, `EXPIRED` (the pass was swept and tombstoned), `ENDED`, `ALREADY_USED`, `ACCESS_PAUSED` or `PASS_PAUSED`; `CHECK` comes with `NOT_YET_VALID`, `EXPIRED` (past its window, not yet swept), `OUTSIDE_SCHEDULE`, `LIMIT_REACHED`, `WRONG_GATE`, `PASS_NOT_SYNCED` or `WATCHLIST_WARN`; a pass that is otherwise valid and whose guest name is on the watchlist comes back `DENY` `WATCHLIST_STOP` or `CHECK` `WATCHLIST_WARN` with `watchlist` filled. */
             reason: string | null;
             /** @description Additive: one line for the guard to read on `CHECK` and `DENY`; absent on `ALLOW`. */
             message?: string;
@@ -19113,7 +19128,7 @@ export interface components {
             createdAt: components["schemas"]["Timestamp"];
         };
         /**
-         * @description Sidebar badges and bell count. Each count is present only for a role holding its area. Changes are pushed as `counts.updated`.
+         * @description Sidebar badges and bell count. Each count is present only for a role holding its area. A change of `openIncidents`, `rosterGaps` or `activeEmergency` is announced as `counts.updated` (`{cause}`, not this body) and a new notification as `notification.created`; the console then reads this endpoint again.
          * @example {
          *       "openIncidents": 2,
          *       "rosterGaps": 1,
@@ -19254,7 +19269,7 @@ export interface components {
         /**
          * @description Dashboard aggregate. Cards are filtered by the caller's areas: gate cards need GATES, money cards (`serviceCharge`, `collections`, `nextReminderOn`) need MONEY; a card the role may not see is omitted. No rent amounts appear here.
          * @example {
-         *       "greetingSubtitle": "All 3 gates staffed until 4 pm",
+         *       "greetingSubtitle": "Thursday 24 December · Emergency alert open at Gate 1",
          *       "emergency": {
          *         "incidentId": "0193f2a0-0000-7000-8000-000000000070",
          *         "gateName": "Gate 1",
@@ -19265,6 +19280,18 @@ export interface components {
          *           "Tunde"
          *         ]
          *       },
+         *       "emergencies": [
+         *         {
+         *           "incidentId": "0193f2a0-0000-7000-8000-000000000070",
+         *           "gateName": "Gate 1",
+         *           "raisedByFirstName": "Musa",
+         *           "raisedAt": "2026-12-24T13:02:00Z",
+         *           "seenBy": [
+         *             "Funmi",
+         *             "Tunde"
+         *           ]
+         *         }
+         *       ],
          *       "insideNow": {
          *         "total": 23,
          *         "visitors": 14,
@@ -19284,7 +19311,19 @@ export interface components {
          *       },
          *       "openIncidents": {
          *         "count": 2,
-         *         "urgent": 1
+         *         "urgent": 1,
+         *         "byCategory": {
+         *           "emergency": 1,
+         *           "gate": 1,
+         *           "visit": 0,
+         *           "estate": 0
+         *         },
+         *         "urgentByCategory": {
+         *           "emergency": 1,
+         *           "gate": 0,
+         *           "visit": 0,
+         *           "estate": 0
+         *         }
          *       },
          *       "entriesSeries": [
          *         {
@@ -19388,8 +19427,11 @@ export interface components {
          *     }
          */
         EstateOverview: {
+            /** @description The day (Africa/Lagos) and the most pressing thing: an open emergency alert, what needs attention, or the state of the gates. */
             greetingSubtitle: string;
             emergency?: components["schemas"]["EstateActiveEmergency"];
+            /** @description Every emergency alert that is still open, newest first; `emergency` is the first of them. Needs GATES. */
+            emergencies?: components["schemas"]["EstateActiveEmergency"][];
             insideNow?: {
                 total: number;
                 visitors: number;
@@ -19410,7 +19452,22 @@ export interface components {
             };
             openIncidents?: {
                 count: number;
+                /** @description Open incidents marked urgent: every emergency alert, and also a forced entry, a fight or threat and an entry after a pass was revoked. So it is at least `byCategory.emergency` and can be above it; `urgentByCategory` says where the urgent ones are. */
                 urgent: number;
+                /** @description Open incidents per tab of the Incidents screen. Adds up to `count`. */
+                byCategory?: {
+                    emergency: number;
+                    gate: number;
+                    visit: number;
+                    estate: number;
+                };
+                /** @description The urgent open incidents per tab. Adds up to `urgent`; `emergency` equals `byCategory.emergency`. */
+                urgentByCategory?: {
+                    emergency: number;
+                    gate: number;
+                    visit: number;
+                    estate: number;
+                };
             };
             entriesSeries?: components["schemas"]["EstateOverviewSeriesPoint"][];
             busiest?: {
@@ -19425,7 +19482,7 @@ export interface components {
             nextReminderOn?: components["schemas"]["Date"] | null;
         };
         /**
-         * @description One server-sent event. The stream is the union of the `feed`, `incidents` and `admin` realtime topics the caller may read (SYSTEM_DESIGN 8.1, 8.2). A heartbeat comment is sent every 20 s.
+         * @description One server-sent event. The stream is the union of the `feed`, `incidents` and `admin` realtime topics the caller may read, plus `notification.created` for the caller's own inbox (SYSTEM_DESIGN 8.1, 8.2). A heartbeat comment is sent every 20 s. The server ends the stream when it shuts down; the client reconnects with `Last-Event-ID`.
          * @example {
          *       "id": "184467",
          *       "type": "gate.event",
@@ -19440,14 +19497,14 @@ export interface components {
          *     }
          */
         EstateLiveFeedEvent: {
-            /** @description Monotonic event id (the SSE `id:` line); send back as `Last-Event-ID` to resume (5-minute server buffer). */
+            /** @description Monotonic event id (the SSE `id:` line); send back as `Last-Event-ID` to resume (5-minute server buffer). Empty for `notification.created`, which has no `id:` line. */
             id: string;
             /**
              * @description The SSE `event:` line.
              * @enum {string}
              */
-            type: "gate.event" | "visit.updated" | "gate_device.status" | "incident.raised" | "incident.updated" | "sos.raised" | "sos.recipient_updated" | "incident.closed" | "enrolment.completed" | "roster.gap" | "landlord.joined" | "levy.line_paid" | "levy.complete" | "export.ready" | "counts.updated";
-            /** @description JSON payload of the SSE `data:` line: `gate.event` → a gate-activity row; `gate_device.status` → `{gateId, online, batteryPct, pendingEvents, lastSyncAt}`; `counts.updated` → the nav-counts body; `export.ready` → `{exportId, kind, status}`; the others are small hints and the console refetches. */
+            type: "gate.event" | "visit.updated" | "gate_device.status" | "incident.raised" | "incident.updated" | "sos.raised" | "sos.recipient_updated" | "incident.closed" | "enrolment.completed" | "roster.gap" | "landlord.joined" | "levy.line_paid" | "levy.complete" | "export.ready" | "counts.updated" | "notification.created";
+            /** @description JSON payload of the SSE `data:` line: `gate.event` → a gate-activity row; `gate_device.status` → `{gateId, online, batteryPct, pendingEvents, lastSyncAt}`; `counts.updated` → `{cause}`, the event that may have changed a sidebar badge (`incident.raised`, `incident.closed`, `incident.reopened`, `sos.raised`, `roster.gap`, `roster.published`): read `GET /estate/nav-counts` again; `notification.created` → the `EstateNotification` row just written to the caller's own inbox (sent to that user only, without an `id:` line and not replayed after a reconnect: read `GET /estate/nav-counts` again); `export.ready` → `{exportId, kind, status}`; the others are small hints and the console refetches. */
             data: {
                 [key: string]: unknown;
             };
@@ -19792,6 +19849,8 @@ export interface components {
             /** Format: uri */
             url: string;
             takenBy: string;
+            /** @description Additive: when the photo was taken (the time of the check-in it belongs to). */
+            takenAt?: components["schemas"]["Timestamp"];
             /** @description Gate photos are deleted 30 days after capture. */
             deleteOn: components["schemas"]["Date"];
         };
@@ -19952,8 +20011,10 @@ export interface components {
             /** @enum {string} */
             verifiedMode: "OFFLINE" | "ONLINE";
             verifyMs: number;
-            flags?: ("POST_REVOCATION" | "DUPLICATE_ENTRY" | "OVER_LIMIT" | "CLOCK_DOUBT" | "OFFLINE_WALK_IN" | "UNVERIFIED_APPROVAL")[];
+            flags?: ("POST_REVOCATION" | "DUPLICATE_ENTRY" | "OVER_LIMIT" | "CLOCK_DOUBT" | "OFFLINE_WALK_IN" | "UNVERIFIED_APPROVAL" | "AUTO_CLOSED")[];
             timeline: components["schemas"]["EstateVisitTimelineItem"][];
+            /** @description Additive: how long the visitor stayed, or has been inside so far. */
+            stayedMinutes?: number;
         };
         /**
          * @description Export kinds the console may request (the estate subset of ExportJob.kind). Area needed: MONTHLY_REPORT → GATES or MONEY; DAY_REPORT, GATE_ACTIVITY → GATES; RESIDENTS → PEOPLE; LEVY_LINES, ESTATE_STATEMENT → MONEY; AUDIT_LOG → SETTINGS.
@@ -20027,6 +20088,7 @@ export interface components {
          *       "action": "STOP",
          *       "lasts": "DAYS_30",
          *       "expiresAt": "2027-01-23T12:50:00Z",
+         *       "removedAt": null,
          *       "status": "ACTIVE",
          *       "addedBy": {
          *         "userId": "0193f2a0-0000-7000-8000-000000000060",
@@ -20047,7 +20109,10 @@ export interface components {
             reason: string;
             action: components["schemas"]["EstateWatchlistAction"];
             lasts: components["schemas"]["EstateWatchlistLasts"];
+            /** @description When the entry ends by itself; null for PERMANENT. An entry removed early keeps the end it was given: read `removedAt` for when it stopped. */
             expiresAt: components["schemas"]["Timestamp"] | null;
+            /** @description When the entry was taken off the list (DELETE); null unless `status` is REMOVED. */
+            removedAt?: components["schemas"]["Timestamp"] | null;
             /** @enum {string} */
             status: "ACTIVE" | "EXPIRED" | "REMOVED";
             addedBy: components["schemas"]["EstateUserRef"];
@@ -20073,6 +20138,7 @@ export interface components {
          *           "action": "STOP",
          *           "lasts": "DAYS_30",
          *           "expiresAt": "2027-01-23T12:50:00Z",
+         *           "removedAt": null,
          *           "status": "ACTIVE",
          *           "addedBy": {
          *             "userId": "0193f2a0-0000-7000-8000-000000000060",
@@ -20450,8 +20516,8 @@ export interface components {
          *     }
          */
         EstateIncidentUpdateRequest: {
-            /** @description Estate member who now owns the incident. */
-            ownerUserId: components["schemas"]["Id"];
+            /** @description Estate member who now owns the incident; null makes it unassigned. */
+            ownerUserId: components["schemas"]["Id"] | null;
         };
         /**
          * @example {
@@ -20778,7 +20844,7 @@ export interface components {
          *       "phoneMasked": "+234 802 ••• 4417",
          *       "role": "GUARD",
          *       "usualGate": "Gate 1",
-         *       "shiftToday": "Day · 07:00–19:00 · Gate 1",
+         *       "shiftToday": "Day · 7 am – 7 pm · Gate 1",
          *       "status": "ACTIVE",
          *       "onShift": true,
          *       "entriesToday": 64,
@@ -20794,10 +20860,12 @@ export interface components {
             usualGate: string | null;
             shiftToday: string | null;
             status: components["schemas"]["EstateGuardStatus"];
-            /** @description Assumption: signed in on a gate phone now ("On shift" / "Off"). */
+            /** @description On shift now ("On shift" / "Off"): the guard has begun a shift, or is signed in on a gate phone (the guard `GET /estate/gates` names as `currentGuard`). */
             onShift?: boolean;
             entriesToday: number;
             lastActiveAt: components["schemas"]["Timestamp"] | null;
+            /** @description The day the guard was added to the estate. */
+            addedOn?: components["schemas"]["Date"];
         };
         /**
          * @example {
@@ -20811,7 +20879,7 @@ export interface components {
          *           "phoneMasked": "+234 802 ••• 4417",
          *           "role": "GUARD",
          *           "usualGate": "Gate 1",
-         *           "shiftToday": "Day · 07:00–19:00 · Gate 1",
+         *           "shiftToday": "Day · 7 am – 7 pm · Gate 1",
          *           "status": "ACTIVE",
          *           "onShift": true,
          *           "entriesToday": 64,
@@ -21037,8 +21105,24 @@ export interface components {
                 turnedAwayToday: number;
                 avgCheckMs: number;
                 shiftsThisWeek: number;
+                /** @description Hours worked this week, from the sign-in and sign-out stamps. */
                 hoursThisWeek: number;
                 incidentsThisMonth: number;
+                /** @description Check-ins the guard recorded since Monday. */
+                entriesThisWeek?: number;
+                /** @description Hours of this week's shifts as rostered, to hold `hoursThisWeek` against. */
+                rosteredHoursThisWeek?: number;
+                /** @description Shifts in the last 30 days the guard did not sign in to (MISSED). */
+                missedSignIns?: number;
+            };
+            /** @description On shift now: the guard has begun a shift, or is signed in on a gate phone (the guard `GET /estate/gates` names as `currentGuard`). */
+            onShift?: boolean;
+            /** @description Profile line "Set · changed 3 Nov". Never the PIN. */
+            pin?: {
+                /** @description False until the guard created a PIN, and after a reset until a new one is created. */
+                set: boolean;
+                /** @description When the guard last created or changed the PIN. */
+                changedAt: components["schemas"]["Timestamp"] | null;
             };
             /** @description With tab OVERVIEW (latest few) or GATE_LOG. */
             todayLog?: components["schemas"]["EstateGateActivityRow"][];
@@ -21107,11 +21191,12 @@ export interface components {
          *       "state": "SIGNED_IN",
          *       "tone": "BLUE",
          *       "isToday": true,
-         *       "gateClosed": false
+         *       "gateClosed": false,
+         *       "version": 3
          *     }
          */
         EstateRosterSlot: {
-            /** @description null for a cell with no shift row (gate closed). */
+            /** @description null for a cell with no shift row: a closed day (`gateClosed`), or a past slot nobody was rostered for. */
             shiftId: components["schemas"]["Id"] | null;
             /** @description Shift template name. */
             template: string;
@@ -21126,6 +21211,8 @@ export interface components {
             tone: components["schemas"]["EstateTone"];
             isToday: boolean;
             gateClosed: boolean;
+            /** @description Version of the shift: send it as `If-Match` on `PATCH /estate/shifts/{id}`. Left out for a cell with no shift row (`shiftId` null). */
+            version?: number;
         };
         /**
          * @example {
@@ -21160,7 +21247,7 @@ export interface components {
          */
         EstateRosterHours: {
             guard: components["schemas"]["EstateGuardRef"];
-            /** @description Present with `month`: hours are per ISO week. */
+            /** @description Present with `month`: hours are per ISO week, one entry for each guard and week. With `weekStart` there is one entry for each guard: a shift counts for the week it starts in. */
             weekStart?: components["schemas"]["Date"];
             hours: number;
             /** @description Over the estate weekly-hours warning (72). */
@@ -21264,6 +21351,7 @@ export interface components {
             name: string;
             startsAt: components["schemas"]["LocalTime"];
             endsAt: components["schemas"]["LocalTime"];
+            /** @description ISO weekdays: 1 = Monday to 7 = Sunday. A day left out is a closed day for the pattern ("Gate closed"). */
             daysOfWeek: number[];
         };
         /**
@@ -21346,7 +21434,7 @@ export interface components {
         EstateRosterCandidate: {
             guardId: components["schemas"]["Id"];
             name: string;
-            /** @description Assumption: display text ("Free", "On Gate 2 until 19:00", "Just finished a night shift"); values are not listed in the catalogue. */
+            /** @description Assumption: display text ("Free", "On Gate 2 until 7 pm", "Just finished a night shift"); values are not listed in the catalogue. */
             availability: string;
             hoursThisWeek: number;
             usualGate: string | null;
@@ -21459,12 +21547,40 @@ export interface components {
         };
         /**
          * @example {
-         *       "created": 21
+         *       "sourceShiftId": "0193f2a0-0000-7000-8000-000000000214",
+         *       "gateName": "Walk gate",
+         *       "date": "2026-12-28",
+         *       "template": "Day",
+         *       "guardName": "Blessing Udo",
+         *       "reason": "ROSTER_CONSECUTIVE_HOURS"
+         *     }
+         */
+        EstateRosterCopySkippedShift: {
+            /** @description The shift of the week before. */
+            sourceShiftId: components["schemas"]["Id"];
+            gateName: string;
+            /** @description Day in the target week the copy would have started on. */
+            date: components["schemas"]["Date"];
+            /** @description Shift template name; null for a shift outside the templates. */
+            template?: string | null;
+            guardName: string;
+            /**
+             * @description `SLOT_TAKEN`: the slot has a guard already (the copy never overwrites). `ROSTER_OVERLAP` and `ROSTER_CONSECUTIVE_HOURS`: the roster limits of the error codes of the same name (a shift of 14 hours or more is itself over the limit).
+             * @enum {string}
+             */
+            reason: "SLOT_TAKEN" | "GUARD_REMOVED" | "GATE_NOT_IN_USE" | "ROSTER_OVERLAP" | "ROSTER_CONSECUTIVE_HOURS";
+        };
+        /**
+         * @example {
+         *       "created": 21,
+         *       "skipped": []
          *     }
          */
         EstateRosterCopyResponse: {
             /** @description Draft shifts created. */
             created: number;
+            /** @description Assignments of the week before that were not copied, each with its reason; empty when all were copied. */
+            skipped?: components["schemas"]["EstateRosterCopySkippedShift"][];
         };
         /**
          * @example {
@@ -32537,7 +32653,10 @@ export interface operations {
     };
     estateRemoveGuard: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Send `true` after the console confirmed removing a guard who is on shift: the shift is closed and the guard removed instead of GUARD_ON_SHIFT. */
+                force?: boolean;
+            };
             header: {
                 /** @description The estate the console user is acting in. */
                 "X-Estate-Id": components["parameters"]["EstateId"];

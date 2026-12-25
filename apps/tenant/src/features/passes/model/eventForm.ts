@@ -135,6 +135,8 @@ export function eventPhase(
   if (
     pass.event?.endedAt ||
     pass.status === "ENDED" ||
+    // An event the host ended is stored as used (SYSTEM_DESIGN 6.4).
+    pass.status === "USED" ||
     pass.status === "REVOKED" ||
     pass.status === "EXPIRED" ||
     Date.parse(pass.validUntil) <= now.getTime()

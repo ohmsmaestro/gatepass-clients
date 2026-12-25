@@ -6,6 +6,7 @@ import {
   MINIMUM_PARTY_SIZE,
   defaultGuestWindow,
   deliveryWindow,
+  startOfWindow,
 } from "./passWindow";
 import type { Pass, PassType } from "./passView";
 
@@ -93,7 +94,7 @@ export function createPassRequest(
   return {
     type: values.type,
     partySize: values.partySize,
-    validFrom: window.validFrom.toISOString(),
+    validFrom: startOfWindow(window, now).toISOString(),
     validUntil: window.validUntil.toISOString(),
     ...(trimmedName
       ? values.type === "DELIVERY"
