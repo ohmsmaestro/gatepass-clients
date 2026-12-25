@@ -1,0 +1,66 @@
+import { coreColors } from "@gatepass/tokens";
+import { Pressable, StyleSheet } from "react-native";
+import { useTheme } from "../theme/ThemeProvider";
+import { AppText } from "./AppText";
+import { Icon, type IconName } from "./Icon";
+
+interface FloatingActionButtonProps {
+  /** "New pass"; the plus is drawn as the icon. */
+  label: string;
+  icon?: IconName;
+  onPress: () => void;
+  /** Distance from the bottom edge of its container. */
+  bottomOffset?: number;
+}
+
+/** Green pill pinned to the bottom right of a tab root, above the tab bar. */
+export function FloatingActionButton({
+  label,
+  icon = "plus",
+  onPress,
+  bottomOffset = 16,
+}: FloatingActionButtonProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        {
+          bottom: bottomOffset,
+          right: theme.spacing.screenMargin,
+          minHeight: theme.sizes.primaryButton,
+          borderRadius: theme.radii.pill,
+          backgroundColor: theme.colors.actionBackground,
+          shadowColor: coreColors.ink,
+          transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
+        },
+      ]}
+    >
+      <Icon
+        name={icon}
+        size={theme.sizes.iconSmall + 2}
+        color={theme.colors.actionText}
+      />
+      <AppText variant="body" weight="bold" style={{ color: theme.colors.actionText }}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 20,
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
+  },
+});

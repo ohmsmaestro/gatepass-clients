@@ -641,7 +641,7 @@ export interface paths {
         };
         /**
          * Data for the guest web pass
-         * @description What the guest sees at `gatepass.ng/p/{publicCode}`. Records an `OPENED` pass activity. `token` and `gateCode` are present only while the pass can still be used. Screens: 21 · Guest web pass (VisitorPass.dc.html).
+         * @description What the guest sees at `gatepass.ng/p/{publicCode}`. Records an `OPENED` pass activity the first time it is read. `token` and `gateCode` are present only while the pass can still be used (`SCHEDULED`, `ACTIVE`, `PAUSED`). The code is matched without regard to case. `guestFirstName` is the first word of the guest's name and null for a pass without one; `directions` is the note of the gate the pass is tied to, otherwise of the estate's first gate that has one. Answered with `Cache-Control: no-store`; lookups are limited per address (`429 RATE_LIMITED`). Screens: 21 · Guest web pass (VisitorPass.dc.html).
          */
         get: operations["publicGetPass"];
         put?: never;
@@ -741,7 +741,7 @@ export interface paths {
         };
         /**
          * Guest pass page (HTML)
-         * @description Server-rendered guest pass page at the site root, `Cache-Control: no-store`. Screens: 21 · Guest web pass (VisitorPass.dc.html); 103 · Landlord invite (LandlordInviteLink.dc.html).
+         * @description Server-rendered guest pass page at the site root, `Cache-Control: no-store`. Shows what `GET /public/passes/{publicCode}` returns, with the token drawn as a QR code inside the page (no script, nothing loaded from elsewhere). A code that names no pass answers `404` with a page that says so. Screens: 21 · Guest web pass (VisitorPass.dc.html); 103 · Landlord invite (LandlordInviteLink.dc.html).
          */
         get: operations["publicRenderPassPage"];
         put?: never;
@@ -1667,7 +1667,9 @@ export interface paths {
         };
         /**
          * Home aggregate
-         * @description Auth: Resident.
+         * @description `rent` is sent to the tenant only. A household member without the Passes permission gets `stats.activePasses: 0` and an empty `expectedToday`. `expectedToday` lists the live passes whose window touches today (Africa/Lagos), soonest first, paused ones left out; `at` is the pass's `validFrom`.
+         *
+         *     Auth: Resident.
          *
          *     Screens: 16 · Tenant home (Main.dc.html).
          */
@@ -1973,6 +1975,8 @@ export interface paths {
          * Form data for a new pass
          * @description Tops up the device's 10 reserved gate codes for offline pass creation (section 9.7).
          *
+         *     `limits.deliveryWindowMinutes` is the estate's delivery limit. `recents` are the guests the home last made passes for, one row per name, newest first (`lastUsedAt` is when that pass was made). `reservedGateCodes` is present only when the calling phone has registered a pass key (`PUT /auth/devices/current/pass-key`) and the tenancy is lived in; a code not used within 7 days is released.
+         *
          *     Auth: Resident[PASSES].
          *
          *     Screens: 15 · Create your first pass (FirstRun.dc.html); 19 · New pass (NewPass.dc.html); 25 · Event pass (EventPass.dc.html).
@@ -1997,6 +2001,8 @@ export interface paths {
          * List passes
          * @description List.
          *
+         *     `tab` left out is `ACTIVE`. Tabs by stored status: `ACTIVE` = `ACTIVE`, `PAUSED`; `UPCOMING` = `SCHEDULED`; `PAST` = `USED`, `EXPIRED`, `REVOKED`, `ENDED`. Newest first. `summary` describes the whole home whatever the tab and cursor. An unknown `tab` answers `422 VALIDATION_FAILED` with `details: [{ field: tab, issue: UNKNOWN_TAB }]`; a `cursor` this endpoint did not issue, `details: [{ field: cursor, issue: INVALID_CURSOR }]`.
+         *
          *     Auth: Resident[PASSES].
          *
          *     Screens: 17 · Passes (Passes.dc.html); 18 · Passes (empty) (PassesEmpty.dc.html).
@@ -2006,6 +2012,10 @@ export interface paths {
         /**
          * Create a pass
          * @description Create a pass · Idem.
+         *
+         *     `entryRule` left out is `SINGLE` for a guest or a delivery; a staff or event pass is always `MULTIPLE`. A guest pass needs `guestName`; a staff pass needs `guestName` and `schedule`; an event pass needs `event` (a `guestName` sent with it is not kept); a delivery needs no name. `validFrom` may be in the past (the pass is `ACTIVE` at once); a later `validFrom` makes it `SCHEDULED`. Guest, delivery and event passes last at most the estate's `longestGuestPassHours`; a staff pass has no such limit and ends with the tenancy. `schedule.daysOfWeek` are ISO weekdays (1 = Monday … 7 = Sunday). An event's `guestLimit` is 2 up to the estate's `guestsPerEvent`; `guests` are only for `GUEST_LIST` and their party sizes may not add up to more than `guestLimit`.
+         *
+         *     Error details: `422 PASS_LIMIT_DURATION` → `details: [{ limitHours }]`; `422 PASS_EVENT_LIMIT_EXCEEDED` → `details: [{ guestsPerEvent }]`; `422 VALIDATION_FAILED` → `details: [{ field, issue }]` with `guestName: REQUIRED`, `schedule: REQUIRED | NOT_FOR_TYPE`, `event: REQUIRED | NOT_FOR_TYPE`, `validUntil: BEFORE_START | IN_THE_PAST`, `schedule.leaveBy: BEFORE_ARRIVAL`, `schedule.photoFileId: FILE_NOT_USABLE`, `event.guestLimit: TOO_FEW`, `event.guests: NOT_FOR_MODE | OVER_GUEST_LIMIT`, `gateId: UNKNOWN_GATE`.
          *
          *     Auth: Resident[PASSES].
          *
@@ -2032,6 +2042,8 @@ export interface paths {
          * @description Upload passes created offline · Idem per item.
          *
          *     Idempotent per item on `clientRef`; no `Idempotency-Key` header. A rejected item is tombstoned so gate phones deny its QR.
+         *
+         *     At most 10 items; an empty or longer list answers `422 VALIDATION_FAILED`. Each item is stored or refused on its own, and the answer is always the list of results. A refused item's `error` is the error the same pass would get on its own, with `details` where the code has them: `PASS_SIGNATURE_INVALID` → `details: [{ issue, field? }]` with `issue` one of `MALFORMED_TOKEN`, `UNKNOWN_KEY` (the phone has no registered pass key, or the token names another), `KEY_EXPIRED`, `BAD_SIGNATURE`, `CLAIM_MISMATCH` (the token does not say what the item says; `field` names the item field); `PASS_CODE_NOT_RESERVED`; `PASS_LIMIT_DURATION` → `details: [{ limitHours: 24 }]`; `VALIDATION_FAILED` → `type: NOT_OFFLINE` for a staff or event pass, or the issues of create; `TENANCY_NOT_ACTIVE`. The token must carry `v = 1`. An accepted pass keeps the token the phone signed until it is next changed.
          *
          *     Auth: Resident[PASSES].
          *
@@ -2071,6 +2083,10 @@ export interface paths {
          *
          *     `tokenVersion` increments.
          *
+         *     Only a live pass (`SCHEDULED`, `ACTIVE`, `PAUSED`) can be edited. A field left out or sent as `null` stays as it is; an empty `noteForGate` removes the note. `schedule` is only for a staff pass and `event.guestLimit` only for an event pass. A request that changes nothing returns the pass as it is, with the same `tokenVersion`.
+         *
+         *     Error details: `409 PASS_NOT_EDITABLE` carries `details: [{ status, type }]`: the pass's stored status and type. `422 PASS_LIMIT_DURATION` → `details: [{ limitHours }]`; `422 PASS_EVENT_LIMIT_EXCEEDED` → `details: [{ guestsPerEvent }]`; `422 VALIDATION_FAILED` → `event.guestLimit: TOO_FEW | BELOW_ADMITTED`, `schedule.leaveBy: BEFORE_ARRIVAL`, `validUntil: BEFORE_START | IN_THE_PAST`.
+         *
          *     Auth: Resident[PASSES].
          *
          *     Screens: 20 · Pass ready to share (PassShare.dc.html); 22 · Pass detail (PassDetail.dc.html); 24 · Recurring staff pass (StaffPass.dc.html); 25 · Event pass (EventPass.dc.html); 26 · Event arrivals (EventLive.dc.html).
@@ -2092,6 +2108,8 @@ export interface paths {
          * @description "+1 hour"; also answers a guard's extend / allow-now request.
          *
          *     An answer to an open ask sends `pass.host_answer` (`ALLOWED` / `DECLINED`) to the asking gate phone.
+         *
+         *     Send exactly one of `minutes`, `allowNow`, `decline`; anything else answers `422 VALIDATION_FAILED` with `details: [{ field: minutes, issue: EXACTLY_ONE }]`. `minutes` adds to `validUntil` (for a pass that has already run out, to now) and is refused with `422 PASS_LIMIT_DURATION` (`details: [{ limitHours }]`) when the whole window would be longer than the estate allows; an `EXPIRED` pass extended this way is `ACTIVE` again. `allowNow` moves the start of a `SCHEDULED` pass to now. `decline` never changes the pass. `tokenVersion` increments whenever the window changes. A pass that was revoked, used or ended answers `409 PASS_NOT_EDITABLE` (`details: [{ status, type }]`). An ask is open for 90 seconds.
          *
          *     Auth: Resident[PASSES].
          *
@@ -2117,6 +2135,8 @@ export interface paths {
          * Revoke a pass
          * @description Revoke / undo.
          *
+         *     Revoking a revoked pass returns it unchanged. A pass that is already over answers `409 PASS_NOT_EDITABLE` (`details: [{ status, type }]`).
+         *
          *     Auth: Resident[PASSES].
          *
          *     Screens: 20 · Pass ready to share (PassShare.dc.html); 22 · Pass detail (PassDetail.dc.html); 23 · Pass revoked (PassRevoked.dc.html).
@@ -2140,6 +2160,8 @@ export interface paths {
         /**
          * Undo a revoke (within 10 seconds)
          * @description Revoke / undo.
+         *
+         *     The undo window is 10 seconds from `revokedAt`; after it `409 PASS_UNDO_WINDOW_PASSED` carries `details: [{ undoWindowSeconds }]`. The pass returns to the status it was revoked in, with a new `tokenVersion`. A pass that is not revoked answers `409 PASS_NOT_EDITABLE` (`details: [{ status, type }]`).
          *
          *     Auth: Resident[PASSES].
          *
@@ -2165,6 +2187,8 @@ export interface paths {
          * Pause a staff pass
          * @description Staff pass pause/resume; end staff or event pass.
          *
+         *     Staff passes only; pausing a paused pass returns it unchanged. `409 PASS_NOT_EDITABLE` carries `details: [{ status, type }]`: the pass's stored status and type.
+         *
          *     Auth: Resident[PASSES].
          *
          *     Screens: 24 · Recurring staff pass (StaffPass.dc.html); 26 · Event arrivals (EventLive.dc.html).
@@ -2188,6 +2212,8 @@ export interface paths {
         /**
          * Resume a staff pass
          * @description Staff pass pause/resume; end staff or event pass.
+         *
+         *     Staff passes only; resuming a pass that is not paused returns it unchanged. `409 PASS_NOT_EDITABLE` carries `details: [{ status, type }]`: the pass's stored status and type.
          *
          *     Auth: Resident[PASSES].
          *
@@ -2213,6 +2239,8 @@ export interface paths {
          * End a staff or event pass
          * @description Staff pass pause/resume; end staff or event pass.
          *
+         *     A staff pass becomes `ENDED`, an event `USED` (and `event.endedAt` is set); ending it again returns it unchanged. Any other type answers `409 PASS_NOT_EDITABLE` (`details: [{ status, type }]`): revoke it instead.
+         *
          *     Auth: Resident[PASSES].
          *
          *     Screens: 24 · Recurring staff pass (StaffPass.dc.html); 26 · Event arrivals (EventLive.dc.html).
@@ -2235,7 +2263,9 @@ export interface paths {
         put?: never;
         /**
          * Record a share
-         * @description Auth: Resident[PASSES].
+         * @description Records the share on the timeline and sets `lastSharedAt`; the pass's `version` does not change. Only a live pass can be shared: `409 PASS_NOT_EDITABLE` carries `details: [{ status, type }]`: the pass's stored status and type.
+         *
+         *     Auth: Resident[PASSES].
          *
          *     Screens: 20 · Pass ready to share (PassShare.dc.html); 22 · Pass detail (PassDetail.dc.html).
          */
@@ -2255,7 +2285,9 @@ export interface paths {
         };
         /**
          * Event live arrivals
-         * @description Auth: Resident[PASSES].
+         * @description Event passes only; any other pass answers `404 PASS_NOT_FOUND`. Newest arrival first.
+         *
+         *     Auth: Resident[PASSES].
          *
          *     Screens: 26 · Event arrivals (EventLive.dc.html).
          */
@@ -8328,6 +8360,8 @@ export interface components {
          * @example {
          *       "state": "ACTIVE",
          *       "estateName": "Palm Estate",
+         *       "estateArea": "Lekki",
+         *       "estateAddress": "1 Palm Avenue, Lekki Phase 1",
          *       "guestFirstName": "Chinedu",
          *       "hostFirstName": "Adaeze",
          *       "unitLabel": "House 12",
@@ -8336,7 +8370,8 @@ export interface components {
          *       "validFrom": "2026-12-24T12:00:00Z",
          *       "validUntil": "2026-12-24T20:00:00Z",
          *       "noteForGate": "Coming in a grey Corolla",
-         *       "directions": "Use Gate 1 on Palm Avenue; House 12 is the third house on the left.",
+         *       "gateName": "Gate 1",
+         *       "directions": "On Palm Avenue; House 12 is the third house on the left.",
          *       "hostCallNumber": "+2342013300100"
          *     }
          */
@@ -8347,6 +8382,10 @@ export interface components {
              */
             state: "SCHEDULED" | "ACTIVE" | "PAUSED" | "USED" | "EXPIRED" | "REVOKED" | "ENDED";
             estateName: string;
+            /** @description The part of town the estate is in ("Palm Estate, Lekki"). */
+            estateArea?: string | null;
+            /** @description The street address of the estate, for the map link of "Directions". */
+            estateAddress?: string | null;
             guestFirstName: string | null;
             hostFirstName: string;
             unitLabel: string;
@@ -8357,6 +8396,8 @@ export interface components {
             validFrom: components["schemas"]["Timestamp"];
             validUntil: components["schemas"]["Timestamp"];
             noteForGate?: string | null;
+            /** @description The gate the directions lead to ("Use Gate 1."): the gate of the pass, else the first gate of the estate that has directions. */
+            gateName?: string | null;
             /** @description The gate's directions note. */
             directions?: string | null;
             /** @description Bridge number that reaches the host without revealing their number. */
@@ -9902,7 +9943,8 @@ export interface components {
          * @example {
          *       "id": "0193f2a0-7c1e-7a3b-9d4e-00000000003c",
          *       "visitorName": "Chinedu Eze",
-         *       "purpose": "VISITOR",
+         *       "purpose": "ARTISAN",
+         *       "purposeText": "he's the plumber",
          *       "photoUrl": "https://files.gatepass.ng/r/walkin-60?sig=abc",
          *       "gate": "Gate 1",
          *       "guardFirstName": "Musa",
@@ -9920,6 +9962,8 @@ export interface components {
             visitorName: string;
             /** @enum {string} */
             purpose: "VISITOR" | "DELIVERY" | "ARTISAN" | "DRIVER";
+            /** @description What the visitor said they came for, as the guard typed it ("he's the plumber"), shown after "Says". null when the guard chose the kind only. */
+            purposeText?: string | null;
             /** Format: uri */
             photoUrl: string | null;
             /** @description Gate name. */
@@ -9970,12 +10014,20 @@ export interface components {
          *         "decidedByFirstName": "Chuka",
          *         "decidedVia": "APP"
          *       },
+         *       "ownerFirstName": "Adaeze",
          *       "rent": {
-         *         "daysLeft": 404,
-         *         "paidUntil": "2028-02-01",
-         *         "dueOn": "2028-02-01",
+         *         "daysLeft": 21,
+         *         "paidUntil": "2027-01-05",
+         *         "dueOn": "2027-01-06",
          *         "amountKobo": 180000000,
-         *         "remindersOn": true
+         *         "remindersOn": true,
+         *         "landlordName": "Emeka Okafor",
+         *         "periodStartsOn": "2026-01-06",
+         *         "periodEndsOn": "2027-01-05"
+         *       },
+         *       "bills": {
+         *         "amountDueKobo": 8550000,
+         *         "nextDueOn": "2026-12-31"
          *       },
          *       "stats": {
          *         "visitorsToday": 3,
@@ -9995,7 +10047,8 @@ export interface components {
          *           "name": "Kemi Bello",
          *           "type": "GUEST",
          *           "at": "2026-12-24T15:00:00Z",
-         *           "displayStatus": "EXPECTED"
+         *           "displayStatus": "EXPECTED",
+         *           "detail": "Guest · until 6:00 pm"
          *         }
          *       ],
          *       "pinnedAnnouncement": {
@@ -10012,7 +10065,9 @@ export interface components {
          *           "label": "Rent · House 12",
          *           "amountKobo": 180000000,
          *           "at": "2026-12-15T09:42:00Z",
-         *           "status": "SUCCESSFUL"
+         *           "status": "SUCCESSFUL",
+         *           "kind": "RENT",
+         *           "detail": "Emeka Okafor"
          *         }
          *       ]
          *     }
@@ -10028,6 +10083,8 @@ export interface components {
                 id: components["schemas"]["Id"];
                 label: string;
             };
+            /** @description First name of the tenant of the home (the "Owner"). A household member's screens name them: "Ask Adaeze to give you access". */
+            ownerFirstName?: string;
             activeWalkIn?: components["schemas"]["TenantWalkInRequest"];
             /** @description Omitted for household members. */
             rent?: {
@@ -10036,6 +10093,19 @@ export interface components {
                 dueOn: components["schemas"]["Date"];
                 amountKobo?: components["schemas"]["Kobo"];
                 remindersOn: boolean;
+                /** @description Display name of the landlord the rent goes to ("Due 6 Jan · Emeka Okafor"); null when the landlord has no profile yet. */
+                landlordName: string | null;
+                /** @description First day of the rent period in force. The progress bar is today's place between this day and `periodEndsOn`, so a period need not be 365 days. */
+                periodStartsOn: components["schemas"]["Date"];
+                /** @description Last day of the rent period in force. */
+                periodEndsOn: components["schemas"]["Date"];
+            };
+            /** @description The "Bills due" cell. Omitted for household members. */
+            bills?: {
+                /** @description Total of the bills due now ("₦85.5k"). null until billing knows the home's bills. */
+                amountDueKobo: components["schemas"]["Kobo"] | null;
+                /** @description The earliest due date among them ("Next 31 Dec"). null when nothing is due or billing does not know yet. */
+                nextDueOn: components["schemas"]["Date"] | null;
             };
             stats: {
                 visitorsToday: number;
@@ -10050,7 +10120,7 @@ export interface components {
                 kwhLeft: number;
                 daysLeft: number;
             };
-            /** @description Assumption: pass summaries `{passId, name, type, at, displayStatus}`. */
+            /** @description Pass summaries `{passId, name, type, at, displayStatus, detail}`. */
             expectedToday: {
                 passId: components["schemas"]["Id"];
                 name: string;
@@ -10059,6 +10129,8 @@ export interface components {
                 at: components["schemas"]["Timestamp"];
                 /** @enum {string} */
                 displayStatus: "SCHEDULED" | "ACTIVE" | "PAUSED" | "USED" | "EXPIRED" | "REVOKED" | "ENDED" | "INSIDE" | "EXPECTED" | "RECURRING";
+                /** @description The grey line under the name, in Lagos time: "Guest · until 6:00 pm", "Jumia delivery · 30 min", "Cleaner · until 4:00 pm", "Event · until 11:00 pm". */
+                detail: string;
             }[];
             /** @description Assumption: shape derived from Announcement (section 5.14). */
             pinnedAnnouncement?: {
@@ -10070,7 +10142,7 @@ export interface components {
                 sentAt: components["schemas"]["Timestamp"];
                 pinUntil: components["schemas"]["Date"] | null;
             };
-            /** @description Omitted for household members. Assumption: item shape. */
+            /** @description Omitted for household members. */
             recentPayments?: {
                 reference: string;
                 label: string;
@@ -10078,6 +10150,13 @@ export interface components {
                 at: components["schemas"]["Timestamp"];
                 /** @enum {string} */
                 status: "SUCCESSFUL" | "REVERSED" | "REFUNDED";
+                /**
+                 * @description What was paid for: an electricity row opens Buy power, any other row its receipt.
+                 * @enum {string}
+                 */
+                kind: "RENT" | "SERVICE_CHARGE" | "ELECTRICITY" | "OTHER";
+                /** @description What follows the day on the grey line: the units of a token ("98.4 kWh") or the payee ("Palm Estate RA"). null when there is nothing to add. */
+                detail: string | null;
             }[];
         };
         /**
@@ -10778,6 +10857,10 @@ export interface components {
          *       "tokenVersion": 1,
          *       "origin": "SERVER",
          *       "entriesUsed": 0,
+         *       "visited": false,
+         *       "hostName": "Adaeze",
+         *       "estateName": "Palm Estate",
+         *       "gateName": "Gate 1",
          *       "createdAt": "2026-12-24T12:50:00Z",
          *       "version": 1
          *     }
@@ -10805,6 +10888,12 @@ export interface components {
             noteForGate?: string | null;
             /** @description null = any gate. */
             gateId?: components["schemas"]["Id"] | null;
+            /** @description Name of that gate ("Gate 1"); null = any gate. */
+            gateName: string | null;
+            /** @description First name of the resident who made the pass, as guards and guests see it ("Visiting Adaeze"). */
+            hostName: string;
+            /** @description Name of the estate the pass opens ("Guest pass · Palm Estate"). */
+            estateName: string;
             /** @description Shown as "482 913". Omitted on past passes. */
             gateCode?: string;
             publicCode: string;
@@ -10816,6 +10905,8 @@ export interface components {
             /** @enum {string} */
             origin: "SERVER" | "DEVICE_OFFLINE";
             entriesUsed: number;
+            /** @description True once the gate has recorded a visit on the pass. A past pass with a visit opens the visit log; one without opens its read-only detail. */
+            visited: boolean;
             lastSharedAt?: components["schemas"]["Timestamp"] | null;
             revokedAt?: components["schemas"]["Timestamp"] | null;
             schedule?: components["schemas"]["TenantPassSchedule"];
@@ -10824,7 +10915,7 @@ export interface components {
             version: components["schemas"]["Version"];
         };
         /**
-         * @description Assumption: shape derived from PassActivity (section 5.6).
+         * @description One line of a pass's activity. `meta` is always an object; it is empty when the type has nothing to add.
          * @example {
          *       "id": "0193f2a0-7c1e-7a3b-9d4e-000000000022",
          *       "type": "SHARED",
@@ -10841,12 +10932,43 @@ export interface components {
             type: "CREATED" | "SHARED" | "OPENED" | "CHECKED_IN" | "CHECKED_OUT" | "EXTENDED" | "EDITED" | "PAUSED" | "RESUMED" | "REVOKED" | "REVOKE_UNDONE" | "DENIED" | "ALLOW_EARLY_ASKED" | "EXTEND_ASKED";
             /** @enum {string|null} */
             channel?: "WHATSAPP" | "SMS" | "COPY_LINK" | "OTHER" | null;
-            actorType?: string;
-            actorName?: string;
+            /** @enum {string} */
+            actorType?: "TENANT" | "HOUSEHOLD_MEMBER" | "GUEST" | "GUARD" | "SYSTEM";
+            /** @description Who did it; null for the guest and the system. */
+            actorName?: string | null;
             at: components["schemas"]["Timestamp"];
-            meta?: {
-                [key: string]: unknown;
-            };
+            meta: components["schemas"]["TenantPassActivityMeta"];
+        };
+        /**
+         * @description What an activity adds to its type. Every field is left out when it does not apply; an activity with nothing to add carries `{}`.
+         * @example {
+         *       "gateName": "Gate 1",
+         *       "guardFirstName": "Musa",
+         *       "photoFileId": "0193f2a0-7c1e-7a3b-9d4e-000000000051"
+         *     }
+         */
+        TenantPassActivityMeta: {
+            /**
+             * @description `CREATED`: where the pass was made.
+             * @enum {string}
+             */
+            origin?: "SERVER" | "DEVICE_OFFLINE";
+            /** @description `EDITED`: the fields that changed (`validFrom`, `validUntil`, `noteForGate`, `schedule`, `event`). */
+            fields?: string[];
+            /** @description `EXTENDED`: minutes added. */
+            minutes?: number;
+            /** @description `EXTENDED`: the start was moved to now. */
+            allowNow?: boolean;
+            /** @description `EXTENDED`: the new end ("Extended to 7:00 pm"). */
+            validUntil?: components["schemas"]["Timestamp"];
+            /** @description `CHECKED_IN`, `CHECKED_OUT`, `DENIED`, `ALLOW_EARLY_ASKED`, `EXTEND_ASKED`: the gate. */
+            gateName?: string;
+            /** @description The guard on that gate phone ("Verified by Musa"). */
+            guardFirstName?: string;
+            /** @description `CHECKED_IN`: the gate photo, read with `GET /tenant/files/{id}`; left out once the photo is deleted or when gate photos are off. */
+            photoFileId?: components["schemas"]["Id"];
+            /** @description `DENIED`: why the gate turned the visitor away. */
+            reason?: string;
         };
         /**
          * @description Pass with its activity, schedule/event block and month stats.
@@ -10870,6 +10992,10 @@ export interface components {
          *       "tokenVersion": 1,
          *       "origin": "SERVER",
          *       "entriesUsed": 0,
+         *       "visited": false,
+         *       "hostName": "Adaeze",
+         *       "estateName": "Palm Estate",
+         *       "gateName": "Gate 1",
          *       "createdAt": "2026-12-24T12:50:00Z",
          *       "version": 1,
          *       "activity": [
@@ -11021,7 +11147,13 @@ export interface components {
          *           "gateCode": "739104",
          *           "expiresAt": "2026-12-31T13:14:00Z"
          *         }
-         *       ]
+         *       ],
+         *       "signing": {
+         *         "estateCode": "PLM",
+         *         "unitId": "0193f2a0-7c1e-7a3b-9d4e-000000000003",
+         *         "unitLabel": "House 12",
+         *         "hostName": "Adaeze"
+         *       }
          *     }
          */
         TenantPassOptions: {
@@ -11035,11 +11167,22 @@ export interface components {
                 type: "GUEST" | "DELIVERY" | "STAFF" | "EVENT";
                 lastUsedAt?: components["schemas"]["Timestamp"];
             }[];
-            /** @description Pool of 10 codes for offline pass creation (section 9.7). Assumption: `{gateCode, expiresAt}`. */
+            /** @description Pool of 10 codes for offline pass creation (section 9.7), sent once this phone has registered its pass key. `{gateCode, expiresAt}`. */
             reservedGateCodes?: {
                 gateCode: string;
                 expiresAt: components["schemas"]["Timestamp"];
             }[];
+            /** @description What the phone writes into a token it signs offline (section 9.3). Sent with `reservedGateCodes`. */
+            signing?: {
+                /** @description Token claim `e`. */
+                estateCode: string;
+                /** @description Token claim `u`. */
+                unitId: components["schemas"]["Id"];
+                /** @description Token claim `l`. */
+                unitLabel: string;
+                /** @description Token claim `h`: the caller's first name. */
+                hostName: string;
+            };
         };
         /**
          * @example {
@@ -11065,6 +11208,10 @@ export interface components {
          *           "tokenVersion": 1,
          *           "origin": "SERVER",
          *           "entriesUsed": 0,
+         *           "visited": false,
+         *           "hostName": "Adaeze",
+         *           "estateName": "Palm Estate",
+         *           "gateName": "Gate 1",
          *           "createdAt": "2026-12-24T12:50:00Z",
          *           "version": 1
          *         }
@@ -11163,6 +11310,10 @@ export interface components {
          *         "tokenVersion": 1,
          *         "origin": "SERVER",
          *         "entriesUsed": 0,
+         *         "visited": false,
+         *         "hostName": "Adaeze",
+         *         "estateName": "Palm Estate",
+         *         "gateName": "Gate 1",
          *         "createdAt": "2026-12-24T12:50:00Z",
          *         "version": 1
          *       }
@@ -11176,6 +11327,10 @@ export interface components {
             error?: {
                 code: components["schemas"]["ErrorCode"];
                 message: string;
+                /** @description The details the error envelope of the same failure carries; left out when there are none. */
+                details?: {
+                    [key: string]: unknown;
+                }[];
             };
         };
         /**
@@ -11203,6 +11358,10 @@ export interface components {
          *           "tokenVersion": 1,
          *           "origin": "SERVER",
          *           "entriesUsed": 0,
+         *           "visited": false,
+         *           "hostName": "Adaeze",
+         *           "estateName": "Palm Estate",
+         *           "gateName": "Gate 1",
          *           "createdAt": "2026-12-24T12:50:00Z",
          *           "version": 1
          *         }
@@ -26807,7 +26966,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantOfflinePassBatchResponse"];
                 };
             };
-            /** @description Error envelope. Notable codes: `PASS_SIGNATURE_INVALID`, `PASS_CODE_NOT_RESERVED`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_SIGNATURE_INVALID`, `PASS_CODE_NOT_RESERVED`, `PASS_LIMIT_DURATION`, `TENANCY_NOT_ACTIVE`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -26834,7 +26993,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPassDetail"];
                 };
             };
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -26867,7 +27026,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPass"];
                 };
             };
-            /** @description Error envelope. Notable codes: `PASS_LIMIT_DURATION`, `PASS_NOT_EDITABLE`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_LIMIT_DURATION`, `PASS_NOT_EDITABLE`, `PASS_EVENT_LIMIT_EXCEEDED`, `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -26898,7 +27057,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPass"];
                 };
             };
-            /** @description Error envelope. Notable codes: `PASS_LIMIT_DURATION`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_LIMIT_DURATION`, `PASS_NOT_EDITABLE`, `PASS_NOT_FOUND`, `TENANCY_NOT_ACTIVE`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -26925,7 +27084,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPass"];
                 };
             };
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_NOT_EDITABLE`, `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -26952,7 +27111,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPass"];
                 };
             };
-            /** @description Error envelope. Notable codes: `PASS_UNDO_WINDOW_PASSED`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_UNDO_WINDOW_PASSED`, `PASS_NOT_EDITABLE`, `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -26979,7 +27138,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPass"];
                 };
             };
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_NOT_EDITABLE`, `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -27006,7 +27165,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPass"];
                 };
             };
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_NOT_EDITABLE`, `PASS_NOT_FOUND`, `TENANCY_NOT_ACTIVE`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -27033,7 +27192,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPass"];
                 };
             };
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_NOT_EDITABLE`, `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -27056,7 +27215,7 @@ export interface operations {
         };
         responses: {
             204: components["responses"]["NoContent"];
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_NOT_EDITABLE`, `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -27083,7 +27242,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantEventArrivals"];
                 };
             };
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `PASS_NOT_FOUND`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };

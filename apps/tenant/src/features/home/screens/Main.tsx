@@ -1,0 +1,344 @@
+// 16 · Tenant home (Main.dc.html)
+import {
+  firstNameOf,
+  formatRelativeDayAndTime,
+  greetingForTimeOfDay,
+} from "@gatepass/core";
+import { useSessionStore } from "@gatepass/mobile-shell";
+import {
+  AppText,
+  EmptyState,
+  ErrorState,
+  type QuickAction,
+  QuickActionGrid,
+  Screen,
+  SectionHeading,
+  StatStrip,
+  type StatStripCell,
+  initialsOf,
+  useTheme,
+} from "@gatepass/mobile-ui";
+import { useIsFocused } from "@react-navigation/native";
+import { useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useTenantNavigation } from "../../../app/navigation/routes";
+import { LoadFailedState } from "../../../components/LoadFailedState";
+import { StaleDataBanner } from "../../../components/StaleDataBanner";
+import { copy } from "../../../copy/en";
+import { useCan, useTenantContext } from "../../../lib/access";
+import { EstateNoticeCard } from "../components/EstateNoticeCard";
+import { ExpectedToday } from "../components/ExpectedToday";
+import { HomeHeader } from "../components/HomeHeader";
+import { HomeSkeleton } from "../components/HomeSkeleton";
+import { RecentPayments } from "../components/RecentPayments";
+import { RentCard } from "../components/RentCard";
+import { WalkInApprovalCard } from "../components/WalkInApprovalCard";
+import { useHome } from "../hooks/useHome";
+import { billsCell, expectedRowTarget } from "../model/homeView";
+
+/** How many homes the signed-in user can switch between. */
+function useHomeCount(): number {
+  const memberships = useSessionStore((session) => session.memberships);
+  if (memberships === null) {
+    return 0;
+  }
+  return (
+    memberships.tenancies.length +
+    memberships.householdOf.filter(
+      (membership) => membership.status !== "REMOVED",
+    ).length
+  );
+}
+
+/**
+ * Home of the signed-in resident: the walk-in request, rent, quick
+ * actions, today's numbers, expected visitors, the estate notice and
+ * recent payments. What a household member may not see is not drawn.
+ */
+export function Main() {
+  const theme = useTheme();
+  const navigation = useTenantNavigation();
+  const isFocused = useIsFocused();
+  const user = useSessionStore((session) => session.user);
+  const tenantContext = useTenantContext();
+  const homeCount = useHomeCount();
+  const canSeeMoney = useCan("money.view");
+  const canManagePasses = useCan("passes.manage");
+  const canAnswerWalkIn = useCan("walkIn.answer");
+  const canBuyPower = useCan("power.buy");
+  const homeQuery = useHome({ isOnScreen: isFocused });
+  const [isPullRefreshing, setPullRefreshing] = useState(false);
+
+  const home = homeQuery.data;
+  const fullName = user ? `${user.firstName} ${user.lastName}` : "";
+  const unitLabel = home?.unit.label ?? tenantContext?.unitLabel ?? "";
+  const estateName = home?.estate.name ?? tenantContext?.estateName ?? "";
+  const homeLabel =
+    unitLabel && estateName
+      ? copy.home.header.unitChip(unitLabel, estateName)
+      : unitLabel;
+
+  function refresh() {
+    setPullRefreshing(true);
+    void homeQuery.refetch().finally(() => setPullRefreshing(false));
+  }
+
+  const header = (
+    <HomeHeader
+      initials={initialsOf(fullName)}
+      title={copy.home.header.greeting(
+        greetingForTimeOfDay(),
+        user ? firstNameOf(user.firstName) : "",
+      )}
+      homeLabel={homeLabel}
+      onAvatarPress={() => navigation.navigate("MeStack")}
+      onHomePress={
+        homeCount > 1
+          ? () => navigation.navigate("UnitSwitcherSheet")
+          : undefined
+      }
+      onBellPress={() => navigation.navigate("Notifications")}
+      unreadCount={home?.unreadNotifications ?? 0}
+    />
+  );
+
+  if (tenantContext === null && home === undefined) {
+    // Signed in, but not (or no longer) part of the active home.
+    return (
+      <Screen edges={TAB_SCREEN_EDGES} contentStyle={styles.content}>
+        {header}
+        {homeCount > 0 ? (
+          <ErrorState
+            title={
+              unitLabel
+                ? copy.home.states.noAccessTitle(unitLabel)
+                : copy.home.states.noAccessFallback
+            }
+            retryLabel={copy.home.states.yourHomes}
+            onRetryPress={() => navigation.navigate("UnitSwitcherSheet")}
+          />
+        ) : (
+          <EmptyState
+            icon="home"
+            title={copy.home.states.noHomeTitle}
+            body={copy.home.states.noHomeBody}
+            action={{
+              label: copy.home.states.joinHome,
+              onPress: () => navigation.navigate("JoinInvite"),
+            }}
+          />
+        )}
+      </Screen>
+    );
+  }
+
+  if (home === undefined) {
+    return (
+      <Screen edges={TAB_SCREEN_EDGES} contentStyle={styles.content}>
+        {header}
+        {homeQuery.isError ? (
+          <LoadFailedState
+            title={copy.home.states.errorTitle}
+            error={homeQuery.error}
+            onRetryPress={() => void homeQuery.refetch()}
+            isRetrying={homeQuery.isFetching}
+          />
+        ) : (
+          <HomeSkeleton />
+        )}
+      </Screen>
+    );
+  }
+
+  const quickActions: QuickAction[] = [
+    ...(canManagePasses
+      ? [
+          {
+            key: "newPass",
+            label: copy.home.quickActions.newPass,
+            icon: "ticket",
+            tint: "green",
+            onPress: () => navigation.navigate("NewPass"),
+          } satisfies QuickAction,
+          {
+            key: "event",
+            label: copy.home.quickActions.event,
+            icon: "people",
+            tint: "purple",
+            onPress: () => navigation.navigate("EventPass"),
+          } satisfies QuickAction,
+        ]
+      : []),
+    ...(canBuyPower
+      ? [
+          {
+            key: "power",
+            label: copy.home.quickActions.power,
+            icon: "bolt",
+            tint: "amber",
+            onPress: () => navigation.navigate("Power"),
+          } satisfies QuickAction,
+        ]
+      : []),
+    ...(canSeeMoney
+      ? [
+          {
+            key: "bills",
+            label: copy.home.quickActions.bills,
+            icon: "receipt",
+            tint: "navy",
+            onPress: () => navigation.navigate("Bills"),
+          } satisfies QuickAction,
+        ]
+      : []),
+  ];
+
+  const todayCells: StatStripCell[] = [
+    {
+      key: "visitors",
+      label: copy.home.today.visitorsLabel,
+      value: String(home.stats.visitorsToday),
+      detail: copy.home.today.insideNow(home.stats.insideNow),
+      onPress: () => navigation.navigate("Passes"),
+    },
+    ...(home.power
+      ? [
+          {
+            key: "power",
+            label: copy.home.today.powerLabel,
+            value: copy.home.today.powerValue(
+              String(Math.round(home.power.kwhLeft * 10) / 10),
+            ),
+            detail: copy.home.today.powerDays(home.power.daysLeft),
+            onPress: canBuyPower
+              ? () => navigation.navigate("Power")
+              : undefined,
+          },
+        ]
+      : canBuyPower
+        ? [
+            {
+              key: "power",
+              label: copy.home.today.powerLabel,
+              value: copy.home.today.noMeterValue,
+              detail: copy.home.today.addMeter,
+              onPress: () => navigation.navigate("Power"),
+            },
+          ]
+        : []),
+    ...(canSeeMoney && home.bills
+      ? [
+          {
+            key: "bills",
+            label: copy.home.today.billsLabel,
+            ...billsCell(home.bills),
+            onPress: () => navigation.navigate("Bills"),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <Screen edges={TAB_SCREEN_EDGES} margin="none" isScrollable={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          styles.scrollContent,
+          { paddingHorizontal: theme.spacing.screenMargin },
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isPullRefreshing}
+            onRefresh={refresh}
+            tintColor={theme.colors.accent}
+          />
+        }
+      >
+        {header}
+        <StaleDataBanner
+          error={homeQuery.error}
+          dataUpdatedAt={homeQuery.dataUpdatedAt}
+          onRetryPress={() => void homeQuery.refetch()}
+        />
+        {homeQuery.isError ? (
+          <AppText variant="meta" tone="secondary">
+            {copy.home.states.lastUpdated(
+              formatRelativeDayAndTime(homeQuery.dataUpdatedAt),
+            )}
+          </AppText>
+        ) : null}
+        {canAnswerWalkIn && home.activeWalkIn ? (
+          <WalkInApprovalCard
+            // A new request starts with a clean card.
+            key={home.activeWalkIn.id}
+            walkInRequest={home.activeWalkIn}
+            onOpenPress={() =>
+              navigation.navigate("WalkInRequest", {
+                id: home.activeWalkIn?.id,
+              })
+            }
+          />
+        ) : null}
+        {canSeeMoney && home.rent ? (
+          <RentCard
+            rent={home.rent}
+            onTenancyPress={() =>
+              navigation.navigate("MeStack", { screen: "Tenancy" })
+            }
+            onPayRentPress={() => navigation.navigate("PayRent")}
+          />
+        ) : null}
+        {quickActions.length > 0 ? (
+          <QuickActionGrid
+            accessibilityLabel={copy.home.quickActions.groupLabel}
+            actions={quickActions}
+          />
+        ) : null}
+        <View style={styles.section}>
+          <SectionHeading title={copy.home.today.heading} />
+          <StatStrip
+            accessibilityLabel={copy.home.today.heading}
+            cells={todayCells}
+          />
+        </View>
+        <ExpectedToday
+          visitors={home.expectedToday}
+          onAllPassesPress={() => navigation.navigate("Passes")}
+          onVisitorPress={(visitor) =>
+            navigation.navigate(expectedRowTarget(visitor), {
+              passId: visitor.passId,
+            })
+          }
+          onMakePassPress={
+            canManagePasses ? () => navigation.navigate("NewPass") : undefined
+          }
+        />
+        {home.pinnedAnnouncement ? (
+          <EstateNoticeCard
+            announcement={home.pinnedAnnouncement}
+            estateName={estateName}
+            onPress={() => navigation.navigate("Notifications")}
+          />
+        ) : null}
+        {canSeeMoney && home.recentPayments ? (
+          <RecentPayments
+            payments={home.recentPayments}
+            onSeeAllPress={() => navigation.navigate("Payments")}
+            onPaymentPress={(payment) =>
+              navigation.navigate("Receipt", { reference: payment.reference })
+            }
+          />
+        ) : null}
+      </ScrollView>
+    </Screen>
+  );
+}
+
+/** The tab bar covers the bottom inset. */
+const TAB_SCREEN_EDGES = ["top", "left", "right"] as const;
+
+const styles = StyleSheet.create({
+  content: { gap: 24 },
+  scrollContent: { paddingTop: 16, paddingBottom: 32 },
+  section: { gap: 12 },
+});

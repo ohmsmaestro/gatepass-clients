@@ -48,3 +48,7 @@ export * from "./components/Stepper";
 export * from "./components/TabBar";
 export * from "./components/TextArea";
 export * from "./components/Toast";
+export * from "./components/FloatingActionButton";
+export * from "./components/RingProgress";
+export * from "./components/StatStrip";
+export * from "./components/WheelPicker";

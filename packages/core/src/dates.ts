@@ -371,3 +371,54 @@ export function greetingForTimeOfDay(
   }
   return dayPart === "Afternoon" ? "Good afternoon" : "Good evening";
 }
+
+/**
+ * Lagos keeps West Africa Time all year: one hour ahead of UTC, with no
+ * daylight saving. Used only to turn an estate-local day and time into an
+ * instant; everything shown goes through `Intl` with `ESTATE_TIME_ZONE`.
+ */
+const ESTATE_UTC_OFFSET_MINUTES = 60;
+const MINUTES_PER_DAY = 24 * 60;
+const MILLISECONDS_PER_MINUTE = 60_000;
+
+/** Minutes since midnight in Lagos: `2:05 pm` → `845`. */
+export function lagosMinutesOfDay(dateInput: DateInput): number {
+  const dateParts = readLagosParts(dateInput);
+  return dateParts.hour24 * 60 + dateParts.minute;
+}
+
+/**
+ * The instant of a Lagos calendar day (`YYYY-MM-DD`) and a time of day in
+ * minutes since midnight. Minutes past the end of the day roll into the
+ * next day. Returns `null` when the day key is not a real calendar day.
+ */
+export function dateFromLagosDayAndMinutes(
+  dayKey: string,
+  minutesOfDay: number,
+): Date | null {
+  const calendarDay = parseDayKey(dayKey);
+  if (calendarDay === null) {
+    return null;
+  }
+  return new Date(
+    Date.UTC(calendarDay.year, calendarDay.month - 1, calendarDay.day) +
+      (minutesOfDay - ESTATE_UTC_OFFSET_MINUTES) * MILLISECONDS_PER_MINUTE,
+  );
+}
+
+/** A time of day in minutes since midnight as `2:05 pm`. */
+export function formatMinutesOfDay(minutesOfDay: number): string {
+  const wrappedMinutes =
+    ((Math.round(minutesOfDay) % MINUTES_PER_DAY) + MINUTES_PER_DAY) %
+    MINUTES_PER_DAY;
+  const hour24 = Math.floor(wrappedMinutes / 60);
+  const minute = wrappedMinutes % 60;
+  const period = hour24 >= 12 ? "pm" : "am";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${period}`;
+}
+
+/** The short weekday in Lagos: `Sat`. */
+export function formatWeekday(dateInput: DateInput): string {
+  return readLagosParts(dateInput).weekdayName;
+}

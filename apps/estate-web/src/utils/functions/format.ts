@@ -18,6 +18,34 @@ export {
   formatSixDigitCode,
   lagosDayKey,
 } from "@gatepass/core";
+import { lagosDayKey, parseDayKey } from "@gatepass/core";
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * A date as its month in full, in estate time: "January 2024" ("since
+ * January 2024" on 190 · resident detail). Empty for a date that cannot
+ * be read.
+ */
+export function formatFullMonthAndYear(dateInput: string | Date): string {
+  const calendarDay = parseDayKey(lagosDayKey(dateInput));
+  return calendarDay
+    ? `${MONTH_NAMES[calendarDay.month - 1] ?? ""} ${calendarDay.year}`
+    : "";
+}
 
 export function capitalize(text: string): string {
   const lowerCaseText = text.toLowerCase();

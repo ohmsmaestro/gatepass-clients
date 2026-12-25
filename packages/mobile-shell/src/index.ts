@@ -6,6 +6,7 @@ export * from "./session/session-service";
 export * from "./storage/secure-storage";
 export * from "./storage/device-preferences";
 export * from "./api/ApiProvider";
+export * from "./api/use-submission-key";
 export * from "./auth/use-otp-challenge";
 export * from "./app-lock/app-lock-machine";
 export * from "./app-lock/app-lock-store";

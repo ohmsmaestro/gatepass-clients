@@ -6,7 +6,12 @@ import {
   useGatepassFonts,
   useSessionStore,
 } from "@gatepass/mobile-shell";
-import { Button, ThemeProvider, useTheme } from "@gatepass/mobile-ui";
+import {
+  Button,
+  ThemeProvider,
+  ToastProvider,
+  useTheme,
+} from "@gatepass/mobile-ui";
 import {
   DefaultTheme,
   NavigationContainer,
@@ -22,6 +27,8 @@ import {
 } from "react-native-safe-area-context";
 import { copy } from "../copy/en";
 import { AppLock, SplashArt } from "../features/auth";
+import { useConnectivityWiring } from "../lib/connectivity";
+import { noteServerDate, restoreServerClockOffset } from "../lib/serverClock";
 import { tenantRouteRegistry } from "../navigation/route-registry";
 import { environment } from "./env";
 import { linking } from "./navigation/linking";
@@ -30,6 +37,8 @@ import { RootNavigator } from "./navigation/RootNavigator";
 import { CLIENT_NAME, refreshAccessToken } from "./session";
 
 void SplashScreen.preventAutoHideAsync();
+// The clock offset kept from the last API answer, for passes signed offline.
+void restoreServerClockOffset().catch(() => undefined);
 
 /**
  * Root of the app: fonts, theme, API client, app lock, navigation.
@@ -38,6 +47,8 @@ void SplashScreen.preventAutoHideAsync();
 export function TenantApp() {
   const { areFontsReady, error: fontError } = useGatepassFonts();
   const canRender = areFontsReady || fontError !== null;
+  // Connection and foreground state feed the queries from the first frame.
+  useConnectivityWiring();
 
   useEffect(() => {
     if (canRender) {
@@ -57,6 +68,7 @@ export function TenantApp() {
           clientName={CLIENT_NAME}
           refreshAccessToken={refreshAccessToken}
           getAdditionalHeaders={tenancyHeaders}
+          onServerDate={noteServerDate}
         >
           <DesignRouteProvider registry={tenantRouteRegistry}>
             {/* 04 · Unlock is drawn above the navigator, so the screen
@@ -65,7 +77,9 @@ export function TenantApp() {
               renderLockScreen={() => <AppLock />}
               renderPrivacyCover={() => <SplashArt />}
             >
-              <ThemedNavigation />
+              <ToastProvider>
+                <ThemedNavigation />
+              </ToastProvider>
             </AppLockGate>
           </DesignRouteProvider>
         </ApiProvider>

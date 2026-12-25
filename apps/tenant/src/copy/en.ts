@@ -1,3 +1,6 @@
+import { homeCopy } from "./home";
+import { passesCopy } from "./passes";
+
 /**
  * Every user-facing string, keyed `screen.element`. Screens never contain
  * literals; design copy is entered verbatim (including typographic
@@ -34,6 +37,22 @@ export const copy = {
     ruleMet: "met",
     rulePending: "not yet checked",
     ruleFailed: "not met",
+    close: "Close",
+    needsInternet: "Needs internet",
+  },
+
+  /** Shared loading, error and offline words (SYSTEM_DESIGN section 14). Not designed. */
+  states: {
+    errorTitle: "Something went wrong",
+    errorBody: "We couldn’t load this. Try again.",
+    notFound: "This is no longer available.",
+    accessDenied: "You don’t have access to this.",
+    offlineStale: (savedTime: string) =>
+      `You’re offline. Showing what we saved ${savedTime}.`,
+    offlineNothingSavedTitle: "You’re offline",
+    offlineNothingSavedBody: "Connect to the internet to see this.",
+    refreshFailed: "We couldn’t refresh this.",
+    reference: (traceId: string) => `Reference ${traceId}`,
   },
 
   otp: {
@@ -379,6 +398,9 @@ export const copy = {
     bulletArrival: "We'll tell you the moment they arrive",
     makeRealPass: "Make a real pass",
   },
+
+  home: homeCopy,
+  passes: passesCopy,
 
   /** Development only; never shown in preview or production builds. */
   developer: {

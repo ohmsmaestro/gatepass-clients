@@ -3,7 +3,8 @@ import * as SecureStore from "expo-secure-store";
 /**
  * Typed wrapper over the Keychain (iOS) and Keystore (Android).
  * Only small values live here: refresh token, device id, the PIN verifier
- * and counters, the last `/auth/me` snapshot and the device preferences.
+ * and counters, the last `/auth/me` snapshot, the device preferences and
+ * the tenant app's pass-signing key and offline pass queue.
  * Everything else belongs in the query cache or a persisted store.
  */
 export const SECURE_STORAGE_KEYS = {
@@ -12,6 +13,30 @@ export const SECURE_STORAGE_KEYS = {
   pinAttemptCount: "gatepass.pinAttemptCount",
   pinLockedUntil: "gatepass.pinLockedUntil",
   pinVerifier: "gatepass.pinVerifier",
+  /** Tenant app: the Ed25519 pass-signing key of this phone, its key id and expiry. */
+  passSigningKey: "gatepass.passSigningKey",
+  /**
+   * Tenant app: what the phone needs to sign a pass without internet (the
+   * reserved gate codes and the token claims of the home).
+   */
+  offlinePassContext: "gatepass.offlinePassContext",
+  /**
+   * Tenant app: the passes made without internet that the platform has not
+   * stored yet, one per slot (at most 10; a slot stays well under the 2 KB
+   * the Keychain takes for one value).
+   */
+  offlinePassSlot0: "gatepass.offlinePassSlot0",
+  offlinePassSlot1: "gatepass.offlinePassSlot1",
+  offlinePassSlot2: "gatepass.offlinePassSlot2",
+  offlinePassSlot3: "gatepass.offlinePassSlot3",
+  offlinePassSlot4: "gatepass.offlinePassSlot4",
+  offlinePassSlot5: "gatepass.offlinePassSlot5",
+  offlinePassSlot6: "gatepass.offlinePassSlot6",
+  offlinePassSlot7: "gatepass.offlinePassSlot7",
+  offlinePassSlot8: "gatepass.offlinePassSlot8",
+  offlinePassSlot9: "gatepass.offlinePassSlot9",
+  /** Milliseconds the platform's clock is ahead of the phone's, last seen. */
+  serverClockOffset: "gatepass.serverClockOffset",
   cacheEncryptionKey: "gatepass.cacheEncryptionKey",
   sessionSnapshot: "gatepass.sessionSnapshot",
   devicePreferences: "gatepass.devicePreferences",

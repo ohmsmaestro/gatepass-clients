@@ -22,6 +22,7 @@ import type {
   LandlordRow,
   LandlordStatus,
 } from "./interfaces/landlords";
+import type { AccessSuspension } from "./interfaces/residents";
 import type {
   GateActivityResponse,
   GateActivityRow,
@@ -127,6 +128,8 @@ interface PreviewUnitRecord {
   staff: HouseholdStaff[];
   levies: UnitEstateBill[];
   hasVisits: boolean;
+  /** The pause of gate access in force (191 · suspend access); none when left out. */
+  suspension?: AccessSuspension | null;
 }
 
 interface PreviewLandlordUnit {
@@ -769,8 +772,8 @@ function unitDetailOf(unitRecord: PreviewUnitRecord): UnitDetail {
       activePasses: unitRecord.activePasses,
       incidents: 0,
       watchlist: 0,
-      paused: false,
-      suspension: null,
+      paused: unitRecord.suspension?.status === "ACTIVE",
+      suspension: unitRecord.suspension ?? null,
     },
   };
 }
@@ -1427,4 +1430,75 @@ export function previewCancelLandlordInvite(
   );
   cancelledInviteCount += 1;
   return { data: cancelledInvite };
+}
+
+/* ------------------------------------------------------------------ */
+/* Tenancies, for the residents preview (189–191)                      */
+/* ------------------------------------------------------------------ */
+
+/** One home as the residents preview reads it from the units held here. */
+export interface PreviewTenancy {
+  tenancyId: string;
+  unitId: string;
+  unitLabel: string;
+  streetId: string;
+  landlordName: string | null;
+  tenantName: string;
+  people: number;
+  staffCount: number;
+  inviteState: InviteState;
+  since: string | null;
+  rentStatus: RentStatus | null;
+  overdueDays: number;
+  paidUntil: string | null;
+  activePasses: number;
+  household: HouseholdMember[];
+  staff: HouseholdStaff[];
+  /** Service charge and levies; empty for a role without the Money area. */
+  estateBills: UnitEstateBill[];
+  suspension: AccessSuspension | null;
+}
+
+/** Every unit held here that has a tenant, joined or still invited. */
+export function previewTenancies(): PreviewTenancy[] {
+  return previewUnits.flatMap((unitRecord) => {
+    const { tenant } = unitRecord;
+    if (!tenant || tenant.inviteState === "CANCELLED") {
+      return [];
+    }
+    return [
+      {
+        tenancyId: tenant.tenancyId,
+        unitId: unitRecord.unit.id,
+        unitLabel: unitRecord.unit.label,
+        streetId: unitRecord.unit.streetId,
+        landlordName: findLandlord(unitRecord.landlordId)?.name ?? null,
+        tenantName: tenant.name,
+        people: tenant.people,
+        staffCount: tenant.staff,
+        inviteState: tenant.inviteState,
+        since: tenant.since,
+        rentStatus: unitRecord.rentStatus,
+        overdueDays: unitRecord.overdueDays,
+        paidUntil: unitRecord.paidUntil,
+        activePasses: unitRecord.activePasses,
+        household: unitRecord.household,
+        staff: unitRecord.staff,
+        estateBills: previewRoleSeesMoney()
+          ? [...serviceChargeBillsOf(unitRecord), ...unitRecord.levies]
+          : [],
+        suspension: unitRecord.suspension ?? null,
+      },
+    ];
+  });
+}
+
+/** Pauses or resumes a unit's gate access, so the unit page shows it too. */
+export function setPreviewUnitSuspension(
+  unitId: string,
+  suspension: AccessSuspension | null,
+) {
+  previewUnits = previewUnits.map((unitRecord) =>
+    unitRecord.unit.id === unitId ? { ...unitRecord, suspension } : unitRecord,
+  );
 }

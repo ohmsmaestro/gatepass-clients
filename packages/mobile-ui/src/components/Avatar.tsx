@@ -1,4 +1,4 @@
-import { coreColors, statusColors } from "@gatepass/tokens";
+import { accentColors, coreColors, statusColors } from "@gatepass/tokens";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
@@ -6,14 +6,50 @@ import { AppText } from "./AppText";
 interface AvatarProps {
   /** One or two letters, e.g. "AO". */
   initials: string;
-  /** `lime` on night-green screens, `dark` tile on cards, `tint` green pastel. */
-  tone?: "lime" | "dark" | "tint";
+  /**
+   * `lime` on night-green screens, `dark` tile on cards, `tint` green pastel.
+   * The pastel pairs by visitor type: `tint` guest, `amber` delivery,
+   * `purple` staff, `navy` walk-in or driver, `pink` event.
+   */
+  tone?: AvatarTone;
   shape?: "circle" | "tile";
   /** `large` 72 pt, `small` 44 pt, `compact` the 40 pt avatar of a list row. */
   dimension?: "large" | "small" | "compact";
 }
 
+export type AvatarTone =
+  | "lime"
+  | "dark"
+  | "tint"
+  | "amber"
+  | "purple"
+  | "navy"
+  | "pink";
+
 const COMPACT_EDGE_LENGTH = 40;
+
+const AVATAR_COLORS: Record<AvatarTone, { background: string; text: string }> =
+  {
+    lime: { background: coreColors.lime, text: coreColors.nightGreen },
+    dark: { background: coreColors.nightGreen, text: coreColors.lime },
+    tint: { background: statusColors.allow.tint, text: coreColors.green },
+    amber: {
+      background: statusColors.check.background,
+      text: statusColors.check.text,
+    },
+    purple: {
+      background: accentColors.purple.background,
+      text: accentColors.purple.text,
+    },
+    navy: {
+      background: accentColors.blue.background,
+      text: accentColors.navy.text,
+    },
+    pink: {
+      background: accentColors.pink.background,
+      text: accentColors.pink.text,
+    },
+  };
 
 /** Initials avatar. Hidden from screen readers: the name beside it is read. */
 export function Avatar({
@@ -28,11 +64,7 @@ export function Avatar({
     small: theme.sizes.avatarSmall,
     compact: COMPACT_EDGE_LENGTH,
   }[dimension];
-  const colors = {
-    lime: { background: coreColors.lime, text: coreColors.nightGreen },
-    dark: { background: coreColors.nightGreen, text: coreColors.lime },
-    tint: { background: statusColors.allow.tint, text: coreColors.green },
-  }[tone];
+  const colors = AVATAR_COLORS[tone];
 
   return (
     <View

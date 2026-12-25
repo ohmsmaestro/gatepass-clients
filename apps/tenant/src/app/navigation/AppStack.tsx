@@ -2,6 +2,10 @@ import { designRouteScreens } from "@gatepass/mobile-shell";
 import type { ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect } from "react";
+import {
+  useDevicePassKeyRegistration,
+  useOfflinePassSync,
+} from "../../features/passes";
 import { usePushRegistrar } from "../../lib/push";
 import { tenantRouteRegistry } from "../../navigation/route-registry";
 import { usePendingNavigationStore } from "../../state/pendingNavigation";
@@ -27,9 +31,16 @@ const modalScreens = designRouteScreens(
   "Modals",
 );
 
+/** Result screens that must not be swiped away. */
+const NO_SWIPE_BACK_ROUTES: ReadonlySet<string> = new Set(["PassCancelled"]);
+
 /** Signed-in app: MainTabs, every pushed screen and the transparent-modal group. */
 export function AppStack() {
   const pushRegistrar = usePushRegistrar();
+  // The phone's pass-signing key stays registered for the active home.
+  useDevicePassKeyRegistration();
+  // Passes made without internet are uploaded when the phone is online.
+  useOfflinePassSync();
 
   useEffect(() => {
     // "Make a real pass" on the first-run coach (15) asked for the sheet
@@ -69,10 +80,16 @@ export function AppStack() {
             key={screen.name}
             name={screen.name}
             component={screenComponentFor(screen.name)}
+            options={{ gestureEnabled: !NO_SWIPE_BACK_ROUTES.has(screen.name) }}
           />
         ))}
       </Stack.Group>
-      <Stack.Group screenOptions={{ presentation: "transparentModal" }}>
+      <Stack.Group
+        screenOptions={{
+          presentation: "transparentModal",
+          animation: "fade",
+        }}
+      >
         {modalScreens.map((screen) => (
           <Stack.Screen
             key={screen.name}

@@ -6,7 +6,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./qr": "./src/qr.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
@@ -19,7 +20,8 @@
     "react": "*",
     "react-native": "*",
     "react-native-safe-area-context": "*",
-    "react-native-svg": "*"
+    "react-native-svg": "*",
+    "react-native-qrcode-svg": "*"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
@@ -27,6 +29,12 @@
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
     "typescript": "~6.0.3",
-    "react-native-svg": "15.16.0"
+    "react-native-svg": "15.16.0",
+    "react-native-qrcode-svg": "^6.3.60"
+  },
+  "peerDependenciesMeta": {
+    "react-native-qrcode-svg": {
+      "optional": true
+    }
   }
 }

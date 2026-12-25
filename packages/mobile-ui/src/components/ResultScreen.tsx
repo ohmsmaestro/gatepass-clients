@@ -25,6 +25,12 @@ interface ResultScreenProps {
   scheme?: ColorSchemeName;
   /** Glyph inside the 96 pt circle; defaults to a tick. */
   iconName?: IconName;
+  /**
+   * Colour of the icon circle: `accent` is the scheme's own (default);
+   * `deny` is the red-tinted circle of a cancelled result on paper and
+   * `check` the amber one.
+   */
+  tone?: "accent" | "deny" | "check";
   heading: string;
   body?: string;
   /** White summary card of label / value rows under the body. */
@@ -59,12 +65,20 @@ export function ResultScreen({
 
 function ResultContent({
   iconName = "check",
+  tone = "accent",
   heading,
   body,
   summaryRows,
   children,
 }: Omit<ResultScreenProps, "scheme">) {
   const theme = useTheme();
+  const badgeColors =
+    tone === "accent"
+      ? { background: theme.colors.accent, icon: theme.colors.background }
+      : {
+          background: theme.colors.status[tone].background,
+          icon: theme.colors.status[tone].solid,
+        };
   const badgeScale = useRef(new Animated.Value(0.6)).current;
 
   useEffect(() => {
@@ -107,7 +121,7 @@ function ResultContent({
               width: theme.sizes.resultBadge,
               height: theme.sizes.resultBadge,
               borderRadius: theme.radii.pill,
-              backgroundColor: theme.colors.accent,
+              backgroundColor: badgeColors.background,
               transform: [{ scale: badgeScale }],
             },
           ]}
@@ -115,7 +129,7 @@ function ResultContent({
           <Icon
             name={iconName}
             size={Math.round(theme.sizes.resultBadge * BADGE_ICON_RATIO)}
-            color={theme.colors.background}
+            color={badgeColors.icon}
             strokeWidth={2.2}
           />
         </Animated.View>

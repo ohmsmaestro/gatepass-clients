@@ -22,6 +22,12 @@ export interface GatepassApiClientOptions {
   getDefaultHeaders?: () =>
     Record<string, string> | Promise<Record<string, string>>;
   requestTimeoutMilliseconds?: number;
+  /**
+   * Called with the `Date` header of every answer the platform sends, so an
+   * app can keep the difference between the phone's clock and the
+   * platform's (offline pass times, countdowns).
+   */
+  onServerDate?: (serverDate: Date) => void;
   /** Injected in tests and by the guard transport (device signature, pinning). */
   fetchImplementation?: typeof fetch;
 }
@@ -85,6 +91,17 @@ export function createGatepassApiClient(
     }
   }
 
+  function reportServerDate(response: Response): void {
+    if (!options.onServerDate) {
+      return;
+    }
+    const dateHeader = response.headers.get("Date");
+    const serverTime = dateHeader === null ? Number.NaN : Date.parse(dateHeader);
+    if (!Number.isNaN(serverTime)) {
+      options.onServerDate(new Date(serverTime));
+    }
+  }
+
   /**
    * A request body can be read once, so a copy is taken before the request
    * is sent; the copy is what gets replayed after a token refresh.
@@ -112,6 +129,7 @@ export function createGatepassApiClient(
     async onResponse({ request, response }) {
       const replayCopy = replayCopies.get(request);
       replayCopies.delete(request);
+      reportServerDate(response);
       if (response.ok) {
         return response;
       }

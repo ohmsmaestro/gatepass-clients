@@ -4,4 +4,11 @@
  * Public surface of the feature: route registrations and public hooks only.
  * Other features import from here, never from the folders below.
  */
-export {};
+import { HomeTab } from "./screens/HomeTab";
+import { UnitSwitcherSheet } from "./screens/UnitSwitcherSheet";
+
+/** Route name → screen, for the routes this feature has built. */
+export const homeScreens = {
+  Home: HomeTab,
+  UnitSwitcherSheet,
+} as const;

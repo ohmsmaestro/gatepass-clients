@@ -47,6 +47,8 @@ interface ApiProviderProps {
   refreshAccessToken?: GatepassApiClientOptions["refreshAccessToken"];
   /** Extra headers per request, e.g. `X-Tenancy-Id`. */
   getAdditionalHeaders?: () => Record<string, string>;
+  /** The `Date` header of every answer, for the server clock offset. */
+  onServerDate?: GatepassApiClientOptions["onServerDate"];
   children: ReactNode;
 }
 
@@ -60,6 +62,7 @@ export function ApiProvider({
   clientName,
   refreshAccessToken,
   getAdditionalHeaders,
+  onServerDate,
   children,
 }: ApiProviderProps) {
   const [queryClient] = useState(createQueryClient);
@@ -81,12 +84,14 @@ export function ApiProvider({
           "X-Client": clientName,
           ...getAdditionalHeaders?.(),
         }),
+        onServerDate,
       }),
     [
       baseUrl,
       clientName,
       refreshAccessToken,
       getAdditionalHeaders,
+      onServerDate,
       queryClient,
     ],
   );

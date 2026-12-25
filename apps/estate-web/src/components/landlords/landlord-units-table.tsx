@@ -21,6 +21,17 @@ interface LandlordUnitsTableProps {
 }
 
 /**
+ * The tenancy a unit row leads to. The contract's unit row carries no
+ * tenancy id today, so the tenant is plain text; the name becomes a link
+ * to the resident as soon as the platform sends one.
+ */
+function tenancyIdOf(landlordUnit: LandlordUnit): string | null {
+  const tenancyId: unknown =
+    "tenancyId" in landlordUnit ? landlordUnit.tenancyId : null;
+  return typeof tenancyId === "string" && tenancyId !== "" ? tenancyId : null;
+}
+
+/**
  * Unit · Tenant · Since · Service charge · Rent. Rent is "Up to date" or
  * "Overdue N days": a status, never an amount.
  */
@@ -48,6 +59,7 @@ const LandlordUnitsTable = ({
           landlordUnit.rentStatus,
           landlordUnit.overdueDays,
         );
+        const tenancyId = tenancyIdOf(landlordUnit);
         return (
           <TableRow key={landlordUnit.unitId ?? landlordUnit.label}>
             <TableCell first>
@@ -73,9 +85,18 @@ const LandlordUnitsTable = ({
                         : undefined
                     }
                   />
-                  <span className="font-medium text-content">
-                    {landlordUnit.tenant}
-                  </span>
+                  {tenancyId ? (
+                    <RecordLink
+                      to={`/residents/${tenancyId}`}
+                      className="font-medium"
+                    >
+                      {landlordUnit.tenant}
+                    </RecordLink>
+                  ) : (
+                    <span className="font-medium text-content">
+                      {landlordUnit.tenant}
+                    </span>
+                  )}
                 </span>
               ) : (
                 <span className="text-content-muted">No tenant</span>

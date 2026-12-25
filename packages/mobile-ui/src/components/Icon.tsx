@@ -5,6 +5,7 @@ import { useTheme } from "../theme/ThemeProvider";
 export type IconName =
   | "bank"
   | "bell"
+  | "bolt"
   | "building"
   | "calendar"
   | "call"
@@ -17,6 +18,7 @@ export type IconName =
   | "chevronRight"
   | "clock"
   | "close"
+  | "copy"
   | "document"
   | "eye"
   | "eyeOff"
@@ -27,6 +29,7 @@ export type IconName =
   | "lineChart"
   | "lock"
   | "mapPin"
+  | "message"
   | "minus"
   | "moreHorizontal"
   | "pencil"
@@ -34,9 +37,13 @@ export type IconName =
   | "person"
   | "phone"
   | "plus"
+  | "receipt"
+  | "refresh"
   | "repeat"
   | "search"
+  | "share"
   | "shieldCheck"
+  | "ticket"
   | "trash"
   | "upload"
   | "warning";
@@ -277,6 +284,51 @@ function iconShapes(name: IconName): ReactNode {
           <Path d="M9.5 7V4.5h5V7" />
           <Path d="M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12" />
           <Path d="M10 11v5.5M14 11v5.5" />
+        </>
+      );
+    case "bolt":
+      return <Path d="M13 2.5L5 13.5h6l-1 8 8-11h-6l1-8z" />;
+    case "copy":
+      return (
+        <>
+          <Rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" />
+          <Path d="M5.5 15.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5" />
+        </>
+      );
+    case "message":
+      return (
+        <>
+          <Path d="M4 5.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-4.5 3.5v-3.5H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" />
+          <Path d="M8 10h8M8 13.5h5" />
+        </>
+      );
+    case "receipt":
+      return (
+        <>
+          <Path d="M6 3.5h12v17l-2.4-1.6-2.4 1.6-2.4-1.6-2.4 1.6L6 20.5v-17z" />
+          <Path d="M9 8.5h6M9 12h6" />
+        </>
+      );
+    case "refresh":
+      return (
+        <>
+          <Path d="M20 12a8 8 0 1 1-2.6-5.9" />
+          <Path d="M20 4.5v4.5h-4.5" />
+        </>
+      );
+    case "share":
+      return (
+        <>
+          <Path d="M12 15V4" />
+          <Path d="M8 7.5L12 3.5l4 4" />
+          <Path d="M5.5 12v6.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V12" />
+        </>
+      );
+    case "ticket":
+      return (
+        <>
+          <Path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5A1.5 1.5 0 0 1 18.5 18h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4V7.5z" />
+          <Path d="M14 6v2.5M14 11v2M14 15.5V18" />
         </>
       );
     case "upload":

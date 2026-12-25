@@ -48,6 +48,40 @@ type BuiltRouteParameters = {
   };
   TermsChange: { inviteId?: string; proposalId?: string } | undefined;
   LegalDocument: { type: Schema<"AuthLegalDocumentType"> } | undefined;
+  NewPass:
+    | {
+        /** Preselects the pass type. */
+        type?: Schema<"TenantPass">["type"];
+        /** Prefills the name, e.g. from a recent guest. */
+        name?: string;
+        /** Edit mode: the pass whose time and note are changed. */
+        passId?: string;
+      }
+    | undefined;
+  WhenSheet:
+    | {
+        /**
+         * The pass whose time is changed ("Edit time" on 20). Without it
+         * the sheet edits the draft of the New pass sheet (19).
+         */
+        passId?: string;
+      }
+    | undefined;
+  PassShare: {
+    passId: string;
+    /** Seconds from opening the New pass sheet to the created pass. */
+    createdInSeconds?: number;
+  };
+  PassDetail: { passId: string; ask?: boolean };
+  PassCancelled: {
+    passId: string;
+    variant?: "pass" | "event";
+    /**
+     * The code as it read before the pass was revoked; the platform
+     * retires it, so the pass no longer carries it.
+     */
+    gateCode?: string;
+  };
 };
 
 /**
