@@ -17,6 +17,7 @@ import {
   TextLink,
   initialsOf,
 } from "@gatepass/mobile-ui";
+import { usePreventScreenCapture } from "expo-screen-capture";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { generalErrorMessage } from "../../../shared/api/errors";
@@ -32,6 +33,8 @@ type LockMode = "pin" | "password";
  * so it is not a route and the screen underneath is kept.
  */
 export function AppLockScreen() {
+  // Covers the PIN pad and the password view (SYSTEM_DESIGN section 13).
+  usePreventScreenCapture("app-lock");
   const [mode, setMode] = useState<LockMode>("pin");
   return mode === "pin" ? (
     <PinUnlock onUsePasswordPress={() => setMode("password")} />

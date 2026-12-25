@@ -8,8 +8,13 @@ import {
 import type { ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect } from "react";
+import { useActiveLandlordProfileStore } from "../shared/bootstrap/activeLandlordProfile";
 import { environment } from "../shared/bootstrap/env";
-import { resolveLandlordContext } from "../shared/bootstrap/landlordContext";
+import { LandlordChooserScreen } from "../shared/bootstrap/LandlordContextChooser";
+import {
+  needsLandlordChoice,
+  resolveLandlordContext,
+} from "../shared/bootstrap/landlordContext";
 import { usePendingNavigationStore } from "../shared/bootstrap/pendingNavigation";
 import { usePushRegistrar } from "../shared/push/push";
 import { AuthStack } from "./AuthStack";
@@ -19,6 +24,7 @@ import { navigationRef } from "./navigationRef";
 import { RegistrationStack } from "./RegistrationStack";
 import { landlordRouteRegistry } from "./route-registry";
 import { screenComponentFor } from "./screen-components";
+import { openHeldLandlordTarget } from "./targetDelivery";
 
 const Stack = createNativeStackNavigator<ParamListBase>();
 
@@ -83,6 +89,17 @@ export function RootNavigator() {
 function useSignedInEffects() {
   const status = useSessionStore((session) => session.status);
   const pushRegistrar = usePushRegistrar();
+  const isChoosingLandlord = useNeedsLandlordChoice();
+
+  // A push tap or a `gatepass://landlord/…` link that arrived before the
+  // main app existed is opened after the gate, above its tab root.
+  useEffect(() => {
+    if (status !== "signedIn" || isChoosingLandlord) {
+      return undefined;
+    }
+    const timer = setTimeout(openHeldLandlordTarget, 0);
+    return () => clearTimeout(timer);
+  }, [status, isChoosingLandlord]);
 
   useEffect(() => {
     if (status !== "signedIn") {
@@ -119,8 +136,18 @@ function useSignedInEffects() {
   }, [status, pushRegistrar]);
 }
 
+/** Whether "Which landlord?" stands between sign-in and the main app. */
+function useNeedsLandlordChoice(): boolean {
+  const memberships = useSessionStore((session) => session.memberships);
+  const selectedProfileId = useActiveLandlordProfileStore(
+    (activeProfile) => activeProfile.selectedProfileId,
+  );
+  return needsLandlordChoice(memberships, selectedProfileId);
+}
+
 function SessionNavigator() {
   const status = useSessionStore((session) => session.status);
+  const isChoosingLandlord = useNeedsLandlordChoice();
   const hasLandlordAccess = useSessionStore(
     (session) => resolveLandlordContext(session.memberships) !== null,
   );
@@ -134,8 +161,23 @@ function SessionNavigator() {
           bootScreens,
           (routeName) => routeName === onlyRouteName,
         )}
+        {/* An account without a landlord membership can still open an
+            invite link and accept it (TICKETS LND-137). */}
+        {status === "booting" ? null : (
+          <Stack.Screen
+            name="RegistrationStack"
+            component={RegistrationStack}
+            navigationKey={status}
+          />
+        )}
       </Stack.Navigator>
     );
+  }
+
+  // A caretaker for several landlords chooses one before the main app
+  // (TICKETS LND-206); the choice mounts the navigator below.
+  if (status === "signedIn" && isChoosingLandlord) {
+    return <LandlordChooserScreen />;
   }
 
   return (

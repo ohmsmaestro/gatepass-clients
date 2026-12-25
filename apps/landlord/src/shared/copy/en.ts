@@ -7,13 +7,24 @@
  *
  * Screens 111–125 keep their sections in the files beside this one
  * (`dashboard.ts`, `properties.ts`, `propertySetup.ts`, `unitDetail.ts`,
- * `tenantInvites.ts`, `tenancyChanges.ts`); they are spread into `copy`, so
- * every string is still read as `copy.s118.footnote`.
+ * `tenantInvites.ts`, `tenancyChanges.ts`), and so do 126–149
+ * (`reminders.ts`, `ledger.ts`, `disputes.ts`, `payoutAccount.ts`,
+ * `notifications.ts`, `account.ts`, `settingsSupport.ts`, `team.ts`); they
+ * are spread into `copy`, so every string is still read as
+ * `copy.s118.footnote`.
  */
 
+import { accountCopy } from "./account";
 import { dashboardCopy } from "./dashboard";
+import { disputesCopy } from "./disputes";
+import { ledgerCopy } from "./ledger";
+import { notificationsCopy } from "./notifications";
+import { payoutAccountCopy } from "./payoutAccount";
 import { propertiesCopy } from "./properties";
 import { propertySetupCopy } from "./propertySetup";
+import { remindersCopy } from "./reminders";
+import { settingsSupportCopy } from "./settingsSupport";
+import { teamCopy } from "./team";
 import { tenancyChangesCopy } from "./tenancyChanges";
 import { tenantInvitesCopy } from "./tenantInvites";
 import { unitDetailCopy } from "./unitDetail";
@@ -38,6 +49,14 @@ export const copy = {
   ...unitDetailCopy,
   ...tenantInvitesCopy,
   ...tenancyChangesCopy,
+  ...remindersCopy,
+  ...ledgerCopy,
+  ...disputesCopy,
+  ...payoutAccountCopy,
+  ...notificationsCopy,
+  ...accountCopy,
+  ...settingsSupportCopy,
+  ...teamCopy,
 
   common: {
     wordmark: "Gatepass",
@@ -78,6 +97,9 @@ export const copy = {
     offlineNothingSavedTitle: "You’re offline",
     offlineNothingSavedBody: "Connect to the internet to see this.",
     offlineWrite: "Connect to the internet to do this.",
+    /** Under a primary button while the phone is offline (SYSTEM_DESIGN section 12). */
+    offlineWriteHelper: "You’re offline. Connect to continue.",
+    writeTimedOut: "That took too long. Try again.",
     // Proposed: a refresh failed while saved data is on screen.
     refreshFailed: "We couldn’t refresh this.",
     changedWhileAway: "This changed while you were away.",
@@ -458,9 +480,80 @@ export const copy = {
     wrongPin: (triesLeft: number | undefined) =>
       withTriesLeft("Wrong PIN.", triesLeft),
     locked: "PIN locked for 15 minutes. Use your password.",
-    // Proposed.
+    // Proposed: one line per purpose.
     body: "Enter your 4-digit app PIN to change the payout account.",
+    bodyByPurpose: {
+      PAYOUT_ACCOUNT:
+        "Enter your 4-digit app PIN to change the payout account.",
+      PASSWORD_CHANGE: "Enter your 4-digit app PIN to change your password.",
+    },
     checking: "Checking your PIN",
+    // Proposed: the password way in when the PIN is locked (TICKETS LND-118).
+    usePassword: "Use your password",
+    passwordTitle: "Confirm with your password",
+    passwordBody:
+      "Your PIN is locked. Enter your password and choose a new app PIN to continue.",
+    passwordLabel: "Password",
+    passwordWrong: "That password doesn’t match.",
+    passwordContinue: "Continue",
+    newPinTitle: "Choose a new app PIN",
+    newPinBody: "You’ll use it from now on to unlock and confirm changes.",
+    stillLocked: "Your PIN is still locked. Try again in 15 minutes.",
+  },
+
+  /** Not designed: statement downloads (TICKETS LND-184). */
+  exports: {
+    sheetTitle: "Export",
+    statementPdf: "Statement (PDF)",
+    statementCsv: "Statement (CSV)",
+    viewSettlements: "View settlements",
+    pdf: "PDF",
+    csv: "CSV",
+    preparing: "Preparing your statement…",
+    ready: "Statement ready",
+    notifyWhenReady: "We’ll notify you when your statement is ready.",
+    failed: "Couldn’t prepare the statement. Try again.",
+    // Proposed: the platform has no statements yet (endpoint answers 404).
+    unavailable: "Statements aren’t available yet.",
+    // Proposed: the title of the share sheet.
+    shareTitle: "Gatepass statement",
+  },
+
+  /** Not designed: "Which landlord?" for a caretaker of several landlords (TICKETS LND-206). */
+  landlordChooser: {
+    title: "Which landlord?",
+    // Proposed.
+    body: "You help run properties for more than one landlord. Choose who you’re working for now.",
+    switchTitle: "Switch account",
+    ownProfile: (estateName: string) => `Your properties · ${estateName}`,
+    caretakerFor: (landlordName: string, estateName: string) =>
+      `${landlordName} · ${estateName}`,
+    caretakerRole: "Caretaker",
+    landlordRole: "Landlord",
+    current: "Current",
+  },
+
+  /** Not designed: notification permission and foreground pushes (TICKETS LND-112). */
+  push: {
+    // Proposed.
+    prePromptTitle: "Know the moment rent lands",
+    prePromptBody:
+      "Turn on notifications to hear about payments, disputes and tenants as they happen.",
+    prePromptAllow: "Turn on notifications",
+    // Proposed: the security banner of `NEW_DEVICE_SIGNIN`.
+    newDeviceSignIn: (deviceLabel: string) =>
+      `New sign-in on ${deviceLabel}. If this wasn’t you, change your password.`,
+    newDeviceSignInNoLabel:
+      "New sign-in on another phone. If this wasn’t you, change your password.",
+    itemUnavailable: "This item is no longer available.",
+  },
+
+  /** Not designed: an invite link opened while signed in (TICKETS LND-137). */
+  signedInInvite: {
+    accepted: "Invite accepted",
+    // Proposed.
+    accountNotice: (maskedPhone: string) =>
+      `You’re signed in as ${maskedPhone}. Accepting adds this invite to your account.`,
   },
 
   /** Not designed: the lock overlay, pattern of the tenant app's 04 · Unlock (proposed copy). */

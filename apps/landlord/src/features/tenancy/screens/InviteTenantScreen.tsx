@@ -51,6 +51,10 @@ import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { useSubmissionKey } from "../../../shared/api/submissionKey";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
 import {
   UploadedFileRow,
@@ -108,6 +112,7 @@ export function InviteTenantScreen() {
   const route = useLandlordRoute<"InviteTenant">();
   const destinations = useLandlordDestinations();
   const showToast = useToast();
+  const isOffline = useWritesDisabledOffline();
   const landlordContext = useLandlordContext();
   const signedInUser = useSessionStore((session) => session.user);
   const canEditTerms = useCan("tenant.invite.editTerms");
@@ -425,11 +430,15 @@ export function InviteTenantScreen() {
   return (
     <Screen
       footer={
-        <Button
-          label={copy.s119.send}
-          isLoading={isSending}
-          onPress={() => void submit()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.s119.send}
+            disabled={isOffline}
+            isLoading={isSending}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       {header}
@@ -867,6 +876,7 @@ function RequiredLabel({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   content: { gap: 18, paddingTop: 8, paddingBottom: 16 },
+  footer: { gap: 8 },
   columns: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   column: { flex: 1 },
   labelled: { gap: 8 },

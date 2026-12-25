@@ -8,6 +8,7 @@ import {
   Button,
   Screen,
   ThemeProvider,
+  ToastProvider,
   useTheme,
 } from "@gatepass/mobile-ui";
 import {
@@ -77,7 +78,9 @@ export function GuardApp() {
       <ThemeProvider scheme="guardDark">
         <QueryClientProvider client={queryClient}>
           <DesignRouteProvider registry={guardRouteRegistry}>
-            {bootStatus === "failed" ? <BootFailed /> : <ThemedNavigation />}
+            <ToastProvider>
+              {bootStatus === "failed" ? <BootFailed /> : <ThemedNavigation />}
+            </ToastProvider>
           </DesignRouteProvider>
         </QueryClientProvider>
       </ThemeProvider>

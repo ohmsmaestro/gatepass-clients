@@ -3,7 +3,6 @@ import {
   formatDayAndMonth,
   formatMonthAndYear,
   formatNairaCompact,
-  formatRelativeDay,
   formatRent,
 } from "@gatepass/core";
 import {
@@ -19,7 +18,7 @@ import {
 } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
-import type { RentHeroState } from "../model/unitDetail";
+import { type RentHeroState, reminderRowTitle } from "../model/unitDetail";
 
 type UnitDetail = Schema<"LandlordUnitDetail">;
 
@@ -132,11 +131,7 @@ export function RentStatusHero({
       {!isPaid && reminderDetail !== null ? (
         <InsetLinkRow
           icon="bell"
-          title={
-            lastRemindedAt
-              ? copy.s118.autoReminded(formatRelativeDay(lastRemindedAt))
-              : copy.s118.automaticReminders
-          }
+          title={reminderRowTitle(lastRemindedAt)}
           detail={reminderDetail}
           onPress={onRemindersPress}
         />

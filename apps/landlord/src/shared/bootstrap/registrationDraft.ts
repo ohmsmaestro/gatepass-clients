@@ -69,8 +69,8 @@ export const useRegistrationDraftStore = create<
 }));
 
 /**
- * `open`: show the invite (103) as soon as the signed-out screens are up; a
- * link started the app. `acceptAfterSignIn`: the user already has an account
+ * `open`: a link started the app; show the invite (103) as soon as the
+ * signed-out screens are up, or above the main app for a restored session. `acceptAfterSignIn`: the user already has an account
  * and signs in to accept the invite on it.
  */
 export type PendingInviteIntent = "open" | "acceptAfterSignIn";

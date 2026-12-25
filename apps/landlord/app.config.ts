@@ -55,15 +55,33 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-font",
     "expo-secure-store",
     "expo-notifications",
+    [
+      "expo-image-picker",
+      {
+        // 140 · Profile: "Take photo" and "Choose from library".
+        cameraPermission:
+          "Gatepass uses the camera to take your profile photo.",
+        photosPermission:
+          "Gatepass uses your photos to set your profile photo.",
+        microphonePermission: false,
+      },
+    ],
   ],
   extra: {
     appVariant: APP_VARIANT,
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl,
     publicWebUrl: "https://gatepass.ng",
     tenantAppUrl: "gatepass://",
+    estateConsoleUrl: "https://console.gatepass.ng",
     // Development switch: mounts every navigator group and the route list.
     designPreview:
       APP_VARIANT === "development" &&
       process.env.EXPO_PUBLIC_DESIGN_PREVIEW === "true",
+    // 146 "Landlord desk": in-app support chat; "false" sends it to WhatsApp.
+    supportChat: process.env.EXPO_PUBLIC_SUPPORT_CHAT !== "false",
+    // Fallbacks for when the help content gave no number (E.164).
+    supportPhone: process.env.EXPO_PUBLIC_SUPPORT_PHONE ?? "+2347000428372",
+    supportWhatsApp:
+      process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP ?? "+2347000428372",
   },
 });

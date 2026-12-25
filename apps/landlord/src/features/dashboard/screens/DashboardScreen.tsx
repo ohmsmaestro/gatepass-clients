@@ -18,7 +18,7 @@ import {
   SkeletonListCard,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useLandlordDestinations } from "../../../navigation/destinations";
 import { useCan, useLandlordContext } from "../../../shared/access/can";
@@ -45,6 +45,7 @@ import {
   type NeedsYouItem,
   matchesDueFilter,
   needsYouPresentation,
+  reportUnknownNeedsYouKinds,
 } from "../model/needsYou";
 
 const DUE_FILTER_OPTIONS: readonly { value: DueFilter; label: string }[] = [
@@ -117,6 +118,15 @@ export function DashboardScreen() {
   // permission until then, so a caretaker never sees a money skeleton.
   const showsMoney = dashboard?.moneyVisible ?? canSeeMoney;
 
+  // A kind this version does not know is skipped below, and reported once
+  // per answer.
+  const receivedNeedsYouItems = dashboard?.needsYou;
+  useEffect(() => {
+    if (receivedNeedsYouItems) {
+      reportUnknownNeedsYouKinds(receivedNeedsYouItems);
+    }
+  }, [receivedNeedsYouItems]);
+
   const setupSteps = useMemo((): SetupStep[] | null => {
     const onboarding = onboardingQuery.data;
     if (!onboarding) {
@@ -180,7 +190,8 @@ export function DashboardScreen() {
       label: copy.s111.payouts,
       icon: "bank",
       tint: "navy",
-      onPress: destinations.openSettlements,
+      // Called with the press event otherwise, which is not a month.
+      onPress: () => destinations.openSettlements(),
     });
   }
 
@@ -377,7 +388,9 @@ export function DashboardScreen() {
               expectedKobo={dashboard.expectedKobo}
               onLedgerPress={destinations.openLedger}
               onNextPayoutPress={
-                canManagePayouts ? destinations.openSettlements : undefined
+                canManagePayouts
+                  ? () => destinations.openSettlements()
+                  : undefined
               }
             />
           )}

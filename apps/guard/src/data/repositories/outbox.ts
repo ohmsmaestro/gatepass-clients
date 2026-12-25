@@ -36,6 +36,11 @@ export interface OutboxRequest {
   label: string;
   createdAt: string;
   attemptCount: number;
+  /**
+   * The guard session token to send the request with when it may outlive
+   * the session (a handover queued offline); otherwise the current session's.
+   */
+  authToken?: string | null;
 }
 
 export type OutboxItemOutcome =

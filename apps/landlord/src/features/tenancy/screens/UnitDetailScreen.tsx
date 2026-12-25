@@ -1,5 +1,5 @@
 // 118 · Unit and tenant ledger (UnitDetail.dc.html)
-import type { AppError } from "@gatepass/api-client";
+import type { AppError, Schema } from "@gatepass/api-client";
 import {
   firstNameOf,
   formatDate,
@@ -55,8 +55,11 @@ import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { useSubmissionKey } from "../../../shared/api/submissionKey";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
+import { useWritesDisabledOffline } from "../../../shared/states/OfflineWriteNotice";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
+import { useDashboard } from "../../dashboard";
 import { useUnitDetail } from "../../portfolio";
+import { OpenDisputeBanner } from "../components/OpenDisputeBanner";
 import {
   OpenProposalBanner,
   type ProposalAnswer,
@@ -64,6 +67,7 @@ import {
 } from "../components/OpenProposalCard";
 import { PaymentHistoryCard } from "../components/PaymentHistoryCard";
 import { RentStatusHero, VacantHero } from "../components/RentStatusHero";
+import { ReviseDeductionsSheet } from "../components/ReviseDeductionsSheet";
 import { TenancyEndingCard } from "../components/TenancyEndingCard";
 import {
   TenancyHistorySheet,
@@ -71,12 +75,15 @@ import {
   UnitMoreSheet,
 } from "../components/UnitMoreSheet";
 import { UnitTenantCard } from "../components/UnitTenantCard";
+import { useParentProposal } from "../hooks/useRememberedProposals";
 import {
   useAnswerProposal,
+  useReviseDeductions,
   useSendUnitReminder,
   useWithdrawTenancyEnd,
 } from "../hooks/useTenancyMutations";
 import { useTenancy } from "../hooks/useTenancyQueries";
+import { canReviseDeductions } from "../model/endTenancyForm";
 import {
   openProposalKind,
   rentHeroState,
@@ -99,7 +106,9 @@ const ANSWER_TOASTS: Record<ProposalAnswer, string> = {
 
 /**
  * One unit: its tenant, where the rent stands, the payments, the tenancy
- * and what can be done about it. A vacant unit offers "Invite a tenant",
+ * and what can be done about it. An open payment dispute, open terms and
+ * an ending tenancy each show a line at the top; the dispute opens 131, the
+ * ending can be withdrawn or its deductions revised. A vacant unit offers "Invite a tenant",
  * or "Add details" while it has no terms. Money, tenancy actions, invites
  * and cash recording each need their own permission; what a caretaker may
  * not do is left out, and the tenancy is not requested without "sees the
@@ -118,16 +127,32 @@ export function UnitDetailScreen() {
   const canRecordPayments = useCan("offapp.record");
   const canManageProperty = useCan("property.manage");
   const canManageReminders = useCan("reminders.manage");
+  const canRespondToDisputes = useCan("dispute.respond");
+  const isOffline = useWritesDisabledOffline();
 
   const unitQuery = useUnitDetail(unitId);
   const unit = unitQuery.data;
   const tenancyId = unit?.tenancy?.id ?? null;
   const tenancyQuery = useTenancy(tenancyId, canSeeMoney);
   const tenancy = tenancyQuery.data;
+  const parentProposal = useParentProposal(tenancy?.openProposal);
+  // The unit names its open dispute; the days left to answer are only on
+  // the dashboard's "Needs you" item, read while a dispute is open.
+  const openDisputeId = unit?.openDisputeId ?? null;
+  const dashboardQuery = useDashboard(openDisputeId !== null);
+  const disputeDaysLeft =
+    openDisputeId === null
+      ? null
+      : (dashboardQuery.data?.needsYou.find(
+          (needsYouItem) =>
+            needsYouItem.type === "DISPUTE" &&
+            needsYouItem.id === openDisputeId,
+        )?.daysLeft ?? null);
 
   const answerProposal = useAnswerProposal();
   const withdrawTenancyEnd = useWithdrawTenancyEnd();
   const sendUnitReminder = useSendUnitReminder();
+  const reviseDeductions = useReviseDeductions();
   const { keyFor, renewKey } = useSubmissionKey();
 
   const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
@@ -135,6 +160,8 @@ export function UnitDetailScreen() {
   const [isProposalSheetOpen, setIsProposalSheetOpen] = useState(false);
   const [isWithdrawTermsOpen, setIsWithdrawTermsOpen] = useState(false);
   const [isKeepTenancyOpen, setIsKeepTenancyOpen] = useState(false);
+  const [isReviseDeductionsOpen, setIsReviseDeductionsOpen] = useState(false);
+  const [reviseError, setReviseError] = useState<AppError | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasSentReminder, setHasSentReminder] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -298,6 +325,44 @@ export function UnitDetailScreen() {
     }
   };
 
+  const saveRevisedDeductions = async (
+    revision: Schema<"LandlordReviseDeductionsRequest">,
+  ) => {
+    if (!tenancy) {
+      return;
+    }
+    setReviseError(null);
+    try {
+      await reviseDeductions.mutateAsync({
+        tenancyId: tenancy.id,
+        version: tenancy.version,
+        revision,
+      });
+      setIsReviseDeductionsOpen(false);
+      showToast(copy.s118.deductionsUpdated);
+    } catch (thrownValue) {
+      const revisionError = toAppError(thrownValue);
+      if (
+        revisionError.code === "DEDUCTIONS_ALREADY_AGREED" ||
+        revisionError.code === "INVALID_STATE_TRANSITION"
+      ) {
+        // The hook refetches the tenancy; the card follows the new state.
+        setIsReviseDeductionsOpen(false);
+        setActionError(copy.states.changedWhileAway);
+      } else {
+        setReviseError(revisionError);
+      }
+    }
+  };
+  const reviseErrorMessage =
+    reviseError === null || reviseError.code === "DEDUCTIONS_EXCEED_DEPOSIT"
+      ? null
+      : reviseError.code === "CONFLICT_STALE_VERSION"
+        ? copy.states.staleVersion
+        : reviseError.isNetworkError
+          ? copy.states.offlineWrite
+          : generalErrorMessage(reviseError);
+
   const hasUnpaidCharge = heroState.kind !== "paid";
   const menuItems: UnitMenuItem[] = [];
   if (variant === "occupied" && canManageReminders && hasUnpaidCharge) {
@@ -305,9 +370,12 @@ export function UnitDetailScreen() {
       key: "remind",
       icon: "bell",
       title: copy.s118.sendReminderNow,
-      detail: copy.s118.sendReminderNowDetail,
+      detail: isOffline
+        ? copy.states.offlineWriteHelper
+        : copy.s118.sendReminderNowDetail,
       onPress: () => void sendReminder(),
       isBusy: sendUnitReminder.isPending,
+      isDisabled: isOffline,
     });
   }
   if (canManageProperty) {
@@ -450,13 +518,32 @@ export function UnitDetailScreen() {
           <Banner tone="deny" announce="alert" message={actionError} />
         ) : null}
 
+        {hasTenancyView && openDisputeId !== null ? (
+          <OpenDisputeBanner
+            daysLeft={disputeDaysLeft}
+            onPress={
+              canRespondToDisputes
+                ? () => destinations.openDispute(openDisputeId)
+                : undefined
+            }
+          />
+        ) : null}
         {variant === "ending" ? (
           <TenancyEndingCard
             ending={ending}
             tenantFirstName={tenantFirstName}
+            isOffline={isOffline}
             onWithdrawPress={
               canManageTenancy && ending && ending.moveOutOn >= todayKey
                 ? () => setIsKeepTenancyOpen(true)
+                : undefined
+            }
+            onEditDeductionsPress={
+              canManageTenancy && ending && canReviseDeductions(ending)
+                ? () => {
+                    setReviseError(null);
+                    setIsReviseDeductionsOpen(true);
+                  }
                 : undefined
             }
           />
@@ -710,6 +797,8 @@ export function UnitDetailScreen() {
           proposal={proposal}
           kind={proposalKind}
           tenantFirstName={tenantFirstName}
+          parentProposal={parentProposal}
+          isOffline={isOffline}
           pendingAnswer={
             answerProposal.isPending ? answerProposal.variables.answer : null
           }
@@ -740,6 +829,24 @@ export function UnitDetailScreen() {
         isConfirming={answerProposal.isPending}
         onConfirm={() => void answerOpenProposal("withdraw")}
       />
+      {tenancy && ending ? (
+        <ReviseDeductionsSheet
+          isOpen={isReviseDeductionsOpen}
+          onClose={() => setIsReviseDeductionsOpen(false)}
+          depositKobo={tenancy.terms.depositKobo}
+          savedDeductions={ending.deductions}
+          tenantFirstName={tenantFirstName}
+          isSaving={reviseDeductions.isPending}
+          isOffline={isOffline}
+          errorMessage={reviseErrorMessage}
+          deductionsError={
+            reviseError?.code === "DEDUCTIONS_EXCEED_DEPOSIT"
+              ? copy.s124.deductionsExceedDeposit
+              : undefined
+          }
+          onSave={(revision) => void saveRevisedDeductions(revision)}
+        />
+      ) : null}
       <ConfirmSheet
         isOpen={isKeepTenancyOpen}
         onClose={() => setIsKeepTenancyOpen(false)}

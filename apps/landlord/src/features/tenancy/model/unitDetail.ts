@@ -1,5 +1,12 @@
 import type { Schema } from "@gatepass/api-client";
-import { daysBetweenDayKeys, percentOf, todayDayKey } from "@gatepass/core";
+import {
+  daysBetweenDayKeys,
+  formatRelativeDay,
+  lagosDayKey,
+  percentOf,
+  todayDayKey,
+} from "@gatepass/core";
+import { copy } from "../../../shared/copy/en";
 
 type UnitDetail = Schema<"LandlordUnitDetail">;
 type UnitPayment = Schema<"LandlordUnitPayment">;
@@ -107,6 +114,32 @@ export function rentHeroState(
     charge: oldestUnpaidCharge,
     daysUntilDue: -daysPastDue,
   };
+}
+
+/**
+ * The title of the reminder row in the rent hero: "Auto-reminded today",
+ * "Auto-reminded yesterday", "Auto-reminded on Mon" (within the week),
+ * "Auto-reminded on 6 Jan 2027"; "Automatic reminders" while no reminder
+ * has gone out.
+ */
+export function reminderRowTitle(
+  lastRemindedAt: string | null,
+  todayKey: string = todayDayKey(),
+): string {
+  if (!lastRemindedAt) {
+    return copy.s118.automaticReminders;
+  }
+  const daysSinceReminder = daysBetweenDayKeys(
+    lagosDayKey(lastRemindedAt),
+    todayKey,
+  );
+  if (daysSinceReminder === 0) {
+    return copy.s118.autoRemindedToday;
+  }
+  if (daysSinceReminder === 1) {
+    return copy.s118.autoRemindedYesterday;
+  }
+  return copy.s118.autoRemindedOn(formatRelativeDay(lastRemindedAt));
 }
 
 /** Payments as 118 lists them: unpaid first, then the newest. */

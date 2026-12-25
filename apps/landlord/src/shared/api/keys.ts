@@ -5,6 +5,11 @@
  */
 export const queryKeys = {
   session: ["session"] as const,
+  /** `GET /auth/legal/{type}` (147, 148). Public: readable signed out. */
+  legalDocument: (documentType: string) =>
+    ["public", "legal", documentType] as const,
+  /** `GET /auth/devices` (142: the label of this phone). */
+  devices: () => [...queryKeys.session, "devices"] as const,
   /** Public invite preview by code (103). Not tied to a session. */
   publicInvite: (inviteCode: string) =>
     ["public", "invites", inviteCode] as const,
@@ -61,4 +66,71 @@ export const queryKeys = {
     [...queryKeys.tenancies(landlordProfileId), tenancyId] as const,
   tenantInvites: (landlordProfileId: string) =>
     [...queryKeys.landlord(landlordProfileId), "tenant-invites"] as const,
+  /** Prefix of the tenancy lists (tenant picker on 130). */
+  tenancyLists: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "tenancies"] as const,
+  tenancyList: (landlordProfileId: string, filter: object) =>
+    [...queryKeys.tenancyLists(landlordProfileId), filter] as const,
+  reminderSettings: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "reminder-settings"] as const,
+  reminderLog: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "reminder-log"] as const,
+  /** Prefix of every ledger list. */
+  ledgerLists: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "ledger"] as const,
+  ledger: (landlordProfileId: string, filter: object) =>
+    [...queryKeys.ledgerLists(landlordProfileId), filter] as const,
+  /** One off-app record (130); under the ledger prefix, so it is refreshed with it. */
+  offAppPayment: (landlordProfileId: string, offAppPaymentId: string) =>
+    [
+      ...queryKeys.ledgerLists(landlordProfileId),
+      "off-app-payment",
+      offAppPaymentId,
+    ] as const,
+  /** Prefix of every receipt. */
+  receipts: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "receipt"] as const,
+  receipt: (landlordProfileId: string, reference: string) =>
+    [...queryKeys.receipts(landlordProfileId), reference] as const,
+  /** Prefix of every dispute. */
+  disputes: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "dispute"] as const,
+  dispute: (landlordProfileId: string, disputeId: string) =>
+    [...queryKeys.disputes(landlordProfileId), disputeId] as const,
+  /**
+   * What `POST /landlord/disputes/{id}/respond` answered, kept for the
+   * read-only state of 131 (the detail does not carry the response). Never
+   * requested; outside the `disputes` prefix so it is not invalidated.
+   */
+  disputeAnswer: (landlordProfileId: string, disputeId: string) =>
+    [
+      ...queryKeys.landlord(landlordProfileId),
+      "dispute-answer",
+      disputeId,
+    ] as const,
+  /** Prefix of every settlements month. */
+  settlementLists: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "settlements"] as const,
+  /** `month` is `YYYY-MM`. */
+  settlements: (landlordProfileId: string, month: string) =>
+    [...queryKeys.settlementLists(landlordProfileId), month] as const,
+  caretakers: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "caretakers"] as const,
+  /** Prefix of the inbox and of the unread count. */
+  notifications: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "notifications"] as const,
+  notificationList: (landlordProfileId: string) =>
+    [...queryKeys.notifications(landlordProfileId), "list"] as const,
+  notificationPreferences: (landlordProfileId: string) =>
+    [
+      ...queryKeys.landlord(landlordProfileId),
+      "notification-preferences",
+    ] as const,
+  help: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "help"] as const,
+  supportConversation: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "support-conversation"] as const,
+  /** A short-lived download link; never persisted. */
+  file: (landlordProfileId: string, fileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "file", fileId] as const,
 } as const;

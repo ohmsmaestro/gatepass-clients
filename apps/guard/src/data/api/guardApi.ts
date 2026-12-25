@@ -20,6 +20,10 @@ const SIGN_IN_TIMEOUT_MILLISECONDS = 3_000;
 /** A snapshot page can be large on a slow link. */
 const SYNC_TIMEOUT_MILLISECONDS = 20_000;
 const SYNC_PAGE_LIMIT = 500;
+/** The online double-check must not hold the verdict screen (section 7.4). */
+const VERIFY_TIMEOUT_MILLISECONDS = 1_500;
+/** A batch of 100 events on a slow link. */
+const UPLOAD_TIMEOUT_MILLISECONDS = 15_000;
 
 interface ApiCredentials {
   deviceToken: string | null;
@@ -44,6 +48,11 @@ export function setGuardToken(guardToken: string | null): void {
 
 export function hasGuardToken(): boolean {
   return credentials.guardToken !== null;
+}
+
+/** The guard session token, to keep with a request that outlives the session. */
+export function currentGuardToken(): string | null {
+  return credentials.guardToken;
 }
 
 /** `DEVICE_REVOKED` on any call: the app wipes and returns to enrolment. */
@@ -90,6 +99,17 @@ const deviceClient = createClient("device", DEFAULT_TIMEOUT_MILLISECONDS);
 const signInClient = createClient("device", SIGN_IN_TIMEOUT_MILLISECONDS);
 const syncClient = createClient("device", SYNC_TIMEOUT_MILLISECONDS);
 const guardClient = createClient("guard", DEFAULT_TIMEOUT_MILLISECONDS);
+const uploadClient = createClient("device", UPLOAD_TIMEOUT_MILLISECONDS);
+const verifyClient = createClient("guard", VERIFY_TIMEOUT_MILLISECONDS);
+
+/** A signed event batch: the exact body text and its signature headers. */
+export interface SignedBatchUpload {
+  body: string;
+  headers: {
+    "X-Device-Signature": string;
+    "X-Device-Signature-Alg": "ed25519";
+  };
+}
 
 /** Runs a call and reports a revoked phone before the error reaches the caller. */
 async function request<Answer>(
@@ -204,6 +224,85 @@ export const guardApi = {
       guardClient.POST("/guard/shift/start", {
         params: { header: { "Idempotency-Key": idempotencyKey } },
         body: shiftId === null ? {} : { shiftId },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. Ends the shift and stores the handover. */
+  handOverShift(
+    idempotencyKey: string,
+    handover: Schema<"GuardHandoverRequest">,
+    /** The token of the session that ended the shift, once that session is gone. */
+    sessionToken: string | null = null,
+  ) {
+    const client =
+      sessionToken === null
+        ? guardClient
+        : createGatepassApiClient({
+            baseUrl: environment.apiUrl,
+            requestTimeoutMilliseconds: DEFAULT_TIMEOUT_MILLISECONDS,
+            getAccessToken: () => sessionToken,
+            getDefaultHeaders: () => ({
+              "X-Client": CLIENT_NAME,
+              "X-App-Version": environment.appVersion,
+            }),
+          });
+    return request<Schema<"GuardHandoverResponse">>(() =>
+      client.POST("/guard/shift/handover", {
+        params: { header: { "Idempotency-Key": idempotencyKey } },
+        body: handover,
+      }),
+    );
+  },
+
+  /**
+   * Device. Uploads gate events. The body is sent byte for byte as it was
+   * signed. `isLastAttempt` is the one upload before a revoked phone is
+   * wiped: a `DEVICE_REVOKED` answer is then not reported again.
+   */
+  async uploadEvents(
+    idempotencyKey: string,
+    batch: SignedBatchUpload,
+    isLastAttempt = false,
+  ) {
+    const send = async () => {
+      const { data } = await uploadClient.POST("/guard/events/batch", {
+        params: {
+          header: { "Idempotency-Key": idempotencyKey, ...batch.headers },
+        },
+        // Parsed only to satisfy the typed client; `bodySerializer` sends
+        // the signed text itself.
+        body: [] as Schema<"GuardEventBatchRequest">,
+        bodySerializer: () => batch.body,
+      });
+      return { data };
+    };
+    if (isLastAttempt) {
+      return (await send()).data as Schema<"GuardEventBatchResponse">;
+    }
+    return request<Schema<"GuardEventBatchResponse">>(send);
+  },
+
+  /** Device. Telemetry; the answer carries `serverTime` and a sync hint. */
+  sendHeartbeat(heartbeat: Schema<"GuardHeartbeatRequest">) {
+    return request<Schema<"GuardHeartbeatResponse">>(() =>
+      deviceClient.POST("/guard/device/heartbeat", { body: heartbeat }),
+    );
+  },
+
+  /** Guard. The online double-check of a local verdict (1.5 s). */
+  verifyOnline(subject: { token: string } | { gateCode: string }) {
+    return request<Schema<"GuardVerifyResponse">>(() =>
+      verifyClient.POST("/guard/verify", { body: subject }),
+    );
+  },
+
+  /** Guard. Asks the host to allow an early guest or extend an ended pass. */
+  askHost(passId: string, kind: Schema<"GuardAskHostRequest">["kind"]) {
+    return request<Schema<"GuardAskHostResponse">>(() =>
+      guardClient.POST("/guard/passes/{id}/ask-host", {
+        params: { path: { id: passId } },
+        body: { kind },
       }),
     );
   },

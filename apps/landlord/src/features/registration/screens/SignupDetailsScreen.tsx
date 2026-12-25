@@ -23,6 +23,10 @@ import {
   useRegistrationDraftStore,
 } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { InviteSummaryCard } from "../components/InviteSummaryCard";
 import { OptionListSheet } from "../../../shared/components/OptionListSheet";
 import { RegistrationProgress } from "../components/RegistrationProgress";
@@ -126,16 +130,20 @@ export function SignupDetailsScreen() {
   }
 
   const isSubmitting = startSignup.isPending;
+  const isOffline = useWritesDisabledOffline();
 
   return (
     <Screen
       footer={
-        <Button
-          label={copy.s104.continueLabel}
-          disabled={!formState.isValid}
-          isLoading={isSubmitting}
-          onPress={() => void submit()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.s104.continueLabel}
+            disabled={!formState.isValid || isOffline}
+            isLoading={isSubmitting}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -321,4 +329,5 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", gap: 12 },
   nameColumn: { flex: 1 },
   dialog: { gap: 16, paddingBottom: 8 },
+  footer: { gap: 8 },
 });

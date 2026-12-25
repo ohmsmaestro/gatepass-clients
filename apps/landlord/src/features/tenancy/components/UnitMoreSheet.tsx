@@ -22,6 +22,8 @@ export interface UnitMenuItem {
   onPress: () => void;
   /** A spinner replaces the chevron while the action runs. */
   isBusy?: boolean;
+  /** The row cannot be used now (a write while offline); `detail` says why. */
+  isDisabled?: boolean;
 }
 
 interface UnitMoreSheetProps {
@@ -74,7 +76,9 @@ export function UnitMoreSheet({ isOpen, onClose, items }: UnitMoreSheetProps) {
                   />
                 )
               }
-              onPress={item.isBusy ? undefined : item.onPress}
+              onPress={
+                item.isBusy || item.isDisabled ? undefined : item.onPress
+              }
             />
           ))}
         </ListCard>

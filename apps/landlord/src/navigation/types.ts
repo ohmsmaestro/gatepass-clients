@@ -6,13 +6,31 @@ import {
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { landlordNavigators, LandlordRouteName } from "./route-map";
+import type { AccountRouteParameters } from "./route-parameters/account";
+import type { DisputesRouteParameters } from "./route-parameters/disputes";
+import type { LedgerRouteParameters } from "./route-parameters/ledger";
+import type { PayoutRouteParameters } from "./route-parameters/payout";
+import type { RemindersRouteParameters } from "./route-parameters/reminders";
+import type { TeamRouteParameters } from "./route-parameters/team";
 
 export type { LandlordRouteName };
 
 export type LandlordNavigatorName = (typeof landlordNavigators)[number]["name"];
 
-/** Parameters of the routes whose real screens are built. */
-type BuiltRouteParameters = {
+/**
+ * Parameters of the routes whose real screens are built. Screens 126–149
+ * keep theirs in `route-parameters/`, one file per feature.
+ */
+type BuiltRouteParameters = RemindersRouteParameters &
+  LedgerRouteParameters &
+  DisputesRouteParameters &
+  PayoutRouteParameters &
+  AccountRouteParameters &
+  TeamRouteParameters &
+  CoreRouteParameters;
+
+/** Parameters of the routes of 100–125. */
+type CoreRouteParameters = {
   SignIn:
     | {
         /** Why the user was sent back here. */

@@ -4,7 +4,15 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 /** Line icons the guard artboards use that the shared icon set does not have. */
 export type GuardIconName =
-  "backspace" | "building" | "call" | "people" | "person" | "search" | "shield";
+  "backspace"
+  | "building"
+  | "call"
+  | "people"
+  | "person"
+  | "search"
+  | "shield"
+  | "torch"
+  | "truck";
 
 interface GuardIconProps {
   name: GuardIconName;
@@ -62,6 +70,23 @@ function iconShapes(name: GuardIconName): ReactNode {
       );
     case "shield":
       return <Path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z" />;
+    case "torch":
+      return (
+        <>
+          <Path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7V3z" />
+          <Path d="M8 7h8" />
+          <Path d="M12 13v2" />
+        </>
+      );
+    case "truck":
+      return (
+        <>
+          <Path d="M2 6h11v10H2z" />
+          <Path d="M13 9h4l4 4v3h-8" />
+          <Circle cx={6.5} cy={17.5} r={2} />
+          <Circle cx={17} cy={17.5} r={2} />
+        </>
+      );
   }
 }
 

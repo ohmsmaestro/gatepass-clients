@@ -10,14 +10,15 @@ import {
  * `GET /landlord/dashboard`: the current cycle's collections, the "Needs
  * you" queue and the units due this cycle. Everyone who acts for the
  * landlord may ask; `moneyVisible` is false for a caretaker who does not
- * see the ledger, and the amounts are then left out.
+ * see the ledger, and the amounts are then left out. Pass `isEnabled:
+ * false` to read nothing (118 only asks while a dispute is open).
  */
-export function useDashboard() {
+export function useDashboard(isEnabled = true) {
   const apiClient = useApiClient();
   const landlordProfileId = useLandlordProfileId();
   return useQuery({
     queryKey: queryKeys.dashboard(landlordProfileId ?? ""),
-    enabled: landlordProfileId !== null,
+    enabled: isEnabled && landlordProfileId !== null,
     queryFn: async () => {
       const { data: dashboard } = await apiClient.GET("/landlord/dashboard", {
         params: { header: requireLandlordProfileHeader(landlordProfileId) },

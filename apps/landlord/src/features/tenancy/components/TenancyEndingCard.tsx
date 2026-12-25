@@ -3,6 +3,7 @@ import { formatDate, formatNaira } from "@gatepass/core";
 import { AppText, Button, Card, Icon, useTheme } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
+import { OfflineWriteNotice } from "../../../shared/states/OfflineWriteNotice";
 
 interface TenancyEndingCardProps {
   /** The ending, or `undefined` for a role that cannot open the tenancy. */
@@ -10,6 +11,13 @@ interface TenancyEndingCardProps {
   tenantFirstName: string;
   /** Leave out once the tenant has moved out, or for a role that may not manage tenancies. */
   onWithdrawPress?: () => void;
+  /**
+   * Leave out when the deductions can no longer be revised (agreed, or none
+   * were made) or the role may not manage tenancies.
+   */
+  onEditDeductionsPress?: () => void;
+  /** The phone is offline: the write buttons are off. */
+  isOffline?: boolean;
 }
 
 function deductionsLine(
@@ -31,13 +39,17 @@ function deductionsLine(
 
 /**
  * Shown on 118 while a tenancy is ending: "Moving out 5 Jan 2027", where
- * the deductions stand, the refund once paid, and "Withdraw" before the
- * move-out day.
+ * the deductions stand, the refund once it is pending or paid, "Edit
+ * deductions" while the tenant has not agreed, and "Withdraw" before the
+ * move-out day. The contract carries no date for the refund, so "Refund
+ * paid" stands without one.
  */
 export function TenancyEndingCard({
   ending,
   tenantFirstName,
   onWithdrawPress,
+  onEditDeductionsPress,
+  isOffline = false,
 }: TenancyEndingCardProps) {
   const theme = useTheme();
   return (
@@ -70,18 +82,43 @@ export function TenancyEndingCard({
             {copy.s118.refundPaid}
           </AppText>
         ) : null}
-        {onWithdrawPress ? (
+        {ending?.refundStatus === "PENDING_FUNDS" ? (
+          <AppText variant="bodySmall" tone="check" weight="semiBold">
+            {copy.s118.refundPending}
+          </AppText>
+        ) : null}
+        {onWithdrawPress || onEditDeductionsPress ? (
           <>
-            <Button
-              label={copy.s118.withdraw}
-              variant="secondary"
-              dimension="small"
-              isBlock={false}
-              onPress={onWithdrawPress}
-            />
-            <AppText variant="meta" tone="secondary">
-              {copy.s118.changeDeductionsHint}
-            </AppText>
+            <View style={styles.actions}>
+              {onEditDeductionsPress ? (
+                <Button
+                  label={copy.s118.editDeductions}
+                  variant="secondary"
+                  dimension="small"
+                  isBlock={false}
+                  disabled={isOffline}
+                  onPress={onEditDeductionsPress}
+                />
+              ) : null}
+              {onWithdrawPress ? (
+                <Button
+                  label={copy.s118.withdraw}
+                  variant="secondary"
+                  dimension="small"
+                  isBlock={false}
+                  disabled={isOffline}
+                  onPress={onWithdrawPress}
+                />
+              ) : null}
+            </View>
+            <OfflineWriteNotice />
+            {onWithdrawPress && ending?.deductionsStatus === "NONE" ? (
+              // No deductions were made: the platform revises existing
+              // deductions only, so adding one means ending again.
+              <AppText variant="meta" tone="secondary">
+                {copy.s118.changeDeductionsHint}
+              </AppText>
+            ) : null}
           </>
         ) : null}
       </View>
@@ -93,4 +130,5 @@ const styles = StyleSheet.create({
   content: { gap: 8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { flex: 1 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

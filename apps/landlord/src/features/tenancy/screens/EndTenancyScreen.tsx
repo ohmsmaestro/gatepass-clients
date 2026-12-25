@@ -1,11 +1,6 @@
 // 124 · End tenancy (EndTenancy.dc.html)
 import type { AppError, Schema } from "@gatepass/api-client";
-import {
-  firstNameOf,
-  formatDate,
-  refundAfterDeductions,
-  todayDayKey,
-} from "@gatepass/core";
+import { firstNameOf, formatDate, todayDayKey } from "@gatepass/core";
 import {
   AppText,
   Banner,
@@ -27,7 +22,7 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 import {
@@ -41,6 +36,10 @@ import {
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
 import {
   UploadedFileRow,
@@ -49,17 +48,18 @@ import {
 import { useFileUploads } from "../../../shared/uploads/useFileUploads";
 import { EndTenancyDeductionSheet } from "../components/EndTenancyDeductionSheet";
 import { EndTenancyDepositCard } from "../components/EndTenancyDepositCard";
+import { useDeductionList } from "../hooks/useDeductionList";
 import { useEndTenancy } from "../hooks/useTenancyMutations";
 import { useTenancy } from "../hooks/useTenancyQueries";
 import {
   END_TENANCY_REASON_OPTIONS,
-  type EndTenancyDeduction,
   type EndTenancyFormValues,
   MOVE_OUT_PHOTO_LIMIT,
   endTenancyDefaultValues,
   endTenancyFormSchema,
   endTenancyRequestFromForm,
   isSoonerThanNoticePeriod,
+  refundLeftForDeduction,
   refusedEndTenancyFields,
 } from "../model/endTenancyForm";
 
@@ -133,9 +133,14 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
   const navigation = useLandlordNavigation();
   const destinations = useLandlordDestinations();
   const endTenancy = useEndTenancy();
-  const [deductions, setDeductions] = useState<EndTenancyDeduction[]>([]);
-  const nextDeductionNumber = useRef(1);
+  const isOffline = useWritesDisabledOffline();
+  const { deductions, addDeduction, updateDeduction, removeDeduction } =
+    useDeductionList();
   const [isDeductionSheetOpen, setIsDeductionSheetOpen] = useState(false);
+  /** The row open in the sheet; `null` while a new deduction is added. */
+  const [editedDeductionId, setEditedDeductionId] = useState<string | null>(
+    null,
+  );
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [submitError, setSubmitError] = useState<AppError | null>(null);
   /** A problem that stops the form before it is sent (files still going up). */
@@ -178,28 +183,29 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
     firstNameOf(tenancy.tenant.name) || copy.s124.tenantFallback;
   const todayKey = todayDayKey();
   const depositKobo = tenancy.terms.depositKobo;
-  const remainingRefundKobo = refundAfterDeductions(
-    depositKobo,
-    deductions.map((deduction) => deduction.amountKobo),
-  );
+  const editedDeduction =
+    deductions.find((deduction) => deduction.localId === editedDeductionId) ??
+    null;
   const canBeEnded = tenancy.status === "ACTIVE";
   const noticeLetterFile = noticeLetter.files[0];
 
-  function addDeduction(deduction: { label: string; amountKobo: number }) {
-    const localId = `deduction-${nextDeductionNumber.current}`;
-    nextDeductionNumber.current += 1;
-    setSubmitError(null);
-    setDeductions((currentDeductions) => [
-      ...currentDeductions,
-      { localId, ...deduction },
-    ]);
+  function openDeductionSheet(localId: string | null) {
+    setEditedDeductionId(localId);
+    setIsDeductionSheetOpen(true);
   }
 
-  function removeDeduction(localId: string) {
+  function saveDeduction(deduction: { label: string; amountKobo: number }) {
     setSubmitError(null);
-    setDeductions((currentDeductions) =>
-      currentDeductions.filter((deduction) => deduction.localId !== localId),
-    );
+    if (editedDeduction === null) {
+      addDeduction(deduction);
+    } else {
+      updateDeduction(editedDeduction.localId, deduction);
+    }
+  }
+
+  function removeDeductionRow(localId: string) {
+    setSubmitError(null);
+    removeDeduction(localId);
   }
 
   /** "End tenancy": checks the form and the files, then asks to confirm. */
@@ -280,12 +286,15 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
   return (
     <Screen
       footer={
-        <Button
-          label={copy.s124.endTenancy}
-          disabled={!canBeEnded}
-          isLoading={isSubmitting}
-          onPress={() => void askToConfirm()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.s124.endTenancy}
+            disabled={!canBeEnded || isOffline}
+            isLoading={isSubmitting}
+            onPress={() => void askToConfirm()}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -453,8 +462,9 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
                 depositKobo={depositKobo}
                 deductions={deductions}
                 isDisabled={isSubmitting}
-                onAddPress={() => setIsDeductionSheetOpen(true)}
-                onRemovePress={removeDeduction}
+                onAddPress={() => openDeductionSheet(null)}
+                onEditPress={openDeductionSheet}
+                onRemovePress={removeDeductionRow}
                 error={
                   submitError?.code === "DEDUCTIONS_EXCEED_DEPOSIT"
                     ? copy.s124.deductionsExceedDeposit
@@ -548,8 +558,18 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
       <EndTenancyDeductionSheet
         isOpen={isDeductionSheetOpen}
         onClose={() => setIsDeductionSheetOpen(false)}
-        remainingRefundKobo={remainingRefundKobo}
-        onAdd={addDeduction}
+        deduction={editedDeduction}
+        remainingRefundKobo={refundLeftForDeduction(
+          depositKobo,
+          deductions,
+          editedDeductionId,
+        )}
+        onSave={saveDeduction}
+        onRemove={() => {
+          if (editedDeductionId !== null) {
+            removeDeductionRow(editedDeductionId);
+          }
+        }}
       />
       <ConfirmSheet
         isOpen={isConfirmOpen}
@@ -572,6 +592,7 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
 
 const styles = StyleSheet.create({
   content: { gap: 18, paddingTop: 8, paddingBottom: 16 },
+  footer: { gap: 8 },
   labelled: { gap: 8 },
   dates: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   date: { flex: 1 },

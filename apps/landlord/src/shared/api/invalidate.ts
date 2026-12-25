@@ -117,5 +117,149 @@ export function afterReminderSent(
 ): Promise<void> {
   return invalidateAll(queryClient, [
     queryKeys.unit(landlordProfileId, unitId),
+    queryKeys.reminderLog(landlordProfileId),
   ]);
+}
+
+/** The reminder schedule was saved (126). */
+export function afterReminderSettingsSaved(
+  queryClient: QueryClient,
+  landlordProfileId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.reminderSettings(landlordProfileId),
+    queryKeys.account(landlordProfileId),
+    // The next reminder of every unit.
+    queryKeys.unitDetails(landlordProfileId),
+  ]);
+}
+
+/** An off-app payment was recorded or withdrawn (130, 128). */
+export function afterOffAppPaymentChanged(
+  queryClient: QueryClient,
+  landlordProfileId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.ledgerLists(landlordProfileId),
+    queryKeys.unitDetails(landlordProfileId),
+    queryKeys.tenancyLists(landlordProfileId),
+    queryKeys.dashboard(landlordProfileId),
+  ]);
+}
+
+/** A dispute was answered (131). */
+export function afterDisputeAnswered(
+  queryClient: QueryClient,
+  landlordProfileId: string,
+  disputeId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.dispute(landlordProfileId, disputeId),
+    queryKeys.ledgerLists(landlordProfileId),
+    queryKeys.unitDetails(landlordProfileId),
+    queryKeys.dashboard(landlordProfileId),
+  ]);
+}
+
+/** A caretaker was invited, changed or removed (138). */
+export function afterCaretakerChanged(
+  queryClient: QueryClient,
+  landlordProfileId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.caretakers(landlordProfileId),
+    queryKeys.propertyDetails(landlordProfileId),
+    queryKeys.account(landlordProfileId),
+    queryKeys.payoutAccount(landlordProfileId),
+  ]);
+}
+
+/** The profile was saved (140): `/auth/me` is reloaded by the hook itself. */
+export function afterProfileSaved(
+  queryClient: QueryClient,
+  landlordProfileId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [queryKeys.account(landlordProfileId)]);
+}
+
+/** The inbox was read, or a notification arrived (136, pushes). */
+export function afterNotificationsChanged(
+  queryClient: QueryClient,
+  landlordProfileId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.notifications(landlordProfileId),
+  ]);
+}
+
+/**
+ * A push arrived while the app is open (SYSTEM_DESIGN section 10, realtime
+ * hints): everything the event can have changed is refetched; nothing is
+ * navigated.
+ */
+export function afterPushReceived(
+  queryClient: QueryClient,
+  landlordProfileId: string,
+  notificationType: string,
+): Promise<void> {
+  const notifications = queryKeys.notifications(landlordProfileId);
+  const dashboard = queryKeys.dashboard(landlordProfileId);
+  const ledger = queryKeys.ledgerLists(landlordProfileId);
+  const units = queryKeys.unitDetails(landlordProfileId);
+  const properties = queryKeys.propertyDetails(landlordProfileId);
+  if (notificationType === "PAYMENT_RECEIVED") {
+    return invalidateAll(queryClient, [
+      notifications,
+      dashboard,
+      ledger,
+      units,
+      properties,
+    ]);
+  }
+  if (
+    notificationType.startsWith("PAYOUT_") ||
+    notificationType === "SETTLEMENT_UPDATED"
+  ) {
+    return invalidateAll(queryClient, [
+      notifications,
+      dashboard,
+      queryKeys.settlementLists(landlordProfileId),
+      queryKeys.payoutAccount(landlordProfileId),
+      queryKeys.receipts(landlordProfileId),
+    ]);
+  }
+  if (notificationType.startsWith("DISPUTE_")) {
+    return invalidateAll(queryClient, [
+      notifications,
+      dashboard,
+      ledger,
+      queryKeys.disputes(landlordProfileId),
+    ]);
+  }
+  if (notificationType.startsWith("INVITE_")) {
+    return invalidateAll(queryClient, [
+      notifications,
+      dashboard,
+      units,
+      properties,
+      queryKeys.tenantInvites(landlordProfileId),
+      queryKeys.account(landlordProfileId),
+    ]);
+  }
+  if (notificationType.startsWith("TERMS_")) {
+    return invalidateAll(queryClient, [
+      notifications,
+      units,
+      queryKeys.tenancies(landlordProfileId),
+    ]);
+  }
+  if (notificationType.startsWith("OFFAPP_")) {
+    return invalidateAll(queryClient, [
+      notifications,
+      dashboard,
+      ledger,
+      units,
+    ]);
+  }
+  return invalidateAll(queryClient, [notifications]);
 }

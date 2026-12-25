@@ -181,6 +181,57 @@ export function useWithdrawTenancyEnd() {
   });
 }
 
+interface ReviseDeductionsInput {
+  tenancyId: string;
+  /** `version` of the tenancy the deductions were read from; sent as `If-Match`. */
+  version: number;
+  revision: Schema<"LandlordReviseDeductionsRequest">;
+}
+
+/**
+ * `PATCH /landlord/tenancies/{id}/end` with `If-Match`: revises the
+ * deductions while the tenant has not agreed, or disputes them; the tenant
+ * is told and has to agree again. Throws `DEDUCTIONS_EXCEED_DEPOSIT`,
+ * `DEDUCTIONS_ALREADY_AGREED` and `CONFLICT_STALE_VERSION`.
+ */
+export function useReviseDeductions() {
+  const apiClient = useApiClient();
+  const queryClient = useQueryClient();
+  const landlordProfileId = useLandlordProfileId();
+  return useMutation({
+    retry: false,
+    mutationFn: async ({
+      tenancyId,
+      version,
+      revision,
+    }: ReviseDeductionsInput) => {
+      const { data: endResult } = await apiClient.PATCH(
+        "/landlord/tenancies/{id}/end",
+        {
+          params: {
+            header: {
+              ...requireLandlordProfileHeader(landlordProfileId),
+              "If-Match": String(version),
+            },
+            path: { id: tenancyId },
+          },
+          body: revision,
+        },
+      );
+      if (!endResult) {
+        throw new Error("The revised deductions answer was empty.");
+      }
+      return endResult;
+    },
+    onSettled(_endResult, _error, { tenancyId }) {
+      // Also after a failure: a refusal means the ending on screen is out of date.
+      if (landlordProfileId !== null) {
+        void afterTenancyEndChanged(queryClient, landlordProfileId, tenancyId);
+      }
+    },
+  });
+}
+
 interface SendUnitReminderInput {
   unitId: string;
   /** From `useSubmissionKey`: the same for every retry of the same tap. */

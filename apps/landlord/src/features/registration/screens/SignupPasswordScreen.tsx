@@ -22,6 +22,10 @@ import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { useRegistrationDraftStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
 import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
+import {
   createPasswordChecklist,
   measurePasswordStrength,
   newPasswordFormSchema,
@@ -132,16 +136,20 @@ export function SignupPasswordScreen() {
   }
 
   const isSubmitting = completeSignup.isPending;
+  const isOffline = useWritesDisabledOffline();
 
   return (
     <Screen
       footer={
-        <Button
-          label={copy.s106.continueLabel}
-          disabled={!formState.isValid || hasExpired}
-          isLoading={isSubmitting}
-          onPress={() => void submit()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.s106.continueLabel}
+            disabled={!formState.isValid || hasExpired || isOffline}
+            isLoading={isSubmitting}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -290,4 +298,5 @@ const styles = StyleSheet.create({
   content: { gap: 18, paddingTop: 8, paddingBottom: 16 },
   passwordBlock: { gap: 10 },
   expired: { gap: 10 },
+  footer: { gap: 8 },
 });

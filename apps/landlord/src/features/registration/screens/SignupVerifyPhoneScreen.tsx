@@ -11,6 +11,10 @@ import { StyleSheet, View } from "react-native";
 import { useLandlordNavigation } from "../../../navigation/types";
 import { useRegistrationDraftStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { CodeEntry } from "../../auth";
 import { RegistrationProgress } from "../components/RegistrationProgress";
 
@@ -24,6 +28,7 @@ export function SignupVerifyPhoneScreen() {
   const invite = useRegistrationDraftStore((draft) => draft.invite);
   const challenge = useRegistrationDraftStore((draft) => draft.challenge);
   const isCaretakerInvite = invite?.type === "CARETAKER";
+  const isOffline = useWritesDisabledOffline();
 
   const otp = useOtpChallenge({
     challenge,
@@ -46,12 +51,15 @@ export function SignupVerifyPhoneScreen() {
   return (
     <Screen
       footer={
-        <Button
-          label={copy.s105.verify}
-          disabled={!otp.isCodeComplete || hasTooManyAttempts}
-          isLoading={otp.isVerifying}
-          onPress={() => otp.verify(otp.code)}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.s105.verify}
+            disabled={!otp.isCodeComplete || hasTooManyAttempts || isOffline}
+            isLoading={otp.isVerifying}
+            onPress={() => otp.verify(otp.code)}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -100,4 +108,5 @@ export function SignupVerifyPhoneScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: 20, paddingTop: 8 },
+  footer: { gap: 8 },
 });

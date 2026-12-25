@@ -1,12 +1,20 @@
 import { AppError } from "@gatepass/api-client";
 import { useSessionStore } from "@gatepass/mobile-shell";
+import { useActiveLandlordProfileStore } from "../bootstrap/activeLandlordProfile";
 import { resolveLandlordContext } from "../bootstrap/landlordContext";
 
-/** The landlord profile `/landlord/**` requests act for, from the session. */
+/**
+ * The landlord profile `/landlord/**` requests act for: the context the
+ * user chose, otherwise the first one of the session.
+ */
 export function useLandlordProfileId(): string | null {
+  const selectedProfileId = useActiveLandlordProfileStore(
+    (activeProfile) => activeProfile.selectedProfileId,
+  );
   return useSessionStore(
     (session) =>
-      resolveLandlordContext(session.memberships)?.landlordProfileId ?? null,
+      resolveLandlordContext(session.memberships, selectedProfileId)
+        ?.landlordProfileId ?? null,
   );
 }
 

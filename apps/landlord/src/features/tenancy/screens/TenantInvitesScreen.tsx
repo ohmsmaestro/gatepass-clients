@@ -28,6 +28,10 @@ import { useCan } from "../../../shared/access/can";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
 import { TenantInviteRow } from "../components/TenantInviteRow";
 import { useTenantInvites } from "../hooks/useTenancyQueries";
@@ -55,6 +59,7 @@ export function TenantInvitesScreen() {
   const goBack = useBackWithFallback(destinations.openProperties);
   const showToast = useToast();
   const canInvite = useCan("tenant.invite");
+  const isOffline = useWritesDisabledOffline();
   const invitesQuery = useTenantInvites();
   const resendInvite = useResendTenantInvite();
   const cancelInvite = useCancelTenantInvite();
@@ -214,6 +219,7 @@ export function TenantInvitesScreen() {
           value={filter}
           onChangeValue={setFilter}
         />
+        {canInvite ? <OfflineWriteNotice /> : null}
         {shownInvites.length === 0 ? (
           <EmptyState
             variant="inline"
@@ -233,7 +239,8 @@ export function TenantInvitesScreen() {
                 isResending={
                   resendInvite.isPending && resendInvite.variables === invite.id
                 }
-                isBusy={isBusy}
+                // Resend and cancel are writes: off while offline.
+                isBusy={isBusy || isOffline}
                 onResendPress={() => resend(invite)}
                 onCancelPress={() => setInviteToCancel(invite)}
               />

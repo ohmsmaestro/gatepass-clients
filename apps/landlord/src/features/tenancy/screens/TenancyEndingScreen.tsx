@@ -4,6 +4,7 @@ import { ResultScreen } from "@gatepass/mobile-ui";
 import { useLandlordDestinations } from "../../../navigation/destinations";
 import { useLandlordRoute } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the tenancy is set to end; there is no way
@@ -11,6 +12,7 @@ import { copy } from "../../../shared/copy/en";
  * for the tenant to agree to the deductions.
  */
 export function TenancyEndingScreen() {
+  useLockedSuccessScreen();
   const route = useLandlordRoute<"TenancyEnding">();
   const destinations = useLandlordDestinations();
   // Optional chaining: in design preview the route can be opened bare.

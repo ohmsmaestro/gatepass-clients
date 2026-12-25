@@ -21,10 +21,12 @@ interface DeviceStore {
   deviceId: string | null;
   estate: EnrolledEstate | null;
   gate: EnrolledGate | null;
-  /** ISO-8601 time the guard list last synced. */
+  /** ISO-8601 time of the last successful sync. */
   lastSyncAt: string | null;
   connectivity: Connectivity;
   isSyncing: boolean;
+  /** The phone's clock cannot be trusted near a window edge. */
+  isClockInDoubt: boolean;
   /** Set when the platform revoked this phone; shown once on 67. */
   wasRevoked: boolean;
   update: (changes: Partial<Omit<DeviceStore, "update">>) => void;
@@ -39,6 +41,7 @@ export const useDeviceStore = create<DeviceStore>()((setState) => ({
   lastSyncAt: null,
   connectivity: "unknown",
   isSyncing: false,
+  isClockInDoubt: false,
   wasRevoked: false,
   update: (changes) => setState(changes),
 }));

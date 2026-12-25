@@ -7,6 +7,7 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the invite was sent; there is no way back to
@@ -14,6 +15,7 @@ import { copy } from "../../../shared/copy/en";
  * 121 in its place; "Back to {Property}" leaves the flow for 115.
  */
 export function TenantInvitedScreen() {
+  useLockedSuccessScreen();
   const navigation = useLandlordNavigation();
   const route = useLandlordRoute<"TenantInvited">();
   const destinations = useLandlordDestinations();

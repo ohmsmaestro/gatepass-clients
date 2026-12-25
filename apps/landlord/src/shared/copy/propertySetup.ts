@@ -51,8 +51,14 @@ export const propertySetupCopy = {
     namingPreviewLabel: "Unit names preview",
     flatName: (unitNumber: number) => `Flat ${unitNumber}`,
     unitName: (unitMark: string | number) => `Unit ${unitMark}`,
-    // Proposed: custom names cannot be sent with the property (contract).
-    customNamingHint: "You’ll name each unit when you add its details.",
+    // Not designed: one name per unit for "Custom" (TICKETS LND-147).
+    customNameLabel: (unitNumber: number) => `Unit ${unitNumber} name`,
+    // Proposed.
+    customNameRequired: "Enter a name for this unit",
+    customNameDuplicate: "Another unit already has this name",
+    // Proposed: the contract saves a unit's name with its details (116).
+    customNamingHint:
+      "Each name is saved when you add that unit’s rent and details.",
     // Proposed: edit mode, where count and naming are fixed.
     unitsFixedHint: "Units and their names can’t be changed here.",
     noUnitsLeft: (estateName: string) =>
@@ -196,6 +202,15 @@ export const propertySetupCopy = {
     // Not designed: choosing which unit to set up (TICKETS LND-151).
     whichUnit: "Which unit?",
     allSetUp: "Every unit here is set up.",
+    // Not designed: attaching another assigned unit from "Add unit" on 115
+    // (gap G-16). Proposed strings.
+    attachBody: (unitCount: number, propertyName: string) =>
+      unitCount === 1
+        ? `Your estate assigned you 1 more unit. Add it to ${propertyName}.`
+        : `Your estate assigned you ${unitCount} more units. Add one to ${propertyName}.`,
+    attachUnit: "Choose a unit to add",
+    attachSheetTitle: "Add which unit?",
+    attaching: "Adding the unit",
     // Not designed: 116 opened without a unit or a property (from 119's
     // empty state), so the property is chosen first.
     whichProperty: "Which property?",

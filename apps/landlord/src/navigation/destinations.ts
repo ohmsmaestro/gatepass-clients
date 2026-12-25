@@ -60,7 +60,7 @@ function leaveFlowToTabScreen(
 }
 
 /**
- * Every place the screens of 111–125 navigate to, by name. Screens call
+ * Every place the screens of 111–149 navigate to, by name. Screens call
  * these instead of building nested navigation parameters; routes whose
  * screens are not built yet open their design placeholder.
  */
@@ -83,10 +83,8 @@ export function useLandlordDestinations() {
       openUnitDetail: (unitId: string) =>
         openTabScreen(navigation, "UnitsStack", "UnitDetail", { unitId }),
       openLedger: () => openTabScreen(navigation, "LedgerStack"),
-      openRecordPayment: (payment?: {
-        tenancyId?: string;
-        chargeId?: string;
-      }) => openTabScreen(navigation, "LedgerStack", "RecordPayment", payment),
+      openRecordPayment: (payment?: LandlordRouteParamList["RecordPayment"]) =>
+        openTabScreen(navigation, "LedgerStack", "RecordPayment", payment),
       openAccount: () => openTabScreen(navigation, "AccountStack"),
 
       // Flow screens above the tabs.
@@ -108,7 +106,25 @@ export function useLandlordDestinations() {
       openEndTenancy: (tenancy: LandlordRouteParamList["EndTenancy"]) =>
         navigation.navigate("EndTenancy", tenancy),
       openNotifications: () => navigation.navigate("Notifications"),
-      openSettlements: () => navigation.navigate("Settlements"),
+      openSettlements: (month?: string) =>
+        navigation.navigate("Settlements", month ? { month } : undefined),
+      openNotificationSettings: () =>
+        navigation.navigate("NotificationSettings"),
+      openProfile: () => navigation.navigate("Profile"),
+      openSettings: () => navigation.navigate("Settings"),
+      openChangePassword: () => navigation.navigate("ChangePassword"),
+      openHelp: () => navigation.navigate("Help"),
+      openHelpArticle: (articleId: string) =>
+        navigation.navigate("HelpArticle", { articleId }),
+      openSupportChat: (prefilledMessage?: string) =>
+        navigation.navigate(
+          "SupportChat",
+          prefilledMessage ? { prefilledMessage } : undefined,
+        ),
+      openPrivacyPolicy: () => navigation.navigate("PrivacyPolicy"),
+      openTerms: () => navigation.navigate("Terms"),
+      openSignOutSheet: () => navigation.navigate("SignOutSheet"),
+
       openReminders: () => navigation.navigate("Reminders"),
       openCaretakers: () => navigation.navigate("Caretakers"),
       openDispute: (disputeId: string) =>
@@ -130,6 +146,14 @@ export function useLandlordDestinations() {
       ) => leaveFlowToTabScreen("UnitsStack", "PropertyDetail", propertyDetail),
       leaveToUnitDetail: (unitId: string) =>
         leaveFlowToTabScreen("UnitsStack", "UnitDetail", { unitId }),
+      leaveToLedger: () => leaveFlowToTabScreen("LedgerStack"),
+      leaveToAccount: () => leaveFlowToTabScreen("AccountStack"),
+      /** Back to 142 from a screen above it (145 "Back to settings"). */
+      leaveToSettings: () => {
+        if (navigationRef.isReady()) {
+          navigationRef.dispatch(StackActions.popTo("Settings"));
+        }
+      },
     }),
     [navigation],
   );

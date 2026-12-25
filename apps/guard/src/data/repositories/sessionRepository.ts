@@ -63,17 +63,35 @@ export const sessionRepository = {
     };
   },
 
-  /** Replaces the row: one guard at a time is on the phone. */
+  /**
+   * Stores the session: one guard at a time is on the phone. The shift
+   * counters are not part of `StoredGuardSession`: they stay while the same
+   * guard's row is updated and start at zero for another guard.
+   */
   async save(
     transaction: DatabaseTransaction,
     session: StoredGuardSession,
   ): Promise<void> {
-    await transaction.execute("DELETE FROM guard_session");
+    await transaction.execute(
+      "DELETE FROM guard_session WHERE guard_id <> ?",
+      [session.guardId],
+    );
     await transaction.execute(
       `INSERT INTO guard_session (slot, guard_id, guard_first_name,
          guard_last_name, shift_id, rostered, rostered_start, rostered_end,
          signed_in_at, started_at, state, signed_in_offline)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (slot) DO UPDATE SET
+         guard_first_name = excluded.guard_first_name,
+         guard_last_name = excluded.guard_last_name,
+         shift_id = excluded.shift_id,
+         rostered = excluded.rostered,
+         rostered_start = excluded.rostered_start,
+         rostered_end = excluded.rostered_end,
+         signed_in_at = excluded.signed_in_at,
+         started_at = excluded.started_at,
+         state = excluded.state,
+         signed_in_offline = excluded.signed_in_offline`,
       [
         session.guardId,
         session.guardFirstName,

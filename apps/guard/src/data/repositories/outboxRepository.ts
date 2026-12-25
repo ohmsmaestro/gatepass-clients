@@ -38,8 +38,8 @@ export const outboxRepository: OutboxWriter & {
   async enqueueRequest(transaction, request) {
     await transaction.execute(
       `INSERT INTO outbox_requests (id, method, path, body_json,
-         depends_on_json, label, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         depends_on_json, label, created_at, auth_token)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         request.id,
         request.method,
@@ -48,6 +48,7 @@ export const outboxRepository: OutboxWriter & {
         JSON.stringify(request.dependsOn),
         request.label,
         request.createdAt,
+        request.authToken ?? null,
       ],
     );
   },

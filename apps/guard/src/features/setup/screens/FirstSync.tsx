@@ -11,6 +11,7 @@ import { guardRepository } from "../../../data/repositories/guardRepository";
 import { copy } from "../../../i18n/en";
 import { useHardwareBack } from "../../../lib/useHardwareBack";
 import { syncGuardDirectory } from "../../../services/sync/guardDirectorySync";
+import { requestSync } from "../../../services/sync/syncEngine";
 import { BadgeCircle } from "../../../ui/BadgeCircle";
 
 const BADGE_DIAMETER = 92;
@@ -19,8 +20,8 @@ const BADGE_DIAMETER = 92;
  * Blocks until the first sync after linking has finished, then opens the
  * setup-code step when a guard still has no PIN, or the sign-in screen.
  *
- * What is downloaded today is the guard list (the picker, the roster and
- * the PIN verifiers); the passes join this step with the sync engine.
+ * Two downloads: the guard list (the picker, the roster and the PIN
+ * verifiers), then the first full pull of the gate cache by the sync engine.
  */
 export function FirstSync() {
   const navigation = useNavigation<GuardStackNavigation>();
@@ -31,6 +32,11 @@ export function FirstSync() {
     setHasFailed(false);
     const syncResult = await syncGuardDirectory();
     if (syncResult !== "synced") {
+      setHasFailed(true);
+      return;
+    }
+    // The passes, keys, units and rules: the gate must not open without them.
+    if ((await requestSync("bootstrap")) !== "synced") {
       setHasFailed(true);
       return;
     }

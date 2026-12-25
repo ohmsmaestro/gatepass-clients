@@ -19,12 +19,17 @@ import {
 } from "@gatepass/mobile-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePreventScreenCapture } from "expo-screen-capture";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 import { useLandlordNavigation } from "../../../navigation/types";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { resolveLandlordContext } from "../../../shared/bootstrap/landlordContext";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { RegistrationProgress } from "../components/RegistrationProgress";
 import {
   type IdentityMethod,
@@ -50,7 +55,10 @@ const DATE_OF_BIRTH_DISPLAY_LENGTH = "14 / 03 / 1968".length;
  * cleared as soon as the check settles and is never stored or logged.
  */
 export function KycScreen() {
+  // The identity number is on this screen (SYSTEM_DESIGN section 13).
+  usePreventScreenCapture("identity-check");
   const navigation = useLandlordNavigation();
+  const isOffline = useWritesDisabledOffline();
   const { verifyMutation, recordVerified } = useVerifyIdentity();
   const [checkError, setCheckError] = useState<AppError | null>(null);
   const [hasMismatch, setHasMismatch] = useState(false);
@@ -152,12 +160,17 @@ export function KycScreen() {
   return (
     <Screen
       footer={
-        <Button
-          label={isChecking ? copy.s107.verifying : copy.s107.verify}
-          disabled={!formState.isValid || isChecking || hasNoAttemptsLeft}
-          isLoading={isChecking}
-          onPress={() => void submit()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={isChecking ? copy.s107.verifying : copy.s107.verify}
+            disabled={
+              !formState.isValid || isChecking || hasNoAttemptsLeft || isOffline
+            }
+            isLoading={isChecking}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -290,7 +303,7 @@ export function KycScreen() {
               label={copy.common.tryAgain}
               variant="secondary"
               dimension="medium"
-              disabled={!formState.isValid}
+              disabled={!formState.isValid || isOffline}
               onPress={() => void submit()}
             />
           </View>
@@ -324,4 +337,5 @@ const styles = StyleSheet.create({
   content: { gap: 18, paddingTop: 8, paddingBottom: 16 },
   method: { gap: 8 },
   retry: { gap: 10 },
+  footer: { gap: 8 },
 });

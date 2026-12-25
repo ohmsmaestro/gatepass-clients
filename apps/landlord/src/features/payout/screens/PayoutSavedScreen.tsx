@@ -4,6 +4,7 @@ import { ResultScreen } from "@gatepass/mobile-ui";
 import { useLandlordRoute } from "../../../navigation/types";
 import { useOnboardingProgress } from "../../../shared/bootstrap/onboardingProgress";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 import { SCHEDULE_SUMMARIES, savedAccountSentence } from "../model/payoutForm";
 
 /**
@@ -12,6 +13,7 @@ import { SCHEDULE_SUMMARIES, savedAccountSentence } from "../model/payoutForm";
  * app, "Go to dashboard" opens the dashboard.
  */
 export function PayoutSavedScreen() {
+  useLockedSuccessScreen();
   const route = useLandlordRoute<"PayoutSaved">();
   const { goToDashboard, goToAddProperty } = useOnboardingProgress();
   // Optional chaining: in design preview the route can be opened bare.

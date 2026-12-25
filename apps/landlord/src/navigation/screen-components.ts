@@ -1,10 +1,16 @@
 import { DesignPlaceholderRoute } from "@gatepass/mobile-shell";
 import type { ComponentType } from "react";
+import { accountScreens } from "../features/account";
 import { authScreens } from "../features/auth";
 import { dashboardScreens } from "../features/dashboard";
+import { disputesScreens } from "../features/disputes";
+import { ledgerScreens } from "../features/ledger";
+import { notificationsScreens } from "../features/notifications";
 import { payoutScreens } from "../features/payout";
 import { portfolioScreens } from "../features/portfolio";
 import { registrationScreens } from "../features/registration";
+import { remindersScreens } from "../features/reminders";
+import { teamScreens } from "../features/team";
 import { tenancyScreens } from "../features/tenancy";
 import { withRequiredAction } from "./GuardedScreen";
 import { routeRequiredActions } from "./guards";
@@ -21,6 +27,12 @@ const builtScreens: Partial<Record<LandlordRouteName, ComponentType>> = {
   ...dashboardScreens,
   ...portfolioScreens,
   ...tenancyScreens,
+  ...remindersScreens,
+  ...ledgerScreens,
+  ...disputesScreens,
+  ...notificationsScreens,
+  ...accountScreens,
+  ...teamScreens,
 };
 
 /** One component per route, so a navigator never sees a new identity. */

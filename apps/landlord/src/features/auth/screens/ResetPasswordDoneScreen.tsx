@@ -7,6 +7,7 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 const PAYOUT_HOLD_MILLISECONDS = 24 * 60 * 60 * 1000;
 
@@ -16,6 +17,7 @@ const PAYOUT_HOLD_MILLISECONDS = 24 * 60 * 60 * 1000;
  * clock at the moment of that answer, plus the fixed 24-hour payout hold.
  */
 export function ResetPasswordDoneScreen() {
+  useLockedSuccessScreen();
   const navigation = useLandlordNavigation();
   const route = useLandlordRoute<"ResetPasswordDone">();
   // In design preview the route can be opened bare: "now" stands in.

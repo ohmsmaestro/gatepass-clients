@@ -7,6 +7,7 @@ import {
 import { useOnboardingProgress } from "../../../shared/bootstrap/onboardingProgress";
 import { useVerifiedIdentityStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the identity check; there is no way back to
@@ -14,6 +15,7 @@ import { copy } from "../../../shared/copy/en";
  * leaves set-up.
  */
 export function KycSuccessScreen() {
+  useLockedSuccessScreen();
   const navigation = useLandlordNavigation();
   const route = useLandlordRoute<"KycSuccess">();
   const { goToDashboard } = useOnboardingProgress();

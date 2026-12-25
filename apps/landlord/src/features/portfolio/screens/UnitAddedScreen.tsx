@@ -7,6 +7,7 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the save; there is no way back to 116.
@@ -15,6 +16,7 @@ import { copy } from "../../../shared/copy/en";
  * who already lives there.
  */
 export function UnitAddedScreen() {
+  useLockedSuccessScreen();
   const route = useLandlordRoute<"UnitAdded">();
   const navigation = useLandlordNavigation();
   const destinations = useLandlordDestinations();

@@ -7,11 +7,18 @@ import {
 import { openGateDatabaseWithKey } from "../data/db/gateDatabaseHandle";
 import { metaRepository } from "../data/repositories/metaRepository";
 import { sessionRepository } from "../data/repositories/sessionRepository";
-import { setClockOffset } from "../services/clock/trustedClock";
+import { isClockInDoubt, restoreClock } from "../services/clock/trustedClock";
 import { deviceKeyStore } from "../services/crypto/deviceKeys";
 import { wipeRevokedDevice } from "../services/enrolment/wipeDevice";
-import { clearGuardSessionLocally } from "../services/session/guardSession";
+import {
+  clearGuardSessionLocally,
+  ensureGuardToken,
+} from "../services/session/guardSession";
 import { refreshLockout } from "../services/session/lockoutService";
+import {
+  setGuardTokenProvider,
+  startSyncEngine,
+} from "../services/sync/syncEngine";
 import { useDeviceStore } from "../state/deviceStore";
 import { useGuardSessionStore } from "../state/guardSessionStore";
 
@@ -20,9 +27,9 @@ import { useGuardSessionStore } from "../state/guardSessionStore";
  * The app state (`appState.ts`) is derived from the stores afterwards.
  *
  * Rejects when an enrolled phone cannot open its database; the app then
- * shows an error instead of a half-opened gate. The sync engine, the
- * foreground service and the realtime handlers start here once they exist
- * (GRD-118, GRD-121, GRD-122).
+ * shows an error instead of a half-opened gate. The sync engine starts
+ * here; the foreground service and the realtime handlers start here once
+ * they exist (GRD-121, GRD-122).
  */
 export async function bootstrap(): Promise<void> {
   setDeviceRevokedListener(() => {
@@ -31,6 +38,7 @@ export async function bootstrap(): Promise<void> {
   setGuardSessionEndedListener(() => {
     void clearGuardSessionLocally();
   });
+  setGuardTokenProvider(ensureGuardToken);
 
   const deviceSecrets = await deviceKeyStore.readDeviceSecrets();
   if (deviceSecrets === null) {
@@ -40,7 +48,11 @@ export async function bootstrap(): Promise<void> {
 
   setDeviceToken(deviceSecrets.deviceToken);
   await openGateDatabaseWithKey(deviceSecrets.databaseKey);
-  setClockOffset(metaRepository.get("clock_offset_ms") ?? 0);
+  restoreClock({
+    offsetMilliseconds: metaRepository.get("clock_offset_ms") ?? 0,
+    wasInDoubt: metaRepository.get("clock_doubt") ?? false,
+    lastWallMilliseconds: metaRepository.get("last_wall_ms"),
+  });
   await refreshLockout();
 
   const session = sessionRepository.current();
@@ -55,5 +67,7 @@ export async function bootstrap(): Promise<void> {
     estate: metaRepository.get("estate"),
     gate: metaRepository.get("gate"),
     lastSyncAt: metaRepository.get("last_sync_at"),
+    isClockInDoubt: isClockInDoubt(),
   });
+  startSyncEngine();
 }

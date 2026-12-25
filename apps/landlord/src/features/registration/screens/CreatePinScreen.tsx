@@ -2,11 +2,16 @@
 // password (LandlordPassword.dc.html) and 107 · Verify your identity
 // (LandlordKyc.dc.html), built from the shared keypad (TICKETS LND-118).
 import { AppText, PinPad, Screen } from "@gatepass/mobile-ui";
+import { usePreventScreenCapture } from "expo-screen-capture";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { useOnboardingProgress } from "../../../shared/bootstrap/onboardingProgress";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { useCreatePin } from "../../auth";
 
 type EntryPhase = "first" | "confirm";
@@ -17,6 +22,9 @@ type EntryPhase = "first" | "confirm";
  * PIN later confirms payout and password changes (step-up).
  */
 export function CreatePinScreen() {
+  // PIN entry is never captured (SYSTEM_DESIGN section 13).
+  usePreventScreenCapture("create-pin");
+  const isOffline = useWritesDisabledOffline();
   const createPin = useCreatePin();
   const { continueOnboarding } = useOnboardingProgress();
   const [phase, setPhase] = useState<EntryPhase>("first");
@@ -85,7 +93,8 @@ export function CreatePinScreen() {
           }}
           onComplete={handleComplete}
           error={message}
-          isDisabled={createPin.isPending}
+          // The PIN is saved on the platform, so the keypad is off offline.
+          isDisabled={createPin.isPending || isOffline}
           shakeSignal={shakeSignal}
           enteredLabel={copy.createPin.pinEntered}
           deleteLabel={copy.createPin.deleteKey}
@@ -93,7 +102,9 @@ export function CreatePinScreen() {
         <View style={styles.progressSlot}>
           {createPin.isPending ? (
             <ActivityIndicator accessibilityLabel={copy.createPin.saving} />
-          ) : null}
+          ) : (
+            <OfflineWriteNotice />
+          )}
         </View>
       </View>
     </Screen>

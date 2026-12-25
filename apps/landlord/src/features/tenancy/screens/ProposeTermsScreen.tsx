@@ -42,6 +42,10 @@ import {
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
 import { useCreateProposal } from "../hooks/useTenancyMutations";
 import { useTenancy } from "../hooks/useTenancyQueries";
@@ -125,6 +129,7 @@ function ProposeTermsForm({
   const navigation = useLandlordNavigation();
   const destinations = useLandlordDestinations();
   const createProposal = useCreateProposal();
+  const isOffline = useWritesDisabledOffline();
   const [sendError, setSendError] = useState<AppError | null>(null);
 
   const { control, handleSubmit, formState, setValue, setError, getValues } =
@@ -226,14 +231,17 @@ function ProposeTermsForm({
   return (
     <Screen
       footer={
-        <Button
-          label={
-            firstName ? copy.s122.send(firstName) : copy.s122.sendWithoutName
-          }
-          disabled={!isActive || hasOwnProposalWaiting}
-          isLoading={isSending}
-          onPress={() => void submit()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={
+              firstName ? copy.s122.send(firstName) : copy.s122.sendWithoutName
+            }
+            disabled={!isActive || hasOwnProposalWaiting || isOffline}
+            isLoading={isSending}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -463,6 +471,7 @@ function ProposeTermsForm({
 
 const styles = StyleSheet.create({
   content: { gap: 18, paddingTop: 8, paddingBottom: 16 },
+  footer: { gap: 8 },
   labelled: { gap: 8 },
   dates: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   date: { flex: 1 },

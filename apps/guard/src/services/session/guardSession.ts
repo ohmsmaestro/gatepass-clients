@@ -6,7 +6,12 @@ import {
   setGuardToken,
 } from "../../data/api/guardApi";
 import { getGateDatabase } from "../../data/db/gateDatabaseHandle";
+import {
+  recordShiftEnd,
+  recordShiftStart,
+} from "../../data/repositories/gateActions";
 import { guardRepository } from "../../data/repositories/guardRepository";
+import { handoverRepository } from "../../data/repositories/handoverRepository";
 import { metaRepository } from "../../data/repositories/metaRepository";
 import { outboxRepository } from "../../data/repositories/outboxRepository";
 import {
@@ -25,6 +30,7 @@ import { deviceKeyStore } from "../crypto/deviceKeys";
 import { createUuidVersion7, loadDeviceCrypto } from "../crypto/ed25519";
 import { base64ToBytes, bytesToBase64Url } from "../crypto/encoding";
 import { syncGuardDirectory } from "../sync/guardDirectorySync";
+import { requestSync } from "../sync/syncEngine";
 import {
   adoptPlatformLock,
   adoptPlatformTriesLeft,
@@ -92,17 +98,24 @@ async function startSession(
     await gateDatabase.transaction(async (transaction) => {
       if (openSession !== null && previousShiftEndId !== null) {
         // The next guard signed in while a shift was open: close it first.
-        await outboxRepository.enqueueEvent(transaction, {
-          id: previousShiftEndId,
-          deviceSequence: await metaRepository.nextDeviceSequence(transaction),
-          eventType: "SHIFT_ENDED",
-          payload: {
+        await recordShiftEnd(
+          transaction,
+          {
+            guardId: openSession.guardId,
             shiftId: openSession.shiftId,
-            reason: "NEXT_GUARD_SIGNED_IN",
+            gateId: metaRepository.get("gate")?.id ?? null,
+            trustedNowMilliseconds: trustedNow(),
+            deviceNowMilliseconds: Date.now(),
+            wasOffline: useDeviceStore.getState().connectivity !== "online",
           },
-          occurredAt: session.signedInAt,
-          guardId: openSession.guardId,
-        });
+          {
+            eventId: previousShiftEndId,
+            reason: "NEXT_GUARD_SIGNED_IN",
+            label: copy.outbox.shiftEnd(openSession.guardFirstName),
+            logTitle: copy.shiftLog.shiftEnded(openSession.guardFirstName),
+            logDetail: null,
+          },
+        );
       }
       await sessionRepository.save(transaction, session);
       await sessionRepository.markSeenToday(
@@ -372,19 +385,34 @@ export async function beginShift(): Promise<void> {
   };
 
   await gateDatabase.transaction(async (transaction) => {
-    await outboxRepository.enqueueEvent(transaction, {
-      id: eventId,
-      deviceSequence: await metaRepository.nextDeviceSequence(transaction),
-      eventType: "SHIFT_STARTED",
-      payload: {
-        trustedTime: startedAt,
-        rostered: session.isRostered,
-        rosterShiftId: rosteredShiftId,
-        signedInOffline: session.isSignedInOffline,
+    const gate = metaRepository.get("gate");
+    await recordShiftStart(
+      transaction,
+      {
+        guardId: session.guardId,
+        shiftId: session.shiftId,
+        gateId: gate?.id ?? null,
+        trustedNowMilliseconds: Date.parse(startedAt),
+        deviceNowMilliseconds: Date.now(),
+        wasOffline: useDeviceStore.getState().connectivity !== "online",
       },
-      occurredAt: startedAt,
-      guardId: session.guardId,
-    });
+      {
+        eventId,
+        isRostered: session.isRostered,
+        rosterShiftId: rosteredShiftId,
+        isSignedInOffline: session.isSignedInOffline,
+        label: copy.outbox.shiftStart(session.guardFirstName),
+        logTitle: copy.shiftLog.shiftStarted(session.guardFirstName),
+        logDetail:
+          gate === null
+            ? null
+            : copy.shiftLog.shiftStartedDetail(
+                gate.name,
+                handoverRepository.latestForGate(gate.id)
+                  ?.fromGuardFirstName ?? null,
+              ),
+      },
+    );
     await outboxRepository.enqueueRequest(transaction, {
       id: requestId,
       method: "POST",
@@ -424,6 +452,11 @@ export async function beginShift(): Promise<void> {
           useGuardSessionStore.getState().setSession(confirmedSession);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        void requestSync("shiftStart");
+      });
+  } else {
+    void requestSync("shiftStart");
   }
 }

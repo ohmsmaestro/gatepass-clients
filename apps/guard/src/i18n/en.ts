@@ -263,5 +263,666 @@ export const copy = {
   /** Labels of queued uploads, listed on 94 · Offline sync. */
   outbox: {
     shiftStart: (guardFirstName: string) => `Shift start · ${guardFirstName}`,
+    /** Not in the design or tickets. */
+    shiftEnd: (guardFirstName: string) => `Shift end · ${guardFirstName}`,
+    /** Not in the design or tickets. */
+    handover: (guardFirstName: string) => `Handover · ${guardFirstName}`,
+    checkIn: (visitorName: string) => `Check-in · ${visitorName}`,
+    checkOut: (visitorName: string) => `Check-out · ${visitorName}`,
+    deniedUnknownCode: "Denied · unknown code",
+    /** Not in the design or tickets: a denial of a known pass. */
+    denied: (visitorName: string) => `Denied · ${visitorName}`,
+  },
+
+  /** Full weekday names, Sunday first (the order of a pass's day mask). */
+  weekdays: [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ],
+  /** Day ranges of a staff schedule. Not in the design or tickets. */
+  days: {
+    everyDay: "every day",
+    weekdays: "Monday to Friday",
+    /** "Tuesday and Thursday", "Monday, Wednesday and Friday" */
+    list: (dayNames: readonly string[]) =>
+      dayNames.length <= 1
+        ? (dayNames[0] ?? "")
+        : `${dayNames.slice(0, -1).join(", ")} and ${dayNames[dayNames.length - 1]}`,
+  },
+
+  /** Words shared by the verdict screens (75–83). */
+  pass: {
+    typeGuest: "Guest",
+    typeDelivery: "Delivery",
+    typeStaff: "Staff",
+    typeEvent: "Event",
+    /** Not in the design or tickets: on-site category of a visitor without a pass. */
+    typeWalkIn: "Visitor",
+    /** "1 person", "3 people" */
+    people: (partySize: number) => plural(partySize, "person", "people"),
+    /** A pass that names nobody. Not in the design or tickets. */
+    unnamedGuest: "Guest",
+    dispatchRider: "Dispatch rider",
+    guests: "Guests",
+    host: "Host",
+    unit: "Unit",
+    backToScanner: "Back to scanner",
+    nextVisitor: "Next visitor",
+    checkIn: "Check in",
+    logDenial: "Log denial",
+    denyEntry: "Deny entry",
+    callHost: "Call host",
+    /** "Denial logged at 2:14 pm with your name and Gate 1." */
+    denialLogged: (time: string, gateName: string) =>
+      `Denial logged at ${time} with your name and ${gateName}.`,
+    /** "Not synced since 1:52 pm. Call the host if unsure." */
+    staleStrip: (time: string | null) =>
+      time === null
+        ? "Not synced yet. Call the host if unsure."
+        : `Not synced since ${time}. Call the host if unsure.`,
+    /** Not in the design or tickets: the pass was let in a moment ago on this phone. */
+    alreadyCheckedIn: "This pass has just been checked in.",
+    /** Not in the design or tickets. */
+    couldNotSave: "That wasn’t saved. Try again.",
+    /** Watchlist warning on a Check screen. Not in the design or tickets. */
+    watchlistWarn: (reason: string) => `On the estate watchlist: ${reason}`,
+    anotherGate: "another gate",
+  },
+
+  /** 74 · Scan or enter code (GuardScan.dc.html) */
+  scan: {
+    /** "Palm Estate · until 7 pm" */
+    subtitle: (estateName: string, shiftEnd: string | null) =>
+      shiftEnd === null ? estateName : `${estateName} · until ${shiftEnd}`,
+    sos: "SOS",
+    sosLabel: "Emergency alert",
+    menu: "Menu",
+    entries: "Entries",
+    inside: "Inside",
+    denied: "Denied",
+    modeLabel: "Verify mode",
+    scanQr: "Scan QR",
+    enterCode: "Enter code",
+    chipOffline: "Offline",
+    chipSynced: "Synced",
+    chipSyncing: "Syncing…",
+    chipCheckClock: "Check clock",
+    pointAtQr: "Point at the guest's QR",
+    /** "Works offline · 312 passes saved on this phone" */
+    worksOffline: (passCount: number) =>
+      `Works offline · ${plural(passCount, "pass", "passes")} saved on this phone`,
+    simulateScan: "Simulate a scan",
+    /** Development only. */
+    simulateScanPlaceholder: "Paste a GP1 token",
+    cameraPermission: "Allow the camera to scan passes",
+    openSettings: "Open settings",
+    cameraPermissionHelp: "You can still type the 6-digit code.",
+    cannotRead: "Can’t read it? Type the 6-digit code.",
+    cameraError: "Camera isn’t working. Type the code.",
+    torchOn: "Turn the light on",
+    torchOff: "Turn the light off",
+    /** Not in the design: a QR that is not a Gatepass code. */
+    notGatepassCode: "That isn’t a Gatepass code.",
+    codeLabel: "6-digit code",
+    clear: "Clear",
+    verifyCode: "Verify code",
+    noPass: "No pass",
+    onSite: "On site",
+    /** Screen-reader text of the on-site badge. */
+    onSiteCount: (insideCount: number) => `On site, ${insideCount} inside`,
+    outboxWarning:
+      "This phone has a lot waiting to upload. Tell the estate office.",
+    /** "Chinedu Eze overstayed by 2 h 48 min" */
+    overstayBanner: (visitorName: string, duration: string) =>
+      `${visitorName} overstayed by ${duration}`,
+    checkOut: "Check out",
+  },
+
+  /** 75 · Pass valid (GuardResult.dc.html) */
+  result: {
+    /** "Verified offline · 0.2 s" */
+    verifiedOffline: (seconds: string) => `Verified offline · ${seconds} s`,
+    verifiedOnline: (seconds: string) => `Verified · ${seconds} s`,
+    allow: "Allow",
+    validGuestToday: "Valid guest pass for today",
+    cardTitle: "Visitor details",
+    /** "Guest · 1 person" */
+    guestLine: (partySize: number) =>
+      `Guest · ${plural(partySize, "person", "people")}`,
+    timeWindow: "Time window",
+    /** "until 6:00 pm" */
+    until: (time: string) => `until ${time}`,
+    /** "Note from host: park at Block C" */
+    noteFromHost: (note: string) => `Note from host: ${note}`,
+    addPhoto: "Add photo",
+    addPlate: "Add plate",
+    /** "Checked in at 2:14 pm. Adaeze has been notified." */
+    checkedIn: (time: string, hostFirstName: string) =>
+      `Checked in at ${time}. ${hostFirstName} has been notified.`,
+    checkedInOffline: (time: string, hostFirstName: string) =>
+      `Checked in at ${time}. ${hostFirstName} will be notified when signal returns.`,
+  },
+
+  /** 76 · Check ID (GuardCheck.dc.html) */
+  check: {
+    word: "CHECK",
+    /** "Pass starts at 2:00 pm. Guest is 40 minutes early." */
+    early: (startTime: string, earlyBy: string) =>
+      `Pass starts at ${startTime}. Guest is ${earlyBy} early.`,
+    /** "40 minutes", "1 hour 10 minutes" */
+    earlyBy: (totalMinutes: number) => {
+      const hours = Math.floor(totalMinutes / 60);
+      const minutes = totalMinutes % 60;
+      return [
+        hours > 0 ? plural(hours, "hour", "hours") : null,
+        minutes > 0 || hours === 0 ? plural(minutes, "minute", "minutes") : null,
+      ]
+        .filter(Boolean)
+        .join(" ");
+    },
+    /** "Guest · 1 person · 2:00 – 6:00 pm" */
+    passLine: (typeLabel: string, people: string, window: string) =>
+      `${typeLabel} · ${people} · ${window}`,
+    /** "Note: Park at Block C" */
+    note: (note: string) => `Note: ${note}`,
+    askHostNow: "Ask host to allow now",
+    /** "Asking Adaeze…" */
+    asking: (hostFirstName: string) => `Asking ${hostFirstName}…`,
+    /** "Adaeze extended the pass. You can check Kemi in." */
+    allowed: (hostFirstName: string, guestFirstName: string) =>
+      `${hostFirstName} extended the pass. You can check ${guestFirstName} in.`,
+    declined: (hostFirstName: string) => `${hostFirstName} said not yet.`,
+    noAnswer: (hostFirstName: string) => `No answer from ${hostFirstName}.`,
+    /** "Ada’s 30th is full. 25 of 25 already in." */
+    eventFull: (eventName: string, admitted: number, limit: number) =>
+      `${eventName} is full. ${admitted} of ${limit} already in.`,
+    /** "This pass is for Gate 2." */
+    otherGate: (gateTag: string) => `This pass is for ${gateTag}.`,
+    letInHere: "Let in here",
+    notSynced: "Pass not synced yet — scan the QR or call the host",
+    cannotConfirm: "This phone can’t confirm the pass. Call the host.",
+    clockDoubt: "This phone’s clock may be wrong. Call the host.",
+    /** Card title when the phone knows nothing certain about the pass. Not in the design. */
+    unconfirmedPass: "Pass not confirmed",
+    /** "Code 482 913" */
+    codeLine: (formattedCode: string) => `Code ${formattedCode}`,
+    /** Not in the design or tickets: the event without a name. */
+    thisEvent: "This event",
+  },
+
+  /** 77 · Entry denied (GuardDeny.dc.html) */
+  deny: {
+    word: "DENY",
+    /** "Host cancelled this pass at 1:05 pm" */
+    cancelled: (time: string) => `Host cancelled this pass at ${time}`,
+    /** "Guest · 1 person · cancelled" */
+    cancelledLine: (typeLabel: string, people: string) =>
+      `${typeLabel} · ${people} · cancelled`,
+    /** Not in the design: the card line of the other deny reasons. */
+    passLine: (typeLabel: string, people: string) => `${typeLabel} · ${people}`,
+    callHostInstead: "Call host instead",
+    /** "This pass was already used at 2:14 pm at Gate 1." */
+    alreadyUsedAt: (time: string, gateName: string) =>
+      `This pass was already used at ${time} at ${gateName}.`,
+    /** The platform says it was used, with no visit on this phone. Not in the design. */
+    alreadyUsed: "This pass was already used.",
+    /** "House 12 paused this pass." */
+    passPaused: (unitLabel: string) => `${unitLabel} paused this pass.`,
+    /** "The estate has paused visitors for House 12." */
+    accessPaused: (unitLabel: string) =>
+      `The estate has paused visitors for ${unitLabel}.`,
+    ended: "This pass has ended.",
+  },
+
+  /** 78 · Delivery pass (GuardDelivery.dc.html) */
+  delivery: {
+    letIn: "Let in",
+    /** "Delivery for House 21. Drop at the door, 15 minutes max." */
+    reason: (unitLabel: string, limitMinutes: number) =>
+      `Delivery for ${unitLabel}. Drop at the door, ${limitMinutes} minutes max.`,
+    cardTitle: "Pass details",
+    /** "Delivery · Jumia · expected 3:00 – 3:30 pm" */
+    passLine: (company: string | null, window: string) =>
+      company === null
+        ? `Delivery · expected ${window}`
+        : `Delivery · ${company} · expected ${window}`,
+    idStrip: "Rider leaves ID card at the gate until checkout",
+    holdId: "Hold ID",
+    plate: "Plate",
+    /** "Check in · timer 15 min" */
+    checkIn: (limitMinutes: number) => `Check in · timer ${limitMinutes} min`,
+  },
+
+  /** 79 · Staff pass (GuardStaffResult.dc.html) */
+  staff: {
+    letIn: "Let in",
+    /** "Regular staff. Allowed today, Tuesday, 8:00 am – 2:00 pm." */
+    reason: (weekday: string, hours: string) =>
+      `Regular staff. Allowed today, ${weekday}, ${hours}.`,
+    /** Not in the design: a staff pass whose schedule the phone does not hold. */
+    reasonNoSchedule: "Regular staff. Allowed today.",
+    /** "Cleaner · staff pass since March 2026" */
+    passLine: (roleLabel: string | null, since: string | null) =>
+      [roleLabel ?? "Staff", since === null ? null : `staff pass since ${since}`]
+        .filter(Boolean)
+        .join(" · "),
+    worksFor: "Works for",
+    thisMonth: "This month",
+    visits: (visitCount: number) => plural(visitCount, "visit", "visits"),
+    checkFace: "Check the face against the photo",
+    photoMatches: "Photo matches the one on file",
+    noPhoto: "No photo on file. Check with the house if unsure.",
+    notThePerson: "This isn’t the person",
+  },
+
+  /** 80 · Event pass (GuardEvent.dc.html) */
+  event: {
+    letIn: "Let in",
+    /** "Ada’s 30th · House 12. Shared code, counted per person." */
+    reason: (eventName: string, unitLabel: string) =>
+      `${eventName} · ${unitLabel}. Shared code, counted per person.`,
+    /** Guest-list mode. Not in the design. */
+    reasonGuestList: (eventName: string, unitLabel: string) =>
+      `${eventName} · ${unitLabel}. Tick each guest on the list.`,
+    /** "Event · until 11:00 pm · host Adaeze Obi" */
+    passLine: (untilTime: string, hostName: string) =>
+      `Event · until ${untilTime} · host ${hostName}`,
+    peopleInCar: "People in this car",
+    /** "17 of 25 already in" (+ " · count may be behind") */
+    alreadyIn: (admitted: number, limit: number, isBehind: boolean) =>
+      `${admitted} of ${limit} already in${isBehind ? " · count may be behind" : ""}`,
+    fewer: "One fewer",
+    more: "One more",
+    /** "Let 3 in · 20 of 25" */
+    letPeopleIn: (partySize: number, admittedAfter: number, limit: number) =>
+      `Let ${partySize} in · ${admittedAfter} of ${limit}`,
+    searchGuests: "Search the guest list",
+    /** Not in the design or tickets. */
+    guestArrived: "Arrived",
+    /** Not in the design or tickets. */
+    noGuestMatch: (searchText: string) =>
+      `Nobody on the list matches “${searchText}”`,
+    defaultName: "Event",
+  },
+
+  /** 81 · Pass expired (GuardExpired.dc.html) */
+  expired: {
+    word: "Check",
+    /** "This pass ended at 6:00 pm. It’s now 6:42 pm." */
+    ended: (endTime: string, nowTime: string) =>
+      `This pass ended at ${endTime}. It’s now ${nowTime}.`,
+    /** "Guest · 1 person · today 2:00 – 6:00 pm" */
+    passLine: (typeLabel: string, people: string, window: string) =>
+      `${typeLabel} · ${people} · ${window}`,
+    today: (window: string) => `today ${window}`,
+    strip: "Ask the host to extend it, or treat as a visitor without a pass",
+    /** "Ask Adaeze to extend" */
+    askToExtend: (hostFirstName: string) => `Ask ${hostFirstName} to extend`,
+    treatAsNoPass: "Treat as no pass",
+    /** "Mama Ada is allowed Tuesday, 8:00 am – 2:00 pm. It’s now Thursday, 9:10 am." */
+    outsideSchedule: (
+      staffName: string,
+      allowedDays: string,
+      hours: string,
+      nowWeekday: string,
+      nowTime: string,
+    ) =>
+      `${staffName} is allowed ${allowedDays}, ${hours}. It’s now ${nowWeekday}, ${nowTime}.`,
+  },
+
+  /** 82 · Pass not valid (GuardInvalid.dc.html) */
+  invalid: {
+    word: "Stop",
+    /** "This code was cancelled by the resident at 1:05 pm." */
+    cancelled: (time: string) =>
+      `This code was cancelled by the resident at ${time}.`,
+    /** "Guest · code 482 913 · cancelled" */
+    cancelledLine: (typeLabel: string, formattedCode: string) =>
+      `${typeLabel} · code ${formattedCode} · cancelled`,
+    cancelledBy: "Cancelled by",
+    /** Not in the design: who cancelled is not on the phone. */
+    theResident: "The resident",
+    strip: "Don’t argue. Call the resident if the visitor insists.",
+    callResident: "Call resident",
+    report: "Report",
+    turnAway: "Turn away",
+    unknownCode: "This code isn’t on this phone.",
+    /** "Code 482 913" */
+    codeLine: (formattedCode: string) => `Code ${formattedCode}`,
+    /** Card title of a QR the phone cannot trust. Not in the design. */
+    unknownPass: "Unknown pass",
+    otherEstate: "This pass is for another estate.",
+    /** Bad signature, unknown key or unreadable token. Not in the design. */
+    notGenuine: "This phone can’t read this pass as a Gatepass pass.",
+    watchlistTitle: "On the estate watchlist",
+    /** Not in the design: the strip of a watchlist stop. */
+    watchlistStrip: "Don’t let this person in. Call the estate office.",
+    /** "Turned away at 2:14 pm. …" reuses `pass.denialLogged`. */
+  },
+
+  /** 83 · Checked in (GuardCheckedIn.dc.html) */
+  checkedIn: {
+    /** "Kemi is checked in" */
+    title: (firstName: string) => `${firstName} is checked in`,
+    /** "3 people are checked in" */
+    titlePeople: (partySize: number) =>
+      partySize === 1 ? "1 person is checked in" : `${partySize} people are checked in`,
+    body: (hostFirstName: string) =>
+      `${hostFirstName} got a notification. The visit is on the on-site list until checkout.`,
+    bodyOffline: (hostFirstName: string) =>
+      `${hostFirstName} will get a notification when signal returns. The visit is on the on-site list until checkout.`,
+    /** "15 minutes on the clock. ID card held at the gate." */
+    bodyDelivery: (limitMinutes: number, isIdHeld: boolean) =>
+      `${limitMinutes} minutes on the clock.${isIdHeld ? " ID card held at the gate." : ""}`,
+    /** "20 of 25 for Ada’s 30th." */
+    bodyEvent: (admitted: number, limit: number, eventName: string) =>
+      `${admitted} of ${limit} for ${eventName}.`,
+    gate: "Gate",
+    host: "Host",
+    plate: "Plate",
+    guard: "Guard",
+    /** "Gate 1 · 2:14 pm" */
+    gateValue: (gateName: string, time: string) => `${gateName} · ${time}`,
+    /** "House 12 · Adaeze Obi" */
+    hostValue: (unitLabel: string, hostName: string) =>
+      `${unitLabel} · ${hostName}`,
+    /** "Musa A." */
+    guardValue: (firstName: string, lastName: string) =>
+      lastName ? `${firstName} ${lastName.charAt(0)}.` : firstName,
+    seeOnSite: "See who is on site",
+  },
+
+  /** Plate entry over a verdict screen. Not designed here: PlateSheet is a later ticket. */
+  plate: {
+    title: "Plate number",
+    placeholder: "KJA 221 HG",
+    save: "Save plate",
+  },
+
+  /** 88 · On site and check-out (GuardOnSite.dc.html) */
+  onSite: {
+    title: "On site",
+    /** "Synced 2:20 pm" */
+    synced: (time: string) => `Synced ${time}`,
+    offline: (time: string | null) =>
+      time === null ? "Offline" : `Offline · synced ${time}`,
+    syncing: "Syncing…",
+    insideNow: "Inside now",
+    shiftEntries: "Shift entries",
+    denied: "Denied",
+    search: "Search name, house or plate",
+    /** "Guest · House 12 · in 2:14 pm" (+ " · LND 482 KJ") */
+    visitLine: (
+      typeLabel: string,
+      unitLabel: string,
+      time: string,
+      plate: string | null,
+    ) =>
+      `${typeLabel} · ${unitLabel} · in ${time}${plate === null ? "" : ` · ${plate}`}`,
+    /** "Efe O. + 2" */
+    nameWithOthers: (visitorName: string, others: number) =>
+      others > 0 ? `${visitorName} + ${others}` : visitorName,
+    out: "Out",
+    /** Screen-reader text of "Out". */
+    outLabel: (visitorName: string) => `Check ${visitorName} out`,
+    checkedOut: "Checked out",
+    undo: "Undo",
+    overstayed: (visitorName: string, duration: string) =>
+      `${visitorName} overstayed by ${duration}`,
+    checkOut: "Check out",
+    reportIncident: "Report incident",
+    handOver: "Hand over shift",
+    empty: "Nobody is inside right now",
+    noMatch: (searchText: string) => `Nobody inside matches “${searchText}”`,
+  },
+
+  /** 89 · Check out (GuardCheckOut.dc.html) */
+  checkOut: {
+    title: "Check out",
+    overstayed: "Overstayed",
+    cameIn: "Came in",
+    allowedUntil: "Allowed until",
+    timeOnSite: "Time on site",
+    leftBy: "Left by",
+    /** "Gate 1 · now" */
+    leftByValue: (gateName: string) => `${gateName} · now`,
+    /** "Stayed 2 h 48 min longer than approved. House 7 will see this on their visit log." */
+    overstayBox: (duration: string, unitLabel: string) =>
+      `Stayed ${duration} longer than approved. ${unitLabel} will see this on their visit log.`,
+    beforeTheyGo: "Before they go",
+    returnId: "Return ID card",
+    /** "Held at the gate since 2:17 pm" */
+    heldSince: (time: string) => `Held at the gate since ${time}`,
+    returned: "Returned",
+    checkVehicle: "Check vehicle",
+    /** "Plate KJA 904 LT · nothing to declare" */
+    vehicleDetail: (plate: string) => `Plate ${plate} · nothing to declare`,
+    done: "Done",
+    tapWhenDone: "Tap when done",
+    /** "Confirm check-out · 7:05 pm" */
+    confirm: (time: string) => `Confirm check-out · ${time}`,
+    /** Not in the design or tickets: the visit already left. */
+    alreadyOut: "This visitor has already been checked out.",
+  },
+
+  /** 94 · Offline sync (GuardSync.dc.html) */
+  sync: {
+    offlineTitle: "Offline mode",
+    noSignal: "No signal",
+    onlineTitle: "Sync",
+    upToDate: "Up to date",
+    syncing: "Syncing…",
+    checkClock: "Check clock",
+    passListTitle: "Pass list on this phone",
+    validPasses: (passCount: number) =>
+      passCount === 1 ? "valid pass" : "valid passes",
+    /** "Last full sync 1:52 pm · signed codes still verify offline" */
+    lastFullSync: (time: string | null) =>
+      time === null
+        ? "Not synced yet · signed codes still verify offline"
+        : `Last full sync ${time} · signed codes still verify offline`,
+    lastSynced: (time: string | null) =>
+      time === null ? "Not synced yet" : `Last synced ${time}`,
+    waitingToUpload: "Waiting to upload",
+    everythingUploaded: "Everything is uploaded",
+    offlineNote:
+      "These upload on their own when signal returns. Cancelled passes can't reach this phone until then, so call the host if unsure.",
+    trySyncNow: "Try sync now",
+    syncNow: "Sync now",
+    notAccepted: "Not accepted · tell the estate office",
+    /** "This phone’s clock is wrong by 7 minutes. Tell the estate office." */
+    clockWrong: (minutes: number) =>
+      `This phone’s clock is wrong by ${plural(minutes, "minute", "minutes")}. Tell the estate office.`,
+    /** The platform flagged the clock; the difference is small or unknown. Not in the design. */
+    clockDoubt: "This phone’s clock may be wrong. Tell the estate office.",
+    /** Not in the design or tickets. */
+    stillOffline: "Still no signal. Entries are saved on this phone.",
+    /** Not in the design or tickets. */
+    syncFailed: "Sync didn’t finish. It will try again on its own.",
+  },
+
+  /** 95 · Menu (GuardMenu.dc.html) */
+  menu: {
+    title: "Menu",
+    /** "Guard · Palm Estate security" */
+    role: (estateName: string) => `Guard · ${estateName} security`,
+    onDuty: "On duty",
+    /** "Gate 1 · Day shift" */
+    shiftTitle: (gateName: string, templateName: string | null) =>
+      templateName === null ? gateName : `${gateName} · ${templateName}`,
+    /** "4 h 08 min left" */
+    timeLeft: (hours: number, minutes: number) =>
+      hours > 0
+        ? `${hours} h ${String(minutes).padStart(2, "0")} min left`
+        : `${minutes} min left`,
+    /** "25 min over" */
+    timeOver: (duration: string) => `${duration} over`,
+    /** Not in the design: a guard who is not rostered today. */
+    notRostered: "Not rostered today",
+    entries: "Entries",
+    insideNow: "Inside now",
+    denied: "Denied",
+    thisGate: "This gate",
+    shiftLog: "Shift log",
+    shiftLogDetail: "Everything that happened at this gate today",
+    onSiteNow: "On site now",
+    visitorsInside: (insideCount: number) =>
+      `${plural(insideCount, "visitor", "visitors")} inside`,
+    sync: "Sync",
+    lastSynced: (time: string | null) =>
+      time === null ? "Not synced yet" : `Last synced ${time}`,
+    upToDate: "Up to date",
+    /** "Offline · 4 waiting" */
+    offlineWaiting: (pendingCount: number) =>
+      pendingCount > 0 ? `Offline · ${pendingCount} waiting` : "Offline",
+    syncing: "Syncing…",
+    you: "You",
+    changePin: "Change shift PIN",
+    /** Not in the design: when the PIN was last changed is not on the phone. */
+    changePinDetail: "Pick a new 4-digit PIN",
+    callOffice: "Call estate office",
+    emergency: "Emergency alert",
+    emergencyDetail: "Alerts all guards and the estate office",
+    endShift: "End shift and hand over",
+  },
+
+  /** 96 · Shift log (GuardShiftLog.dc.html) */
+  shiftLog: {
+    title: "Shift log",
+    today: "Today",
+    filterLabel: "Show",
+    all: "All",
+    filterIn: "In",
+    filterOut: "Out",
+    denied: "Denied",
+    incidents: "Incidents",
+    night: "Night",
+    /** "Checked in · Kemi Bello" */
+    checkedIn: (visitorName: string) => `Checked in · ${visitorName}`,
+    /** "Guest pass · House 12" */
+    passDetail: (typeLabel: string, unitLabel: string) =>
+      `${typeLabel} pass · ${unitLabel}`,
+    checkedOut: (visitorName: string) => `Checked out · ${visitorName}`,
+    /** "House 7 · 48 min on site" */
+    checkedOutDetail: (unitLabel: string, duration: string) =>
+      `${unitLabel} · ${duration} on site`,
+    turnedAway: (visitorName: string) => `Turned away · ${visitorName}`,
+    /** "Turned away · code 482 913" */
+    turnedAwayCode: (formattedCode: string) =>
+      `Turned away · code ${formattedCode}`,
+    /** Not in the design: a pass the phone could not read. */
+    turnedAwayUnknown: "Turned away · unknown pass",
+    shiftStarted: (guardFirstName: string) =>
+      `Shift started · ${guardFirstName}`,
+    /** "Gate 1 · handover from Bayo" */
+    shiftStartedDetail: (gateName: string, fromGuard: string | null) =>
+      fromGuard === null ? gateName : `${gateName} · handover from ${fromGuard}`,
+    /** Not in the design or tickets. */
+    shiftEnded: (guardFirstName: string) => `Shift ended · ${guardFirstName}`,
+    postRevocationTitle: "Entry after cancellation",
+    postRevocationDetail: "sent to estate office",
+    empty: "Nothing here yet today",
+    /** Screen-reader text of the small clock. */
+    waitingToUpload: "Waiting to upload",
+    notAccepted: "Not accepted · tell the estate office",
+    /** Detail lines of a denial, by reason. Not in the design. */
+    denyReason: {
+      REVOKED: "Pass cancelled",
+      EXPIRED: "Pass expired",
+      NOT_YET_VALID: "Too early",
+      UNKNOWN_CODE: "Unknown code",
+      ACCESS_PAUSED: "Visitors paused for the house",
+      PASS_PAUSED: "Pass paused",
+      ALREADY_USED: "Pass already used",
+      LIMIT_REACHED: "Event full",
+      OUTSIDE_SCHEDULE: "Outside staff hours",
+      WATCHLIST_STOP: "On the watchlist",
+      REFUSED_ID: "Refused ID",
+      RESIDENT_DECLINED: "Resident declined",
+      NO_ANSWER: "No answer",
+      OTHER: "Turned away at the gate",
+    },
+  },
+
+  /** 98 · Hand over shift (GuardHandover.dc.html) */
+  handover: {
+    title: "Hand over shift",
+    /** "Your shift · 7:00 am – 7:05 pm" */
+    yourShift: (timeRange: string) => `Your shift · ${timeRange}`,
+    checkedIn: "Checked in",
+    checkedOut: "Checked out",
+    turnedAway: "Turned away",
+    incidents: "Incidents",
+    stillInside: (insideCount: number) =>
+      `${plural(insideCount, "visitor", "visitors")} still inside`,
+    passedOn: "Passed to the next guard automatically",
+    allUploaded: "All entries uploaded",
+    synced: (time: string | null) =>
+      time === null ? "Not synced yet" : `Synced ${time}`,
+    done: "Done",
+    waitingToUpload: (pendingCount: number) =>
+      `${plural(pendingCount, "entry", "entries")} waiting to upload`,
+    willUpload: "They will upload when signal returns",
+    waiting: "Waiting",
+    trySyncNow: "Try sync now",
+    noteLabel: "Note for the next guard (optional)",
+    nextGuard: "Next guard",
+    /** "Night shift · 7:00 pm – 7:00 am" */
+    nextShift: (templateName: string | null, timeRange: string) =>
+      templateName === null ? timeRange : `${templateName} · ${timeRange}`,
+    arrived: "Arrived",
+    notHereYet: "Not here yet",
+    noOneNext: "No one is rostered next",
+    officeTold: "The estate office has been told",
+    endMyShift: "End my shift",
+    /** "Bayo hasn’t arrived. End your shift anyway?" */
+    confirmNotArrived: (guardFirstName: string) =>
+      `${guardFirstName} hasn’t arrived. End your shift anyway?`,
+    /** Not in the design or tickets: buttons of the confirmation. */
+    confirmEnd: "End shift",
+    confirmStay: "Stay on shift",
+  },
+
+  /** 99 · Shift ended (GuardShiftEnded.dc.html) */
+  shiftEnded: {
+    title: "Shift ended, thank you",
+    /** "Bayo has your note and the list of 5 visitors inside. Your shift report went to the estate office." */
+    body: (
+      nextGuardFirstName: string | null,
+      hasNote: boolean,
+      insideCount: number,
+      isReportSent: boolean,
+    ) => {
+      const visitorList = `the list of ${plural(insideCount, "visitor", "visitors")} inside`;
+      const who = nextGuardFirstName ?? "The next guard";
+      const handedOver = hasNote
+        ? `${who} has your note and ${visitorList}.`
+        : `${who} has ${visitorList}.`;
+      return `${handedOver} ${
+        isReportSent
+          ? "Your shift report went to the estate office."
+          : "Your shift report will go to the estate office when signal returns."
+      }`;
+    },
+    shift: "Shift",
+    /** "7:00 am – 7:05 pm · 12 h 5 min" */
+    shiftValue: (timeRange: string, duration: string) =>
+      `${timeRange} · ${duration}`,
+    entries: "Entries",
+    /** "31 in · 26 out" */
+    entriesValue: (entries: number, exits: number) =>
+      `${entries} in · ${exits} out`,
+    turnedAway: "Turned away",
+    nextShift: "Next shift",
+    /** "Tomorrow · 7:00 am" */
+    nextShiftValue: (day: string, time: string) => `${day} · ${time}`,
+    notRostered: "Not rostered yet",
+    tomorrow: "Tomorrow",
+    backToSignIn: "Back to sign-in",
   },
 } as const;

@@ -28,6 +28,10 @@ import {
 } from "../../../navigation/types";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { CodeEntry } from "../components/CodeEntry";
 import {
   useRequestPasswordReset,
@@ -147,6 +151,7 @@ interface PhoneStepProps {
 
 function PhoneStep({ initialPhone, notice, onCodeSent }: PhoneStepProps) {
   const requestReset = useRequestPasswordReset();
+  const isOffline = useWritesDisabledOffline();
   const [requestError, setRequestError] = useState<AppError | null>(null);
   const { control, handleSubmit, formState } = useForm<
     PhoneFormInput,
@@ -204,9 +209,10 @@ function PhoneStep({ initialPhone, notice, onCodeSent }: PhoneStepProps) {
         />
       ) : null}
       <View style={styles.spacer} />
+      <OfflineWriteNotice />
       <Button
         label={copy.s101.sendCode}
-        disabled={!formState.isValid}
+        disabled={!formState.isValid || isOffline}
         isLoading={requestReset.isPending}
         onPress={() => void submit()}
       />
@@ -227,6 +233,7 @@ function CodeStep({
   onVerified,
   onTooManyAttempts,
 }: CodeStepProps) {
+  const isOffline = useWritesDisabledOffline();
   const otp = useOtpChallenge({
     challenge,
     onVerified(verifyResult) {
@@ -253,9 +260,10 @@ function CodeStep({
       </View>
       <CodeEntry otp={otp} resendLeadingText={copy.s101.didNotGetIt} />
       <View style={styles.spacer} />
+      <OfflineWriteNotice />
       <Button
         label={copy.s101.continueLabel}
-        disabled={!otp.isCodeComplete}
+        disabled={!otp.isCodeComplete || isOffline}
         isLoading={otp.isVerifying}
         onPress={() => otp.verify(otp.code)}
       />
@@ -277,6 +285,7 @@ function PasswordStep({
   onSaved,
 }: PasswordStepProps) {
   const savePassword = useSaveNewPassword();
+  const isOffline = useWritesDisabledOffline();
   const [saveError, setSaveError] = useState<AppError | null>(null);
   const formSchema = useMemo(() => newPasswordFormSchema(phone), [phone]);
   const { control, handleSubmit, formState } = useForm<NewPasswordFormValues>({
@@ -376,9 +385,10 @@ function PasswordStep({
         />
       ) : null}
       <View style={styles.spacer} />
+      <OfflineWriteNotice />
       <Button
         label={copy.s101.savePassword}
-        disabled={!formState.isValid}
+        disabled={!formState.isValid || isOffline}
         isLoading={savePassword.isPending}
         onPress={() => void submit()}
       />

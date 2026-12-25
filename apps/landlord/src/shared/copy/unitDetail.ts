@@ -37,9 +37,12 @@ export const unitDetailCopy = {
     paymentProgress: (percent: number) => `${percent}% paid`,
     // Proposed: no reminder has gone out yet.
     automaticReminders: "Automatic reminders",
-    /** "Auto-reminded today", "Auto-reminded yesterday", "Auto-reminded 6 Jan 2027". */
-    autoReminded: (relativeDay: string) =>
-      `Auto-reminded ${relativeDay.charAt(0).toLowerCase()}${relativeDay.slice(1)}`,
+    autoRemindedToday: "Auto-reminded today",
+    // Proposed: the artboard only draws "today".
+    autoRemindedYesterday: "Auto-reminded yesterday",
+    /** Proposed: "Auto-reminded on Mon", "Auto-reminded on 6 Jan 2027". */
+    autoRemindedOn: (weekdayOrDate: string) =>
+      `Auto-reminded on ${weekdayOrDate}`,
     nextReminder: (dayAndMonth: string, channels: string) =>
       `Next reminder ${dayAndMonth} · ${channels}`,
     // Proposed: no reminder is scheduled.
@@ -95,6 +98,15 @@ export const unitDetailCopy = {
       `Hello ${firstName}, a reminder that rent of ${amount} for ${unitName} is due on ${dayAndMonth}. You can pay in Gatepass by bank transfer or USSD. Thank you.`,
     reminderSentToast: "Reminder sent",
     remindersPaused: "Reminders are paused for this tenant.",
+
+    // Open dispute (TICKETS LND-162).
+    disputeOpen: (daysLeft: number) =>
+      `Payment dispute open · ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`,
+    // Proposed: the days left are not known.
+    disputeOpenNoDays: "Payment dispute open",
+    // Proposed sub-lines of the banner.
+    disputeOpenDetail: "Answer it before the time runs out",
+    disputeOpenDetailReadOnly: "The landlord has been asked to answer",
 
     // Payment history.
     paymentHistory: "Payment history",
@@ -159,10 +171,13 @@ export const unitDetailCopy = {
       `Waiting for ${firstName} to answer`,
     proposalCounteredDetail: (date: string) => `Answer by ${date}`,
     proposedTerms: "Proposed terms",
-    // Proposed: the platform sends the terms in force, not the earlier offer.
+    // Proposed: the terms in force, beside a first proposal or when this
+    // phone has not seen the proposal that was answered.
     columnCurrent: "Now",
     columnYouProposed: "You proposed",
     columnTenantSuggests: (firstName: string) => `${firstName} suggests`,
+    // Proposed: the tenant's counter-proposal the landlord answered.
+    columnTenantSuggested: (firstName: string) => `${firstName} suggested`,
     termRent: "Rent",
     termFrequency: "Paid",
     termPeriod: "Period",
@@ -195,8 +210,21 @@ export const unitDetailCopy = {
     // Proposed: no deductions were made.
     refundAfterMoveOut: (refund: string) => `${refund} refund after move-out`,
     refundPaid: "Refund paid",
+    /** SYSTEM_DESIGN 5.1: the deductions are settled, the money is not out yet. */
+    refundPending: "Refund pending",
     changeDeductionsHint:
       "To change the deductions, withdraw and end the tenancy again.",
+    // Revising the deductions of an ending tenancy (not designed).
+    editDeductions: "Edit deductions",
+    editDeductionsTitle: "Edit deductions",
+    // Proposed.
+    editDeductionsIntro: (firstName: string) =>
+      `${firstName} is told about the change and has to agree again.`,
+    editDeductionsNote: (firstName: string) =>
+      `Note to ${firstName} (optional)`,
+    saveDeductions: "Save deductions",
+    // Proposed toast.
+    deductionsUpdated: "Deductions updated",
     keepTenancyTitle: "Keep this tenancy going?",
     // Proposed.
     keepTenancyBody: (firstName: string) =>

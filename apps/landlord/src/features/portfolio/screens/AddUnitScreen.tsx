@@ -12,6 +12,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Footnote,
   HeaderBar,
   MoneyField,
   PickerField,
@@ -33,9 +34,14 @@ import {
   useLandlordNavigation,
   useLandlordRoute,
 } from "../../../navigation/types";
+import { useLandlordContext } from "../../../shared/access/can";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
 import {
   type AcceptedFileKind,
@@ -46,11 +52,19 @@ import { OptionPickerSheet } from "../components/OptionPickerSheet";
 import { PhotoUploadList } from "../components/PhotoUploadList";
 import { useLandlordDestinations } from "../../../navigation/destinations";
 import {
+  useCustomUnitName,
+  useForgetCustomUnitName,
+} from "../hooks/useCustomUnitNames";
+import {
+  useAssignedUnits,
   useProperties,
   usePropertyDetail,
   useUnitDetail,
 } from "../hooks/useProperties";
-import { useSaveUnitListing } from "../hooks/usePropertyMutations";
+import {
+  useSaveUnitListing,
+  useUpdateProperty,
+} from "../hooks/usePropertyMutations";
 import {
   DISCO_OPTIONS,
   discoLabel,
@@ -83,7 +97,10 @@ const METER_DISPLAY_LENGTH = "0451 2287 9910 1".length;
  * instalment policy, meters and photos. It never creates a unit. Opened
  * with a `unitId` it configures that unit; opened from "Add unit" on 115
  * with only a `propertyId` it takes the property's unit that has no terms
- * yet, asking "Which unit?" when there are several.
+ * yet, asking "Which unit?" when there are several. When every unit of the
+ * property is set up and the estate assigned more units that are in no
+ * property yet, one of them can be added to this property first and is
+ * then set up here (gap G-16).
  */
 export function AddUnitScreen() {
   const navigation = useLandlordNavigation();
@@ -94,6 +111,11 @@ export function AddUnitScreen() {
   const [chosenUnitId, setChosenUnitId] = useState<string | null>(null);
   const [isPropertySheetOpen, setIsPropertySheetOpen] = useState(true);
   const [isUnitSheetOpen, setIsUnitSheetOpen] = useState(true);
+  const [isAttachSheetOpen, setIsAttachSheetOpen] = useState(false);
+  const [attachMessage, setAttachMessage] = useState<string | null>(null);
+  const estateName = useLandlordContext()?.estateName ?? "";
+  const isOffline = useWritesDisabledOffline();
+  const attachUnit = useUpdateProperty();
 
   // Opened with neither a unit nor a property (the "Add unit" of 119's
   // empty state): the property is chosen first. A single property is taken
@@ -116,6 +138,16 @@ export function AddUnitScreen() {
     unconfiguredUnits?.length === 1 ? unconfiguredUnits[0] : undefined;
   const unitId =
     routeUnitId ?? chosenUnitId ?? onlyUnconfiguredUnit?.unitId ?? null;
+
+  // Nothing left to set up here: the units the estate assigned that are in
+  // no property yet can be added to this one.
+  const hasNothingToSetUp =
+    isChoosingUnit && unitId === null && unconfiguredUnits?.length === 0;
+  const attachableUnitsQuery = useAssignedUnits({
+    isUnallocatedOnly: true,
+    isEnabled: hasNothingToSetUp,
+  });
+  const attachableUnits = attachableUnitsQuery.data;
 
   const unitQuery = useUnitDetail(unitId);
   const unit = unitQuery.data;
@@ -142,6 +174,43 @@ export function AddUnitScreen() {
   }
 
   const goBack = navigation.canGoBack() ? navigation.goBack : undefined;
+
+  /** Adds an assigned unit to the property, then sets it up here. */
+  const attachUnitToProperty = (unitIdToAttach: string) => {
+    const propertyToExtend = propertyQuery.data;
+    if (!propertyToExtend) {
+      return;
+    }
+    setAttachMessage(null);
+    attachUnit.mutate(
+      {
+        propertyId: propertyToExtend.id,
+        version: propertyToExtend.version,
+        changes: { addUnitIds: [unitIdToAttach] },
+      },
+      {
+        onSuccess: () => setChosenUnitId(unitIdToAttach),
+        onError(thrownValue) {
+          const attachError = toAppError(thrownValue);
+          if (attachError.code === "CONFLICT_STALE_VERSION") {
+            setAttachMessage(copy.states.staleVersion);
+            void propertyQuery.refetch();
+          } else if (attachError.code === "UNIT_NOT_ASSIGNED_TO_YOU") {
+            // Taken into another property, or withdrawn by the estate.
+            setAttachMessage(copy.states.changedWhileAway);
+            void attachableUnitsQuery.refetch();
+          } else {
+            setAttachMessage(
+              attachError.isNetworkError
+                ? copy.states.offlineWrite
+                : generalErrorMessage(attachError),
+            );
+          }
+        },
+      },
+    );
+  };
+
   const failedQuery =
     isChoosingProperty && routePropertyId === null && propertiesQuery.isError
       ? propertiesQuery
@@ -207,22 +276,84 @@ export function AddUnitScreen() {
             onSelect={setChosenPropertyId}
           />
         </>
-      ) : unconfiguredUnits?.length === 0 ? (
-        <EmptyState
-          icon="check"
-          title={copy.s116.allSetUp}
-          action={
-            chooseAnotherProperty
-              ? {
-                  label: copy.s116.chooseAnotherProperty,
-                  onPress: chooseAnotherProperty,
-                }
-              : goBack
-                ? { label: copy.common.back, onPress: goBack }
-                : undefined
-          }
-        />
-      ) : unconfiguredUnits && unitId === null ? (
+      ) : attachUnit.isPending ? (
+        <SkeletonGroup accessibilityLabel={copy.s116.attaching}>
+          <SkeletonBlock height={54} shape="card" />
+          <SkeletonBlock height={54} shape="card" />
+        </SkeletonGroup>
+      ) : hasNothingToSetUp && attachableUnits && attachableUnits.length > 0 ? (
+        <>
+          <EmptyState
+            icon="check"
+            title={copy.s116.allSetUp}
+            body={copy.s116.attachBody(
+              attachableUnits.length,
+              propertyQuery.data?.name ?? "",
+            )}
+            action={
+              // Adding the unit is a write: not offered while offline.
+              isOffline
+                ? undefined
+                : {
+                    label: copy.s116.attachUnit,
+                    onPress: () => setIsAttachSheetOpen(true),
+                  }
+            }
+          />
+          <OfflineWriteNotice />
+          {attachMessage ? (
+            <Banner tone="deny" announce="alert" message={attachMessage} />
+          ) : null}
+          {chooseAnotherProperty ? (
+            <Button
+              label={copy.s116.chooseAnotherProperty}
+              variant="secondary"
+              dimension="medium"
+              onPress={chooseAnotherProperty}
+            />
+          ) : null}
+          <OptionPickerSheet
+            isOpen={isAttachSheetOpen}
+            onClose={() => setIsAttachSheetOpen(false)}
+            title={copy.s116.attachSheetTitle}
+            options={attachableUnits.map((attachableUnit) => ({
+              value: attachableUnit.unitId,
+              label: attachableUnit.label,
+              detail: attachableUnit.street,
+            }))}
+            selectedValue={null}
+            onSelect={attachUnitToProperty}
+          />
+        </>
+      ) : hasNothingToSetUp &&
+        (attachableUnits || attachableUnitsQuery.isError) ? (
+        <>
+          <EmptyState
+            icon="check"
+            title={copy.s116.allSetUp}
+            action={
+              chooseAnotherProperty
+                ? {
+                    label: copy.s116.chooseAnotherProperty,
+                    onPress: chooseAnotherProperty,
+                  }
+                : goBack
+                  ? { label: copy.common.back, onPress: goBack }
+                  : undefined
+            }
+          />
+          {attachableUnits ? (
+            // Nothing left to add either: the estate's allocation is used up.
+            <Footnote icon="info">
+              {estateName
+                ? copy.s113.noUnitsLeft(estateName)
+                : copy.s113.noUnitsLeftNoEstate}
+            </Footnote>
+          ) : null}
+        </>
+      ) : unconfiguredUnits &&
+        unconfiguredUnits.length > 0 &&
+        unitId === null ? (
         <>
           <EmptyState
             icon="building"
@@ -330,6 +461,10 @@ function UnitListingForm({
 }: UnitListingFormProps) {
   const navigation = useLandlordNavigation();
   const saveUnitListing = useSaveUnitListing();
+  const isOffline = useWritesDisabledOffline();
+  // Typed on 113 with "Custom" naming; saved with this form.
+  const customName = useCustomUnitName(unit.unitId);
+  const forgetCustomUnitName = useForgetCustomUnitName();
   const [isTypeSheetOpen, setIsTypeSheetOpen] = useState(false);
   const [isDiscoSheetOpen, setIsDiscoSheetOpen] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -343,7 +478,7 @@ function UnitListingForm({
       resolver: zodResolver(unitListingFormSchema),
       mode: "onSubmit",
       reValidateMode: "onChange",
-      defaultValues: unitListingFormFromUnit(unit),
+      defaultValues: unitListingFormFromUnit(unit, customName),
     });
   const enteredRent = useWatch({ control, name: "rent" });
   const instalmentsAllowed = useWatch({ control, name: "instalmentsAllowed" });
@@ -430,6 +565,7 @@ function UnitListingForm({
       },
       {
         onSuccess(savedListing) {
+          forgetCustomUnitName(unit.unitId);
           allowLeaving();
           navigation.replace("UnitAdded", {
             unitId: unit.unitId,
@@ -456,11 +592,15 @@ function UnitListingForm({
   return (
     <Screen
       footer={
-        <Button
-          label={copy.s116.save}
-          isLoading={isSaving}
-          onPress={() => void submit()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.s116.save}
+            disabled={isOffline}
+            isLoading={isSaving}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -817,6 +957,7 @@ function UnitListingForm({
 
 const styles = StyleSheet.create({
   content: { gap: 16, paddingTop: 8, paddingBottom: 16 },
+  footer: { gap: 8 },
   labelled: { gap: 8 },
   steppers: { gap: 14 },
   columns: { flexDirection: "row", gap: 12, alignItems: "flex-start" },

@@ -14,22 +14,24 @@ import {
   ToggleRow,
 } from "@gatepass/mobile-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { usePreventScreenCapture } from "expo-screen-capture";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 import { useLandlordNavigation } from "../../../navigation/types";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
+import { useRequireStepUp } from "../../../shared/stepUp/StepUpProvider";
 import { RegistrationProgress } from "../../registration";
 import { AccountNameStatus } from "../components/AccountNameStatus";
 import { BankPickerSheet } from "../components/BankPickerSheet";
-import { PinConfirmSheet } from "../components/PinConfirmSheet";
 import { useAccountResolution } from "../hooks/useAccountResolution";
 import { useBanks } from "../hooks/useBanks";
-import {
-  useSavePayoutAccount,
-  useVerifyPayoutPin,
-} from "../hooks/useSavePayoutAccount";
+import { useSavePayoutAccount } from "../hooks/useSavePayoutAccount";
 import { useVerifiedIdentity } from "../hooks/useVerifiedIdentity";
 import {
   type PayoutFormValues,
@@ -47,14 +49,15 @@ const ACCOUNT_NUMBER_DISPLAY_LENGTH = "0123 4548 21".length;
  * replacing an account asks for the app PIN and retries once.
  */
 export function PayoutSetupScreen() {
+  // The account number is on this screen (SYSTEM_DESIGN section 13).
+  usePreventScreenCapture("payout-setup");
   const navigation = useLandlordNavigation();
+  const isOffline = useWritesDisabledOffline();
   const banksQuery = useBanks();
   const { legalName, method } = useVerifiedIdentity();
   const savePayoutAccount = useSavePayoutAccount();
-  const verifyPin = useVerifyPayoutPin();
+  const requireStepUp = useRequireStepUp();
   const [isBankSheetOpen, setIsBankSheetOpen] = useState(false);
-  const [isPinSheetOpen, setIsPinSheetOpen] = useState(false);
-  const [pinError, setPinError] = useState<AppError | null>(null);
   const [saveError, setSaveError] = useState<AppError | null>(null);
 
   const { control, handleSubmit, formState, getValues } =
@@ -80,7 +83,7 @@ export function PayoutSetupScreen() {
   });
 
   const isIdentifiedByBvn = method === "BVN";
-  const isSaving = savePayoutAccount.isPending || verifyPin.isPending;
+  const isSaving = savePayoutAccount.isPending;
 
   function save(stepUpToken?: string) {
     const formValues = getValues();
@@ -112,8 +115,11 @@ export function PayoutSetupScreen() {
           const error = toAppError(thrownValue);
           if (error.code === "STEP_UP_REQUIRED" && stepUpToken === undefined) {
             // An account exists already: confirm with the PIN, retry once.
-            setPinError(null);
-            setIsPinSheetOpen(true);
+            void requireStepUp("PAYOUT_ACCOUNT").then((newStepUpToken) => {
+              if (newStepUpToken !== null) {
+                save(newStepUpToken);
+              }
+            });
             return;
           }
           if (error.code === "KYC_REQUIRED") {
@@ -134,28 +140,22 @@ export function PayoutSetupScreen() {
     );
   }
 
-  function confirmWithPin(pin: string) {
-    setPinError(null);
-    verifyPin.mutate(pin, {
-      onSuccess(stepUpToken) {
-        setIsPinSheetOpen(false);
-        save(stepUpToken);
-      },
-      onError: (thrownValue) => setPinError(toAppError(thrownValue)),
-    });
-  }
-
   const submit = handleSubmit(() => save());
 
   return (
     <Screen
       footer={
-        <Button
-          label={copy.s109.save}
-          disabled={!formState.isValid || resolution.kind !== "match"}
-          isLoading={isSaving}
-          onPress={() => void submit()}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.s109.save}
+            disabled={
+              !formState.isValid || resolution.kind !== "match" || isOffline
+            }
+            isLoading={isSaving}
+            onPress={() => void submit()}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -302,13 +302,6 @@ export function PayoutSetupScreen() {
           />
         ) : null}
       </View>
-      <PinConfirmSheet
-        isOpen={isPinSheetOpen}
-        onClose={() => setIsPinSheetOpen(false)}
-        onPinEntered={confirmWithPin}
-        isChecking={verifyPin.isPending}
-        error={pinError}
-      />
     </Screen>
   );
 }
@@ -317,4 +310,5 @@ const styles = StyleSheet.create({
   content: { gap: 18, paddingTop: 8, paddingBottom: 16 },
   accountBlock: { gap: 10 },
   schedule: { gap: 8 },
+  footer: { gap: 8 },
 });

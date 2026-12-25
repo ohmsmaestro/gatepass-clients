@@ -97,6 +97,8 @@ export const tenancyChangesCopy = {
     addDeduction: "+ Add deduction",
     // Proposed: screen-reader name of a deduction's bin.
     removeDeduction: (label: string) => `Remove ${label}`,
+    // Proposed: screen-reader hint of a deduction row.
+    editDeductionHint: "Edits this deduction",
     refundToTenant: "Refund to tenant",
     deductionsExceedDeposit:
       // Proposed: the platform refused the deductions.
@@ -119,6 +121,10 @@ export const tenancyChangesCopy = {
     deductionWhatFor: "What for",
     deductionAmount: "Amount",
     deductionAdd: "Add",
+    // Proposed: the same sheet opened from a deduction row.
+    deductionEditSheetTitle: "Edit deduction",
+    deductionSave: "Save",
+    deductionRemove: "Remove deduction",
     // Proposed: validation messages; the design draws no error states.
     deductionLabelRequired: "Say what the deduction is for.",
     deductionAmountRequired: "Enter an amount above zero.",

@@ -4,12 +4,14 @@ import { ResultScreen } from "@gatepass/mobile-ui";
 import { useLandlordDestinations } from "../../../navigation/destinations";
 import { useLandlordRoute } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the proposal is sent; there is no way back
  * to 122. "Back to {Unit}" returns to 118, which now shows the proposal.
  */
 export function TermsSentScreen() {
+  useLockedSuccessScreen();
   const route = useLandlordRoute<"TermsSent">();
   const destinations = useLandlordDestinations();
   // Optional chaining: in design preview the route can be opened bare.

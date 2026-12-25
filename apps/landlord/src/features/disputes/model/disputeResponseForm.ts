@@ -1,0 +1,117 @@
+import type { AppError, Schema } from "@gatepass/api-client";
+import { formatNairaInput, parseNairaInput } from "@gatepass/core";
+import { z } from "zod";
+import { copy } from "../../../shared/copy/en";
+import type { DisputeDetail } from "./disputeView";
+
+export type DisputeResponse =
+  Schema<"LandlordDisputeResponseRequest">["response"];
+
+/** Longest "Note to {first name}" (the counter reads "71/300"). */
+export const DISPUTE_NOTE_MAXIMUM_LENGTH = 300;
+
+/** Most files under "Your evidence". */
+export const DISPUTE_EVIDENCE_LIMIT = 10;
+
+const KOBO_PER_NAIRA = 100;
+
+/**
+ * 131 · Payment dispute: the response, the corrected amount as typed (whole
+ * naira with separators) and the note. Evidence files are kept beside the form.
+ */
+export const disputeResponseFormSchema = z
+  .object({
+    response: z.enum(["CORRECT_RECORD", "DISAGREE"]),
+    correctedAmount: z.string(),
+    note: z
+      .string()
+      .trim()
+      .min(1, copy.s131.noteRequired)
+      .max(DISPUTE_NOTE_MAXIMUM_LENGTH),
+  })
+  .superRefine((formValues, refinement) => {
+    if (formValues.response !== "CORRECT_RECORD") {
+      return;
+    }
+    const correctedAmountKobo = parseNairaInput(formValues.correctedAmount);
+    if (correctedAmountKobo === null || correctedAmountKobo <= 0) {
+      refinement.addIssue({
+        code: "custom",
+        path: ["correctedAmount"],
+        message: copy.s131.correctedAmountRequired,
+      });
+    }
+  });
+
+export type DisputeResponseFormValues = z.infer<
+  typeof disputeResponseFormSchema
+>;
+
+/** The response options, in the artboard's order. */
+export const DISPUTE_RESPONSE_OPTIONS: readonly {
+  value: DisputeResponse;
+  label: string;
+}[] = [
+  { value: "CORRECT_RECORD", label: copy.s131.response.CORRECT_RECORD },
+  { value: "DISAGREE", label: copy.s131.response.DISAGREE },
+];
+
+/**
+ * What the form opens with: "Correct my record", the corrected amount
+ * pre-filled with what the tenant says (empty when they state none), no note.
+ */
+export function disputeResponseDefaultValues(
+  dispute: DisputeDetail,
+): DisputeResponseFormValues {
+  const tenantAmountKobo = dispute.tenantSays.amountKobo;
+  return {
+    response: "CORRECT_RECORD",
+    correctedAmount:
+      tenantAmountKobo !== undefined && tenantAmountKobo > 0
+        ? formatNairaInput(
+            String(Math.round(tenantAmountKobo / KOBO_PER_NAIRA)),
+          )
+        : "",
+    note: "",
+  };
+}
+
+/** The request for valid form values; the amount only goes with a correction. */
+export function disputeResponseRequest(
+  formValues: DisputeResponseFormValues,
+  evidenceFileIds: readonly string[],
+): Schema<"LandlordDisputeResponseRequest"> {
+  const correctedAmountKobo =
+    formValues.response === "CORRECT_RECORD"
+      ? parseNairaInput(formValues.correctedAmount)
+      : null;
+  return {
+    response: formValues.response,
+    ...(correctedAmountKobo === null ? {} : { correctedAmountKobo }),
+    note: formValues.note.trim(),
+    evidenceFileIds: [...evidenceFileIds],
+  };
+}
+
+const REQUEST_FIELDS = [
+  { requestField: "correctedAmountKobo", formField: "correctedAmount" },
+  { requestField: "note", formField: "note" },
+] as const;
+
+/** A field a `VALIDATION_FAILED` answer names, with the platform's sentence for it. */
+export interface RefusedDisputeResponseField {
+  field: (typeof REQUEST_FIELDS)[number]["formField"];
+  message: string | undefined;
+}
+
+/** The form fields a `VALIDATION_FAILED` answer names. */
+export function refusedDisputeResponseFields(
+  error: AppError,
+): RefusedDisputeResponseField[] {
+  return REQUEST_FIELDS.filter(
+    ({ requestField }) => error.fieldIssue(requestField) !== undefined,
+  ).map(({ requestField, formField }) => ({
+    field: formField,
+    message: error.fieldMessage(requestField),
+  }));
+}

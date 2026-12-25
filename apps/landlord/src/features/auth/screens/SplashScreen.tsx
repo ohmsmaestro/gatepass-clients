@@ -4,6 +4,7 @@ import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useEffect, useRef } from "react";
 import { Linking, Pressable, StyleSheet } from "react-native";
 import { inviteCodeFromLink } from "../../../navigation/linking";
+import { navigationRef } from "../../../navigation/navigationRef";
 import { bootstrap } from "../../../shared/bootstrap/bootstrap";
 import { createLandlordOnboardingPolicy } from "../../../shared/bootstrap/onboardingProgress";
 import { usePendingInviteStore } from "../../../shared/bootstrap/registrationDraft";
@@ -13,7 +14,15 @@ import { SplashArt } from "../components/SplashArt";
 /** The splash stays up at least this long, so it never flashes by. */
 const MINIMUM_VISIBLE_MILLISECONDS = 600;
 
-/** An invite link that started the app is kept for the signed-out screens. */
+/** How often, and how long, the held invite waits for the session's screens. */
+const HELD_INVITE_ATTEMPTS = 20;
+const HELD_INVITE_RETRY_MILLISECONDS = 50;
+
+/**
+ * An invite link that started the app is kept until the first screens are
+ * up: sign-in opens it for a signed-out user, `openHeldInviteInSession`
+ * for a restored session.
+ */
 async function holdInviteLink(): Promise<void> {
   try {
     const inviteCode = inviteCodeFromLink(
@@ -25,6 +34,38 @@ async function holdInviteLink(): Promise<void> {
   } catch {
     // Without the link the app opens at sign-in; the code can be typed.
   }
+}
+
+/**
+ * The restored session is signed in: the held invite opens as 103 above
+ * the main app (or above the set-up step), where "Accept invite" acts on
+ * the current account (TICKETS LND-137). It waits for the root navigator
+ * to swap from the splash. An account with no landlord access has no
+ * invite screen; its invite stays held for the sign-in screen.
+ */
+function openHeldInviteInSession(attemptsLeft = HELD_INVITE_ATTEMPTS): void {
+  const pendingInvite = usePendingInviteStore.getState();
+  if (pendingInvite.inviteCode === null || pendingInvite.intent !== "open") {
+    return;
+  }
+  const rootRouteNames = navigationRef.isReady()
+    ? navigationRef.getRootState()?.routeNames
+    : undefined;
+  if (!rootRouteNames?.includes("RegistrationStack")) {
+    if (attemptsLeft > 0) {
+      setTimeout(
+        () => openHeldInviteInSession(attemptsLeft - 1),
+        HELD_INVITE_RETRY_MILLISECONDS,
+      );
+    }
+    return;
+  }
+  const inviteCode = pendingInvite.inviteCode;
+  pendingInvite.clear();
+  navigationRef.navigate("RegistrationStack", {
+    screen: "InviteLanding",
+    params: { code: inviteCode },
+  });
 }
 
 /**
@@ -47,13 +88,20 @@ export function SplashScreen() {
       skipMinimumWait.current = resolve;
       setTimeout(resolve, MINIMUM_VISIBLE_MILLISECONDS);
     });
-    void holdInviteLink().then(() =>
-      bootstrap(
-        apiClient,
-        createLandlordOnboardingPolicy(apiClient),
-        minimumVisible,
-      ),
-    );
+    void holdInviteLink()
+      .then(() =>
+        bootstrap(
+          apiClient,
+          createLandlordOnboardingPolicy(apiClient),
+          minimumVisible,
+        ),
+      )
+      .then((restoredStatus) => {
+        if (restoredStatus === "signedIn" || restoredStatus === "onboarding") {
+          // After the first frame, so the main app is under the invite.
+          setTimeout(openHeldInviteInSession, 0);
+        }
+      });
   }, [apiClient]);
 
   return (

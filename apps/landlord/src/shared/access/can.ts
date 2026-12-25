@@ -1,5 +1,6 @@
 import { useSessionStore } from "@gatepass/mobile-shell";
 import { type ReactNode, useMemo } from "react";
+import { useActiveLandlordProfileStore } from "../bootstrap/activeLandlordProfile";
 import { environment } from "../bootstrap/env";
 import {
   type CaretakerPermission,
@@ -67,7 +68,13 @@ export function can(
 /** The active landlord or caretaker context, from the session. */
 export function useLandlordContext(): LandlordContext | null {
   const memberships = useSessionStore((session) => session.memberships);
-  return useMemo(() => resolveLandlordContext(memberships), [memberships]);
+  const selectedProfileId = useActiveLandlordProfileStore(
+    (activeProfile) => activeProfile.selectedProfileId,
+  );
+  return useMemo(
+    () => resolveLandlordContext(memberships, selectedProfileId),
+    [memberships, selectedProfileId],
+  );
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   type SessionStatus,
   restoreSession,
 } from "@gatepass/mobile-shell";
+import { useActiveLandlordProfileStore } from "./activeLandlordProfile";
 import { refreshAccessToken } from "./session";
 
 /**
@@ -11,11 +12,13 @@ import { refreshAccessToken } from "./session";
  * storage, restore the session and load `/auth/me`. Fonts are loaded by
  * `useGatepassFonts` in LandlordApp.tsx. Called from the splash screen.
  */
-export function bootstrap(
+export async function bootstrap(
   apiClient: GatepassApiClient,
   needsOnboarding: OnboardingPolicy,
   minimumVisible?: Promise<void>,
 ): Promise<SessionStatus> {
+  // The context choice decides which landlord profile set-up is read for.
+  await useActiveLandlordProfileStore.getState().restore();
   return restoreSession({
     apiClient,
     refreshAccessToken,

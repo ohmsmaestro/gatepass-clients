@@ -10,6 +10,10 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { CodeEntry } from "../components/CodeEntry";
 import { useSessionEntry } from "../hooks/useSessionEntry";
 
@@ -17,6 +21,7 @@ export function NewDeviceCodeScreen() {
   const navigation = useLandlordNavigation();
   const route = useLandlordRoute<"NewDeviceCode">();
   const enterSession = useSessionEntry();
+  const isOffline = useWritesDisabledOffline();
   // Optional chaining: in design preview the route can be opened bare.
   const challengeId = route.params?.challengeId;
   const resendAt = route.params?.resendAt;
@@ -43,12 +48,15 @@ export function NewDeviceCodeScreen() {
   return (
     <Screen
       footer={
-        <Button
-          label={copy.newDevice.verify}
-          disabled={!otp.isCodeComplete}
-          isLoading={otp.isVerifying}
-          onPress={() => otp.verify(otp.code)}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={copy.newDevice.verify}
+            disabled={!otp.isCodeComplete || isOffline}
+            isLoading={otp.isVerifying}
+            onPress={() => otp.verify(otp.code)}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -72,4 +80,5 @@ export function NewDeviceCodeScreen() {
 
 const styles = StyleSheet.create({
   content: { gap: 20, paddingTop: 16 },
+  footer: { gap: 8 },
 });

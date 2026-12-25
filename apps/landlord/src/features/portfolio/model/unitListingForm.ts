@@ -143,14 +143,17 @@ function amountText(amountKobo: number | undefined): string {
 /**
  * The form for a unit: its saved listing when it has one, otherwise the
  * design's defaults with the name the property gave it (the estate's label
- * when it is in no property yet).
+ * when it is in no property yet). `customName` is the name typed for the
+ * unit on 113 with "Custom" naming, not saved until this form is.
  */
 export function unitListingFormFromUnit(
   unit: Schema<"LandlordUnitDetail">,
+  customName?: string,
 ): UnitListingFormValues {
   const { listing } = unit;
   return {
-    displayName: listing?.displayName ?? unit.displayName ?? unit.label,
+    displayName:
+      listing?.displayName ?? customName ?? unit.displayName ?? unit.label,
     unitType: listing?.unitType ?? "",
     bedrooms: Math.min(
       ROOM_LIMITS.bedrooms.maximum,

@@ -13,3 +13,5 @@ export const dashboardScreens: Partial<
 > = {
   Dashboard: DashboardScreen,
 };
+
+export { useDashboard } from "./hooks/useDashboard";

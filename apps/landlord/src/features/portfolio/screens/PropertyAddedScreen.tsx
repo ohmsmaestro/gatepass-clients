@@ -7,6 +7,7 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
+import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the save; there is no way back to 113.
@@ -14,6 +15,7 @@ import { copy } from "../../../shared/copy/en";
  * new property (115), as the design links it.
  */
 export function PropertyAddedScreen() {
+  useLockedSuccessScreen();
   const route = useLandlordRoute<"PropertyAdded">();
   const navigation = useLandlordNavigation();
   const destinations = useLandlordDestinations();

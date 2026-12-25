@@ -10,6 +10,7 @@ import {
 } from "@gatepass/mobile-ui";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
+import { OfflineWriteNotice } from "../../../shared/states/OfflineWriteNotice";
 
 type Proposal = Schema<"LandlordProposal">;
 type ProposalTerms = Schema<"LandlordProposalTerms">;
@@ -156,6 +157,13 @@ interface ProposedTermsSheetProps {
   proposal: Proposal;
   kind: "waiting" | "countered";
   tenantFirstName: string;
+  /**
+   * The proposal this one answers, when this run of the app has seen it;
+   * `null` for a first proposal, or when it is not known here.
+   */
+  parentProposal: Proposal | null;
+  /** The phone is offline: the answers are off. */
+  isOffline: boolean;
   /** The answer being sent, or `null`. */
   pendingAnswer: ProposalAnswer | null;
   /** Shown above the buttons when an answer failed. */
@@ -166,11 +174,67 @@ interface ProposedTermsSheetProps {
   onSuggestAgainPress: () => void;
 }
 
+interface ProposalSide {
+  heading: string;
+  terms: ProposalTerms;
+  /** Label and text of this side's note; `null` when it has none. */
+  note: { label: string; text: string } | null;
+}
+
 /**
- * "Proposed terms" (not designed, TICKETS LND-169): the terms in force
- * beside the proposed ones, the note, and the answers: "Withdraw" for the
- * landlord's own proposal; "Accept", "Suggest again" and "Decline" for the
- * tenant's counter-proposal.
+ * The two columns of the sheet. A counter-proposal is shown beside the
+ * proposal it answers ("You proposed" / "{First name} suggests"); a first
+ * proposal beside the terms in force. The contract sends the proposal
+ * answered only as an id, so when this phone has not seen it the terms in
+ * force stand in, labelled "Now".
+ */
+function proposalSides(
+  proposal: Proposal,
+  kind: "waiting" | "countered",
+  parentProposal: Proposal | null,
+  tenantFirstName: string,
+): { earlier: ProposalSide; latest: ProposalSide } {
+  const isTenantProposal = kind === "countered";
+  const noteOf = (
+    sideProposal: Proposal,
+    isTenantSide: boolean,
+  ): ProposalSide["note"] =>
+    sideProposal.note
+      ? {
+          label: isTenantSide
+            ? copy.s118.tenantNote(tenantFirstName)
+            : copy.s118.yourNote,
+          text: sideProposal.note,
+        }
+      : null;
+  const latest: ProposalSide = {
+    heading: isTenantProposal
+      ? copy.s118.columnTenantSuggests(tenantFirstName)
+      : copy.s118.columnYouProposed,
+    terms: proposal.proposed,
+    note: noteOf(proposal, isTenantProposal),
+  };
+  const isParentKnown =
+    parentProposal !== null && parentProposal.id === proposal.parentProposalId;
+  const earlier: ProposalSide = isParentKnown
+    ? {
+        // The other side made the proposal this one answers.
+        heading: isTenantProposal
+          ? copy.s118.columnYouProposed
+          : copy.s118.columnTenantSuggested(tenantFirstName),
+        terms: parentProposal.proposed,
+        note: noteOf(parentProposal, !isTenantProposal),
+      }
+    : { heading: copy.s118.columnCurrent, terms: proposal.current, note: null };
+  return { earlier, latest };
+}
+
+/**
+ * "Proposed terms" (not designed, TICKETS LND-169): both sides' proposals
+ * in two columns with each side's note, or the terms in force beside a
+ * first proposal, and the answers: "Withdraw" for the landlord's own
+ * proposal; "Accept", "Suggest again" and "Decline" for the tenant's
+ * counter-proposal.
  */
 export function ProposedTermsSheet({
   isOpen,
@@ -178,6 +242,8 @@ export function ProposedTermsSheet({
   proposal,
   kind,
   tenantFirstName,
+  parentProposal,
+  isOffline,
   pendingAnswer,
   errorMessage,
   onWithdrawPress,
@@ -187,6 +253,12 @@ export function ProposedTermsSheet({
 }: ProposedTermsSheetProps) {
   const theme = useTheme();
   const isBusy = pendingAnswer !== null;
+  const { earlier, latest } = proposalSides(
+    proposal,
+    kind,
+    parentProposal,
+    tenantFirstName,
+  );
   return (
     <BottomSheet
       isOpen={isOpen}
@@ -197,45 +269,42 @@ export function ProposedTermsSheet({
       <ScrollView contentContainerStyle={styles.sheet}>
         <View style={styles.columns}>
           <TermsColumn
-            heading={copy.s118.columnCurrent}
-            terms={proposal.current}
-            comparedWith={proposal.current}
+            heading={earlier.heading}
+            terms={earlier.terms}
+            comparedWith={earlier.terms}
           />
           <View
             style={[styles.divider, { backgroundColor: theme.colors.hairline }]}
           />
           <TermsColumn
-            heading={
-              kind === "waiting"
-                ? copy.s118.columnYouProposed
-                : copy.s118.columnTenantSuggests(tenantFirstName)
-            }
-            terms={proposal.proposed}
-            comparedWith={proposal.current}
+            heading={latest.heading}
+            terms={latest.terms}
+            comparedWith={earlier.terms}
           />
         </View>
-        {proposal.note ? (
-          <View style={styles.note}>
-            <AppText variant="label" weight="bold" tone="secondary">
-              {kind === "waiting"
-                ? copy.s118.yourNote
-                : copy.s118.tenantNote(tenantFirstName)}
-            </AppText>
-            <AppText variant="bodySmall">{proposal.note}</AppText>
-          </View>
-        ) : null}
+        {[earlier.note, latest.note].map((sideNote) =>
+          sideNote === null ? null : (
+            <View key={sideNote.label} style={styles.note}>
+              <AppText variant="label" weight="bold" tone="secondary">
+                {sideNote.label}
+              </AppText>
+              <AppText variant="bodySmall">{sideNote.text}</AppText>
+            </View>
+          ),
+        )}
         <AppText variant="meta" tone="secondary">
           {copy.s118.replyBy(formatDate(proposal.replyBy))}
         </AppText>
         {errorMessage ? (
           <Banner tone="deny" announce="alert" message={errorMessage} />
         ) : null}
+        <OfflineWriteNotice />
         {kind === "waiting" ? (
           <Button
             label={copy.s118.withdraw}
             variant="destructiveOutline"
             isLoading={pendingAnswer === "withdraw"}
-            disabled={isBusy}
+            disabled={isBusy || isOffline}
             onPress={onWithdrawPress}
           />
         ) : (
@@ -243,7 +312,7 @@ export function ProposedTermsSheet({
             <Button
               label={copy.s118.acceptTerms(tenantFirstName)}
               isLoading={pendingAnswer === "accept"}
-              disabled={isBusy}
+              disabled={isBusy || isOffline}
               onPress={onAcceptPress}
             />
             <Button
@@ -258,7 +327,7 @@ export function ProposedTermsSheet({
               variant="destructiveOutline"
               dimension="medium"
               isLoading={pendingAnswer === "decline"}
-              disabled={isBusy}
+              disabled={isBusy || isOffline}
               onPress={onDeclinePress}
             />
           </>

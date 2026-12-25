@@ -10,47 +10,62 @@ import { StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
 import {
   DEDUCTION_LABEL_MAXIMUM_LENGTH,
+  type EndTenancyDeduction,
   checkDeduction,
+  deductionAmountText,
 } from "../model/endTenancyForm";
 
 interface EndTenancyDeductionSheetProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The deposit less the deductions so far: the most this one may be. */
+  /** The row being edited; `null` adds a new deduction. */
+  deduction: EndTenancyDeduction | null;
+  /**
+   * The deposit less the other deductions: the most this one may be. The
+   * row being edited is not counted against itself.
+   */
   remainingRefundKobo: number;
-  onAdd: (deduction: { label: string; amountKobo: number }) => void;
+  onSave: (deduction: { label: string; amountKobo: number }) => void;
+  /** Removes the row being edited. */
+  onRemove: () => void;
 }
 
 /**
- * "Add deduction": what for and how much. Not designed (TICKETS LND-171).
- * The amount must be above zero and not more than what is left to refund.
+ * "Add deduction" / "Edit deduction": what for and how much. Not designed
+ * (TICKETS LND-171). The amount must be above zero and not more than what
+ * is left to refund. Opened from a row it also offers "Remove deduction".
  */
 export function EndTenancyDeductionSheet({
   isOpen,
   onClose,
+  deduction,
   remainingRefundKobo,
-  onAdd,
+  onSave,
+  onRemove,
 }: EndTenancyDeductionSheetProps) {
   const [label, setLabel] = useState("");
   const [amountText, setAmountText] = useState("");
-  const [hasTriedToAdd, setHasTriedToAdd] = useState(false);
+  const [hasTriedToSave, setHasTriedToSave] = useState(false);
+  const isEditing = deduction !== null;
 
-  // Every opening starts empty.
+  // Every opening starts from the row it was opened for, or empty.
   useEffect(() => {
     if (isOpen) {
-      setLabel("");
-      setAmountText("");
-      setHasTriedToAdd(false);
+      setLabel(deduction?.label ?? "");
+      setAmountText(
+        deduction === null ? "" : deductionAmountText(deduction.amountKobo),
+      );
+      setHasTriedToSave(false);
     }
-  }, [isOpen]);
+  }, [isOpen, deduction]);
 
   const check = checkDeduction(label, amountText, remainingRefundKobo);
-  const problem = hasTriedToAdd && !check.isValid ? check.problem : null;
+  const problem = hasTriedToSave && !check.isValid ? check.problem : null;
 
-  function add() {
-    setHasTriedToAdd(true);
+  function save() {
+    setHasTriedToSave(true);
     if (check.isValid) {
-      onAdd({ label: label.trim(), amountKobo: check.amountKobo });
+      onSave({ label: label.trim(), amountKobo: check.amountKobo });
       onClose();
     }
   }
@@ -59,7 +74,11 @@ export function EndTenancyDeductionSheet({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={copy.s124.deductionSheetTitle}
+      title={
+        isEditing
+          ? copy.s124.deductionEditSheetTitle
+          : copy.s124.deductionSheetTitle
+      }
     >
       <View style={styles.sheet}>
         <TextField
@@ -80,7 +99,7 @@ export function EndTenancyDeductionSheet({
           value={amountText}
           onChangeValue={setAmountText}
           returnKeyType="done"
-          onSubmitEditing={add}
+          onSubmitEditing={save}
           error={
             problem === "AMOUNT"
               ? copy.s124.deductionAmountRequired
@@ -91,7 +110,21 @@ export function EndTenancyDeductionSheet({
                 : undefined
           }
         />
-        <Button label={copy.s124.deductionAdd} onPress={add} />
+        <Button
+          label={isEditing ? copy.s124.deductionSave : copy.s124.deductionAdd}
+          onPress={save}
+        />
+        {isEditing ? (
+          <Button
+            label={copy.s124.deductionRemove}
+            variant="destructiveOutline"
+            dimension="medium"
+            onPress={() => {
+              onRemove();
+              onClose();
+            }}
+          />
+        ) : null}
       </View>
     </BottomSheet>
   );

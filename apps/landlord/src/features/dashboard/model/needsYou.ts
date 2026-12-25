@@ -38,6 +38,30 @@ export function needsYouPresentation(
   );
 }
 
+/**
+ * Says that the platform sent a "Needs you" kind this version does not
+ * know (TICKETS LND-145). There is no analytics or crash reporter in this
+ * build (LND-116), so this is the one place to connect it later; until
+ * then it only warns in a development build.
+ */
+export function reportUnknownNeedsYouKinds(
+  items: readonly NeedsYouItem[],
+): void {
+  if (!__DEV__) {
+    return;
+  }
+  const unknownKinds = new Set(
+    items
+      .filter((item) => needsYouPresentation(item) === null)
+      .map((item): string => item.type),
+  );
+  for (const unknownKind of unknownKinds) {
+    console.warn(
+      `Dashboard: "Needs you" kind "${unknownKind}" is not known to this version and was skipped.`,
+    );
+  }
+}
+
 /** The filter of "Due this cycle". */
 export type DueFilter = "ALL" | "OWING" | "PAID";
 

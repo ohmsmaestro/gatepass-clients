@@ -5,6 +5,17 @@ import type {
   guardNavigators,
   GuardRouteName,
 } from "../../navigation/route-map";
+import type {
+  CheckedInSummary,
+  GateVerification,
+  ShiftEndedSummary,
+} from "../../services/gate/gateService";
+
+/**
+ * A verdict screen shows the verdict it was opened with. The parameter is
+ * absent only when the route is opened from the design route list.
+ */
+type VerdictParameters = { verification: GateVerification } | undefined;
 
 export type { GuardRouteName };
 
@@ -38,6 +49,21 @@ interface BuiltRouteParameters {
   };
   /** The reset-code sheet over 71. */
   GuardPinReset: { guardId: string; hasRejectedCode?: boolean };
+  /** 75–82: the verdict screens. */
+  GuardResult: VerdictParameters;
+  GuardCheck: VerdictParameters;
+  GuardDeny: VerdictParameters;
+  GuardDelivery: VerdictParameters;
+  GuardStaffResult: VerdictParameters;
+  GuardEvent: VerdictParameters;
+  GuardExpired: VerdictParameters;
+  GuardInvalid: VerdictParameters;
+  /** 83: what was just checked in. */
+  GuardCheckedIn: { summary: CheckedInSummary } | undefined;
+  /** 89 */
+  GuardCheckOut: { visitId: string } | undefined;
+  /** 99: the shift that has just ended. */
+  GuardShiftEnded: { summary: ShiftEndedSummary } | undefined;
 }
 
 /**

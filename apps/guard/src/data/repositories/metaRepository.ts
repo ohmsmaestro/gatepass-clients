@@ -29,6 +29,16 @@ interface MetaValues {
   last_sync_at: string;
   clock_offset_ms: number;
   device_seq: number;
+  /** Cursor of `GET /guard/sync` for the whole gate cache. */
+  sync_cursor: string;
+  /** Cursor inside a full resync that has not been swapped in yet. */
+  resync_cursor: string;
+  /** ISO-8601 time the last full snapshot was swapped in. */
+  last_full_sync_at: string;
+  /** The platform or the phone found the clock untrustworthy. */
+  clock_doubt: boolean;
+  /** The phone's wall clock when a cycle last finished, epoch milliseconds. */
+  last_wall_ms: number;
 }
 
 export type MetaKey = keyof MetaValues;

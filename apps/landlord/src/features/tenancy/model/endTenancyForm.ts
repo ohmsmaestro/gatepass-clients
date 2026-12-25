@@ -1,7 +1,9 @@
 import type { AppError, Schema } from "@gatepass/api-client";
 import {
   addMonthsToDayKey,
+  formatNairaInput,
   parseNairaInput,
+  refundAfterDeductions,
   todayDayKey,
 } from "@gatepass/core";
 import { z } from "zod";
@@ -128,6 +130,56 @@ export function checkDeduction(
     return { isValid: false, problem: "ABOVE_REFUND" };
   }
   return { isValid: true, amountKobo };
+}
+
+/** A saved amount as the money field shows it: `7500000` → "75,000". */
+export function deductionAmountText(amountKobo: number): string {
+  return formatNairaInput(String(Math.round(amountKobo / 100)));
+}
+
+/**
+ * The most a deduction may be: the deposit less every other deduction. The
+ * row being edited (`editedLocalId`) does not count against itself.
+ */
+export function refundLeftForDeduction(
+  depositKobo: number,
+  deductions: readonly EndTenancyDeduction[],
+  editedLocalId: string | null,
+): number {
+  return refundAfterDeductions(
+    depositKobo,
+    deductions
+      .filter((deduction) => deduction.localId !== editedLocalId)
+      .map((deduction) => deduction.amountKobo),
+  );
+}
+
+/** Longest note sent with revised deductions. */
+export const REVISION_NOTE_MAXIMUM_LENGTH = 300;
+
+/** The request that revises the deductions of an ending tenancy (118). */
+export function reviseDeductionsRequest(
+  deductions: readonly EndTenancyDeduction[],
+  note: string,
+): Schema<"LandlordReviseDeductionsRequest"> {
+  const trimmedNote = note.trim();
+  return {
+    deductions: deductions.map((deduction) => ({
+      label: deduction.label,
+      amountKobo: deduction.amountKobo,
+    })),
+    ...(trimmedNote.length === 0 ? {} : { note: trimmedNote }),
+  };
+}
+
+/** Whether the platform still takes revised deductions for this ending. */
+export function canReviseDeductions(
+  ending: Schema<"LandlordTenancyEnd">,
+): boolean {
+  return (
+    ending.deductionsStatus === "AWAITING_TENANT" ||
+    ending.deductionsStatus === "DISPUTED"
+  );
 }
 
 interface EndTenancyAttachments {

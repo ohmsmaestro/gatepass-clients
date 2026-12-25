@@ -8,6 +8,8 @@ interface EndTenancyDepositCardProps {
   depositKobo: number;
   deductions: readonly EndTenancyDeduction[];
   onAddPress: () => void;
+  /** A deduction row was tapped: its label and amount open in the sheet. */
+  onEditPress: (localId: string) => void;
   onRemovePress: (localId: string) => void;
   /** Shown in red under the rows, e.g. the platform refused the deductions. */
   error?: string;
@@ -19,12 +21,14 @@ const TOTAL_RULE_WIDTH = 2;
 /**
  * The deposit ledger of 124: what is held, each deduction in red with a
  * bin, "+ Add deduction" and the refund, recalculated as rows change and
- * never below zero. With no deposit there is nothing to deduct from.
+ * never below zero. A deduction row opens in the sheet to be changed. With
+ * no deposit there is nothing to deduct from.
  */
 export function EndTenancyDepositCard({
   depositKobo,
   deductions,
   onAddPress,
+  onEditPress,
   onRemovePress,
   error,
   isDisabled = false,
@@ -69,10 +73,16 @@ export function EndTenancyDepositCard({
         const amountText = formatNaira(-deduction.amountKobo);
         return (
           <View key={deduction.localId} style={[styles.row, hairline]}>
-            <View
-              accessible
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel={`${deduction.label}: ${amountText}`}
-              style={styles.deduction}
+              accessibilityHint={copy.s124.editDeductionHint}
+              disabled={isDisabled}
+              onPress={() => onEditPress(deduction.localId)}
+              style={({ pressed }) => [
+                styles.deduction,
+                { opacity: pressed ? 0.7 : 1 },
+              ]}
             >
               <AppText variant="bodySmall" style={styles.label}>
                 {deduction.label}
@@ -85,7 +95,7 @@ export function EndTenancyDepositCard({
               >
                 {amountText}
               </AppText>
-            </View>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={copy.s124.removeDeduction(deduction.label)}
@@ -168,6 +178,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  deduction: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  deduction: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    // The row's own padding is small; the tap area is the row's height.
+    marginVertical: -14,
+    paddingVertical: 14,
+  },
   label: { flex: 1 },
 });

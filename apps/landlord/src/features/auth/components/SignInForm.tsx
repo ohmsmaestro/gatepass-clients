@@ -19,6 +19,10 @@ import { Controller, useForm } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { NO_LANDLORD_ACCESS_CODE } from "../hooks/useSessionEntry";
 import { type SignInOutcome, useSignIn } from "../hooks/useSignIn";
 import {
@@ -74,7 +78,8 @@ function inviteRefusalMessage(error: AppError): string | undefined {
 /**
  * Phone and password fields with every state of 100 · Landlord sign in:
  * typing, submitting, wrong password ("… 2 tries left."), account locked
- * until a time (with "Reset password"), no landlord account, and offline.
+ * until a time (with "Reset password"), no landlord account, and offline
+ * (the button is off and says why; SYSTEM_DESIGN section 12).
  */
 export function SignInForm({
   mode,
@@ -86,6 +91,7 @@ export function SignInForm({
   onNoLandlordAccess,
 }: SignInFormProps) {
   const signIn = useSignIn();
+  const isOffline = useWritesDisabledOffline();
   const [signInError, setSignInError] = useState<AppError | null>(null);
 
   const { control, handleSubmit, formState, setError, getValues } = useForm<
@@ -243,12 +249,15 @@ export function SignInForm({
           onPress={() => onForgotPasswordPress(enteredPhone())}
         />
       ) : null}
-      <Button
-        label={mode === "unlock" ? copy.s100.unlockSubmit : copy.s100.submit}
-        isLoading={isSubmitting}
-        disabled={!formState.isValid || isAccountLocked}
-        onPress={() => void submit()}
-      />
+      <View style={styles.submitBlock}>
+        <OfflineWriteNotice />
+        <Button
+          label={mode === "unlock" ? copy.s100.unlockSubmit : copy.s100.submit}
+          isLoading={isSubmitting}
+          disabled={!formState.isValid || isAccountLocked || isOffline}
+          onPress={() => void submit()}
+        />
+      </View>
     </View>
   );
 }
@@ -256,4 +265,5 @@ export function SignInForm({
 const styles = StyleSheet.create({
   form: { gap: 16 },
   alertBlock: { gap: 0 },
+  submitBlock: { gap: 8 },
 });

@@ -55,6 +55,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-font",
     "expo-secure-store",
     "react-native-libsodium",
+    [
+      "react-native-vision-camera",
+      {
+        cameraPermissionText:
+          "Gatepass Guard uses the camera to scan visitors' passes.",
+        enableCodeScanner: true,
+      },
+    ],
   ],
   extra: {
     appVariant: APP_VARIANT,

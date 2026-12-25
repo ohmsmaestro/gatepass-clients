@@ -33,6 +33,10 @@ import { useLandlordContext } from "../../../shared/access/can";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
+import {
+  OfflineWriteNotice,
+  useWritesDisabledOffline,
+} from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
 import {
   UploadedFileRow,
@@ -47,6 +51,8 @@ import { LockedField } from "../components/LockedField";
 import { OptionPickerSheet } from "../components/OptionPickerSheet";
 import { PhotoUploadList } from "../components/PhotoUploadList";
 import { UnitNamePreview } from "../components/UnitNamePreview";
+import { useRememberCustomUnitNames } from "../hooks/useCustomUnitNames";
+import { useOwnershipType } from "../hooks/useOwnershipType";
 import { useAssignedUnits, usePropertyDetail } from "../hooks/useProperties";
 import {
   useCreateProperty,
@@ -58,7 +64,9 @@ import {
 } from "../model/nigeriaPlaces";
 import {
   createPropertyRequest,
-  EMPTY_PROPERTY_FORM,
+  customUnitNamesByUnitId,
+  customUnitNamesOf,
+  newPropertyForm,
   previewUnitNames,
   PROPERTY_SERVER_FIELDS,
   PROPERTY_TYPE_OPTIONS,
@@ -73,6 +81,7 @@ import {
 
 type PropertyDetail = Schema<"LandlordPropertyDetail">;
 type AssignedUnit = Schema<"LandlordAssignedUnit">;
+type OwnershipType = Schema<"LandlordAccount">["profile"]["ownershipType"];
 
 const PROOF_FILE_KINDS: readonly AcceptedFileKind[] = ["pdf", "image"];
 const PHOTO_FILE_KINDS: readonly AcceptedFileKind[] = ["image"];
@@ -96,7 +105,8 @@ function fileListSignature(uploads: FileUploads): string {
  * Registers a property inside the estate that invited the landlord, or
  * edits one when the route names a `propertyId` (the pencil on 115). A new
  * property can only take units the estate assigned and that are not in a
- * property yet; with none left the form is replaced by a notice.
+ * property yet; with none left the form is replaced by a notice. "I
+ * manage this for an owner" starts on for a managing agent.
  */
 export function AddPropertyScreen() {
   const navigation = useLandlordNavigation();
@@ -109,6 +119,9 @@ export function AddPropertyScreen() {
     isEnabled: !isEditing,
   });
   const propertyQuery = usePropertyDetail(propertyId);
+  // A new property waits for the ownership type, which sets a default.
+  const { ownershipType, isSettled: isOwnershipSettled } =
+    useOwnershipType(!isEditing);
   const loadQuery = isEditing ? propertyQuery : unallocatedUnitsQuery;
   const unallocatedUnits = unallocatedUnitsQuery.data;
   const goBack = navigation.canGoBack() ? navigation.goBack : undefined;
@@ -117,13 +130,14 @@ export function AddPropertyScreen() {
   if (
     isEditing
       ? propertyQuery.data
-      : unallocatedUnits && unallocatedUnits.length > 0
+      : unallocatedUnits && unallocatedUnits.length > 0 && isOwnershipSettled
   ) {
     return (
       <PropertyForm
         estateName={estateName}
         property={isEditing ? (propertyQuery.data ?? null) : null}
         unallocatedUnits={unallocatedUnits ?? []}
+        ownershipType={ownershipType}
         onStaleVersion={() => void propertyQuery.refetch()}
         onAllocationChanged={() => void unallocatedUnitsQuery.refetch()}
       />
@@ -143,7 +157,7 @@ export function AddPropertyScreen() {
           onRetryPress={() => void loadQuery.refetch()}
           isRetrying={loadQuery.isFetching}
         />
-      ) : unallocatedUnits && !isEditing ? (
+      ) : unallocatedUnits && unallocatedUnits.length === 0 && !isEditing ? (
         // The estate's allocation is used up: nothing can be added.
         <EmptyState
           icon="building"
@@ -175,6 +189,8 @@ interface PropertyFormProps {
   property: PropertyDetail | null;
   /** New property: the units that can go into it. */
   unallocatedUnits: readonly AssignedUnit[];
+  /** From the account; `null` when it is not known (or in edit mode). */
+  ownershipType: OwnershipType | null;
   onStaleVersion: () => void;
   onAllocationChanged: () => void;
 }
@@ -183,6 +199,7 @@ function PropertyForm({
   estateName,
   property,
   unallocatedUnits,
+  ownershipType,
   onStaleVersion,
   onAllocationChanged,
 }: PropertyFormProps) {
@@ -190,6 +207,8 @@ function PropertyForm({
   const destinations = useLandlordDestinations();
   const createProperty = useCreateProperty();
   const updateProperty = useUpdateProperty();
+  const rememberCustomUnitNames = useRememberCustomUnitNames();
+  const isOffline = useWritesDisabledOffline();
   const isEditing = property !== null;
   const allocatedCount = unallocatedUnits.length;
   const [isStateSheetOpen, setIsStateSheetOpen] = useState(false);
@@ -205,11 +224,12 @@ function PropertyForm({
       // Only the first render's values are used; a refetch keeps what was typed.
       defaultValues: property
         ? propertyFormFromProperty(property)
-        : { ...EMPTY_PROPERTY_FORM, unitCount: Math.max(1, allocatedCount) },
+        : newPropertyForm(allocatedCount, ownershipType),
     });
   const state = useWatch({ control, name: "state" });
   const unitCount = useWatch({ control, name: "unitCount" });
   const unitNaming = useWatch({ control, name: "unitNaming" });
+  const customUnitNames = useWatch({ control, name: "customUnitNames" });
 
   // The saved files of the first render; later refetches must not re-seed.
   const [savedProofFileId] = useState(property?.ownershipProofFileId);
@@ -327,9 +347,28 @@ function PropertyForm({
       );
       return;
     }
-    const request = createPropertyRequest(formValues, files);
+    // Custom names belong to units: the first units left to allocate are
+    // named in the request, so each name is known to be one unit's.
+    const customNamedUnitIds =
+      formValues.unitNaming === "CUSTOM"
+        ? unallocatedUnits
+            .slice(0, formValues.unitCount)
+            .map((unallocatedUnit) => unallocatedUnit.unitId)
+        : null;
+    const request = createPropertyRequest(
+      formValues,
+      files,
+      customNamedUnitIds,
+    );
     createProperty.mutate(request, {
       onSuccess(createdProperty) {
+        if (customNamedUnitIds !== null) {
+          // Saved with each unit's details on 116 (the contract takes a
+          // unit's name only with its listing).
+          rememberCustomUnitNames(
+            customUnitNamesByUnitId(formValues, customNamedUnitIds),
+          );
+        }
         allowLeaving();
         navigation.replace("PropertyAdded", {
           propertyId: createdProperty.id,
@@ -353,14 +392,18 @@ function PropertyForm({
   return (
     <Screen
       footer={
-        <Button
-          label={isEditing ? copy.s113.saveChanges : copy.s113.save}
-          isLoading={isSaving}
-          onPress={() => {
-            setHasTriedToSave(true);
-            void submit();
-          }}
-        />
+        <View style={styles.footer}>
+          <OfflineWriteNotice />
+          <Button
+            label={isEditing ? copy.s113.saveChanges : copy.s113.save}
+            disabled={isOffline}
+            isLoading={isSaving}
+            onPress={() => {
+              setHasTriedToSave(true);
+              void submit();
+            }}
+          />
+        </View>
       }
     >
       <HeaderBar
@@ -571,12 +614,37 @@ function PropertyForm({
               />
               <UnitNamePreview
                 accessibilityLabel={copy.s113.namingPreviewLabel}
-                unitNames={previewUnitNames(unitNaming, unitCount)}
+                unitNames={
+                  unitNaming === "CUSTOM"
+                    ? customUnitNamesOf(customUnitNames, unitCount)
+                    : previewUnitNames(unitNaming, unitCount)
+                }
               />
               {unitNaming === "CUSTOM" ? (
-                <AppText variant="meta" tone="secondary">
-                  {copy.s113.customNamingHint}
-                </AppText>
+                <>
+                  {Array.from({ length: unitCount }, (_, unitPosition) => (
+                    <Controller
+                      key={unitPosition}
+                      control={control}
+                      name={`customUnitNames.${unitPosition}`}
+                      render={({ field, fieldState }) => (
+                        <TextField
+                          label={copy.s113.customNameLabel(unitPosition + 1)}
+                          isRequired
+                          value={field.value ?? ""}
+                          onChangeText={field.onChange}
+                          onBlur={field.onBlur}
+                          editable={!isSaving}
+                          autoCapitalize="words"
+                          error={fieldState.error?.message}
+                        />
+                      )}
+                    />
+                  ))}
+                  <AppText variant="meta" tone="secondary">
+                    {copy.s113.customNamingHint}
+                  </AppText>
+                </>
               ) : null}
             </View>
           </>
@@ -653,6 +721,7 @@ function PropertyForm({
 
 const styles = StyleSheet.create({
   content: { gap: 16, paddingTop: 8, paddingBottom: 16 },
+  footer: { gap: 8 },
   labelled: { gap: 8 },
   columns: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   column: { flex: 1 },

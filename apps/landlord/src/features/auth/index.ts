@@ -24,6 +24,7 @@ export { SplashArt } from "./components/SplashArt";
 export { useCreatePin } from "./hooks/useCreatePin";
 export { useResidentApp } from "./hooks/useResidentApp";
 export { useSessionEntry } from "./hooks/useSessionEntry";
+export { useSignOut } from "./hooks/useSignOut";
 export {
   type NewPasswordFormValues,
   createPasswordChecklist,
