@@ -41,6 +41,7 @@ import {
   useSyncStatus,
   useTrustedNow,
 } from "../../../services/sync/useSyncStatus";
+import { useBatteryStore } from "../../../services/telemetry/deviceTelemetry";
 import { useDeviceStore } from "../../../state/deviceStore";
 import { useGuardSessionStore } from "../../../state/guardSessionStore";
 import { GuardAvatar, guardInitials } from "../../../ui/GuardAvatar";
@@ -78,6 +79,7 @@ export function GuardScan() {
   const gate = useDeviceStore((device) => device.gate);
   const session = useGuardSessionStore((store) => store.session);
   const syncStatus = useSyncStatus();
+  const batteryWarning = useBatteryStore((battery) => battery.warning);
   const nowMilliseconds = useTrustedNow();
   const { counters, insideCount } = useGateCounts();
   const validPassCount = useLiveQuery(
@@ -323,6 +325,9 @@ export function GuardScan() {
         ]}
       />
 
+      {batteryWarning !== null ? (
+        <Banner tone="check" icon="warning" message={copy.common.batteryLow} />
+      ) : null}
       {syncStatus.hasOutboxWarning ? (
         <Banner tone="check" icon="warning" message={copy.scan.outboxWarning} />
       ) : mostOverstayed !== null ? (

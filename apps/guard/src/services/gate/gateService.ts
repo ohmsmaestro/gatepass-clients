@@ -31,6 +31,7 @@ import {
   verifyCode,
   verifyQr,
 } from "../../domain/verifier/verifier";
+import { mapOnlineVerdict } from "../../domain/verifier/onlineVerdict";
 import {
   type VisitCategory,
   computeAllowedUntil,
@@ -151,17 +152,16 @@ export function needsOnlineDoubleCheck(result: VerificationResult): boolean {
   );
 }
 
-const ALLOW_SCREEN_BY_TYPE = {
-  GUEST: "GuardResult",
-  DELIVERY: "GuardDelivery",
-  STAFF: "GuardStaffResult",
-  EVENT: "GuardEvent",
-} as const;
-
 /**
- * The online double-check. Resolves a new verification only when the
- * platform answers Allow with the pass record, which is then cached; any
- * other answer, a timeout or no signal leaves the local verdict in place.
+ * The online double-check (SYSTEM_DESIGN section 9). The platform's answer
+ * is mapped onto the same verdict vocabulary the local verifier uses, so it
+ * can make the verdict better (a pass this phone had not synced yet) or
+ * worse (a pass revoked a moment ago). What comes with the answer is
+ * cached first: the pass record, and the tombstone of a pass that is over.
+ *
+ * Resolves a new verification only when the platform's verdict or reason
+ * differs from the local one; the same answer, an answer this build does
+ * not know, a timeout or no signal leave the local verdict in place.
  */
 export async function doubleCheckOnline(
   verification: GateVerification,
@@ -188,31 +188,65 @@ export async function doubleCheckOnline(
     return null;
   }
   const passRecord = answer.pass;
-  if (answer.verdict !== "ALLOW" || passRecord === undefined) {
-    return null;
+  const tombstoneRecord = answer.tombstone;
+  if (passRecord !== undefined || tombstoneRecord !== undefined) {
+    await gateDatabase.transaction(async (transaction) => {
+      if (passRecord !== undefined) {
+        await applySyncChange(transaction, {
+          collection: "passes",
+          op: "UPSERT",
+          record: passRecord,
+        } as Schema<"GuardSyncChange">);
+      }
+      if (tombstoneRecord !== undefined) {
+        await applySyncChange(transaction, {
+          collection: "tombstones",
+          op: "UPSERT",
+          record: tombstoneRecord,
+        } as Schema<"GuardSyncChange">);
+      }
+    });
   }
-  await gateDatabase.transaction((transaction) =>
-    applySyncChange(transaction, {
-      collection: "passes",
-      op: "UPSERT",
-      record: passRecord,
-    } as Schema<"GuardSyncChange">),
+  const passId = passRecord?.id ?? tombstoneRecord?.passId ?? result.pass?.id;
+  const cachedPass =
+    passId === undefined ? null : gateCache.lookups.passById(passId);
+  const pass = cachedPass === null ? result.pass : passFromCache(cachedPass);
+  const online = mapOnlineVerdict(
+    { verdict: answer.verdict, reason: answer.reason },
+    { entryMethod: result.entryMethod, passType: pass?.type ?? null },
   );
-  const cachedPass = gateCache.lookups.passById(passRecord.id);
-  if (cachedPass === null) {
+  if (
+    online === null ||
+    (online.needsPass && pass === null) ||
+    (online.verdict === result.verdict && online.reason === result.reason)
+  ) {
     return null;
   }
-  const pass = passFromCache(cachedPass);
+  const watchlistEntry =
+    answer.watchlist === undefined
+      ? result.watchlistEntry
+      : {
+          id: answer.watchlist.entryId,
+          nameOrDescription: pass?.guestName ?? "",
+          reason: answer.watchlist.reason,
+          action: answer.watchlist.action,
+          expiresAtMilliseconds: null,
+        };
   return {
     result: {
       ...result,
-      verdict: "ALLOW",
-      reason: "VALID",
-      denyReason: null,
-      screen: ALLOW_SCREEN_BY_TYPE[pass.type],
-      pass,
+      verdict: online.verdict,
+      reason: online.reason,
+      denyReason: online.denyReason,
+      screen: online.screen,
+      pass: online.needsPass ? pass : null,
+      tombstone:
+        passId === undefined
+          ? result.tombstone
+          : (gateCache.lookups.tombstone(passId) ?? result.tombstone),
+      watchlistEntry,
       eventAdmitted:
-        pass.event === null
+        pass === null || pass.event === null
           ? null
           : pass.event.admitted + gateCache.lookups.pendingAdmitted(pass.id),
     },
@@ -220,6 +254,16 @@ export async function doubleCheckOnline(
     verifiedMode: "ONLINE",
     scannedToken: verification.scannedToken,
   };
+}
+
+/** A new time-ordered id for an event, a visit or a queued request. */
+export function createGateId(): Promise<string> {
+  return createId();
+}
+
+/** Who is acting at the gate now; `null` when no guard is signed in. */
+export function currentGateActor(): GateActor | null {
+  return currentActor();
 }
 
 function currentActor(): GateActor | null {
@@ -284,6 +328,8 @@ export interface CheckInRequest {
   isIdHeld: boolean;
   /** A watchlist `WARN` on the plate the guard chose to let in. */
   plateWatchlistEntryId?: string | null;
+  /** The photo taken at the gate; it uploads after the event. */
+  photoMediaId?: string | null;
 }
 
 /** What 83 · Checked in shows; a plain value so it can be a route parameter. */
@@ -299,6 +345,8 @@ export interface CheckedInSummary {
   wasOffline: boolean;
   deliveryLimitMinutes: number;
   event: { name: string | null; admitted: number; limit: number } | null;
+  /** Walk-ins: "Allowed until 4:17 pm." */
+  allowedUntilMilliseconds?: number;
 }
 
 export type CheckInOutcome =
@@ -374,6 +422,10 @@ export async function checkInVisitor(
           PASS_TYPE_LABEL[pass.type],
           pass.unitLabel,
         ),
+        photoRef: request.photoMediaId
+          ? `media:${request.photoMediaId}`
+          : null,
+        photoMediaId: request.photoMediaId ?? null,
       }),
     );
   } catch {
@@ -560,6 +612,16 @@ export async function endShift(input: {
     const shiftTotals = await recordShiftEnd(transaction, actor, {
       eventId,
       reason: "HANDOVER",
+      // `POST /guard/shift/handover` needs a guard token. A guard who
+      // signed in offline has none, so the note and the next guard travel
+      // in the device-signed event instead.
+      handover:
+        sessionToken === null
+          ? {
+              note: note === "" ? null : note,
+              nextGuardId: input.nextGuard?.id ?? null,
+            }
+          : null,
       label: copy.outbox.shiftEnd(session.guardFirstName),
       logTitle: copy.shiftLog.shiftEnded(session.guardFirstName),
       logDetail: gate?.name ?? null,

@@ -67,3 +67,58 @@ export function strongestWatchlistEntry(
     null
   );
 }
+
+/** The two reads the matcher needs; both are indexed lookups on the cache. */
+export interface WatchlistLookups {
+  byName(normalisedName: string): WatchlistEntry[];
+  byPlate(normalisedPlate: string): WatchlistEntry[];
+}
+
+/**
+ * Checks a visitor against the estate's watchlist by full name and by
+ * plate (GRD-153). A first name alone never matches; expired entries never
+ * match; `STOP` outranks `WARN`, and at equal strength the name wins.
+ */
+export function matchWatchlist(
+  subject: { name?: string | null; plate?: string | null },
+  lookups: WatchlistLookups,
+  nowMilliseconds: number,
+): WatchlistMatch | null {
+  const normalisedName = subject.name ? normaliseName(subject.name) : "";
+  const normalisedPlate = subject.plate ? normalisePlate(subject.plate) : "";
+  const nameEntry = isMatchableName(normalisedName)
+    ? strongestWatchlistEntry(lookups.byName(normalisedName), nowMilliseconds)
+    : null;
+  const plateEntry =
+    normalisedPlate === ""
+      ? null
+      : strongestWatchlistEntry(
+          lookups.byPlate(normalisedPlate),
+          nowMilliseconds,
+        );
+  if (nameEntry !== null && plateEntry !== null) {
+    return plateEntry.action === "STOP" && nameEntry.action !== "STOP"
+      ? { entry: plateEntry, matchedOn: "PLATE" }
+      : { entry: nameEntry, matchedOn: "NAME" };
+  }
+  if (nameEntry !== null) {
+    return { entry: nameEntry, matchedOn: "NAME" };
+  }
+  return plateEntry === null ? null : { entry: plateEntry, matchedOn: "PLATE" };
+}
+
+/** The entries still in force, `STOP` first, then by name: the list on the menu. */
+export function activeWatchlist(
+  entries: readonly WatchlistEntry[],
+  nowMilliseconds: number,
+): WatchlistEntry[] {
+  return entries
+    .filter((entry) => isWatchlistEntryActive(entry, nowMilliseconds))
+    .sort((first, second) =>
+      first.action === second.action
+        ? first.nameOrDescription.localeCompare(second.nameOrDescription)
+        : first.action === "STOP"
+          ? -1
+          : 1,
+    );
+}

@@ -127,7 +127,9 @@ export function GuardWelcome() {
               {copy.welcome.addedBy(params.addedBy)}
             </AppText>
           ) : null}
-          <AppText variant="section">{params.guardFirstName}</AppText>
+          <AppText variant="section">
+            {params.guardName ?? params.guardFirstName}
+          </AppText>
         </View>
       </View>
 

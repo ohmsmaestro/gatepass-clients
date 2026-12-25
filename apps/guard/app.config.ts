@@ -63,6 +63,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         enableCodeScanner: true,
       },
     ],
+    [
+      "expo-audio",
+      {
+        microphonePermission:
+          "Gatepass Guard uses the microphone to record a voice note for an incident report.",
+      },
+    ],
+    "expo-notifications",
   ],
   extra: {
     appVariant: APP_VARIANT,

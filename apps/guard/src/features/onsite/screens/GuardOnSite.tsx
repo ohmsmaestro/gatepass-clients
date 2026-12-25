@@ -29,6 +29,7 @@ import {
   useSyncStatus,
   useTrustedNow,
 } from "../../../services/sync/useSyncStatus";
+import { useGuardSessionStore } from "../../../state/guardSessionStore";
 import { GuardAvatar } from "../../../ui/GuardAvatar";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
 import { SearchField } from "../../../ui/SearchField";
@@ -57,13 +58,18 @@ function overstayText(seconds: number): string {
  * Everyone inside the estate, from this phone's own list, so it works with
  * no signal. Overstays come first. "Out" records a quick exit after ten
  * seconds unless undone; a visitor whose ID is held, who came by car or
- * who overstayed goes through 89 instead.
+ * who overstayed goes through 89 instead. Opened from the briefing (73),
+ * before the shift has begun, the list is read-only: nothing can be
+ * checked out, reported or handed over.
  */
 export function GuardOnSite() {
   const theme = useTheme();
   const navigation = useNavigation<GuardStackNavigation>();
   const syncStatus = useSyncStatus();
   const nowMilliseconds = useTrustedNow();
+  const isReadOnly = useGuardSessionStore(
+    (store) => store.session?.state !== "ON_SHIFT",
+  );
   const { counters, insideCount } = useGateCounts();
   const [searchText, setSearchText] = useState("");
   const visits = useLiveQuery(
@@ -151,47 +157,49 @@ export function GuardOnSite() {
       isScrollable={false}
       contentStyle={styles.content}
       footer={
-        <View style={styles.footer}>
-          {leavingVisit !== null ? (
-            <View
-              accessibilityLiveRegion="polite"
-              style={[
-                styles.undoBar,
-                {
-                  borderRadius: theme.radii.tile,
-                  backgroundColor: guardDarkColors.background.cardAlternate,
-                },
-              ]}
-            >
-              <AppText weight="semiBold" style={styles.undoText}>
-                {`${copy.onSite.checkedOut} · ${leavingVisit.visitorName}`}
-              </AppText>
-              <Button
-                variant="text"
-                dimension="small"
-                isBlock={false}
-                label={copy.onSite.undo}
-                onPress={handleUndo}
-              />
-            </View>
-          ) : null}
-          <View style={styles.bottomBar}>
-            <View style={styles.bottomButton}>
-              <Button
-                variant="secondary"
-                label={copy.onSite.reportIncident}
-                onPress={() => navigation.navigate("GuardIncident")}
-              />
-            </View>
-            <View style={styles.bottomButton}>
-              <Button
-                variant="secondary"
-                label={copy.onSite.handOver}
-                onPress={() => navigation.navigate("GuardHandover")}
-              />
+        isReadOnly ? undefined : (
+          <View style={styles.footer}>
+            {leavingVisit !== null ? (
+              <View
+                accessibilityLiveRegion="polite"
+                style={[
+                  styles.undoBar,
+                  {
+                    borderRadius: theme.radii.tile,
+                    backgroundColor: guardDarkColors.background.cardAlternate,
+                  },
+                ]}
+              >
+                <AppText weight="semiBold" style={styles.undoText}>
+                  {`${copy.onSite.checkedOut} · ${leavingVisit.visitorName}`}
+                </AppText>
+                <Button
+                  variant="text"
+                  dimension="small"
+                  isBlock={false}
+                  label={copy.onSite.undo}
+                  onPress={handleUndo}
+                />
+              </View>
+            ) : null}
+            <View style={styles.bottomBar}>
+              <View style={styles.bottomButton}>
+                <Button
+                  variant="secondary"
+                  label={copy.onSite.reportIncident}
+                  onPress={() => navigation.navigate("GuardIncident")}
+                />
+              </View>
+              <View style={styles.bottomButton}>
+                <Button
+                  variant="secondary"
+                  label={copy.onSite.handOver}
+                  onPress={() => navigation.navigate("GuardHandover")}
+                />
+              </View>
             </View>
           </View>
-        </View>
+        )
       }
     >
       <ScreenHeader
@@ -208,7 +216,9 @@ export function GuardOnSite() {
                   ? copy.onSite.synced(syncTime)
                   : copy.onSite.offline(syncTime)
             }
-            onPress={() => navigation.navigate("GuardSync")}
+            {...(isReadOnly
+              ? {}
+              : { onPress: () => navigation.navigate("GuardSync") })}
           />
         }
       />
@@ -228,6 +238,7 @@ export function GuardOnSite() {
         <Pressable
           accessibilityRole="button"
           accessibilityHint={copy.onSite.checkOut}
+          disabled={isReadOnly}
           onPress={() =>
             navigation.navigate("GuardCheckOut", {
               visitId: mostOverstayed.visit.id,
@@ -291,23 +302,25 @@ export function GuardOnSite() {
                 )}
               </AppText>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={copy.onSite.outLabel(visit.visitorName)}
-              onPress={() => handleOut(visit)}
-              hitSlop={4}
-              style={[
-                styles.outButton,
-                {
-                  borderRadius: theme.radii.pill,
-                  borderColor: guardDarkColors.border.strong,
-                },
-              ]}
-            >
-              <AppText variant="bodySmall" weight="bold">
-                {copy.onSite.out}
-              </AppText>
-            </Pressable>
+            {isReadOnly ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copy.onSite.outLabel(visit.visitorName)}
+                onPress={() => handleOut(visit)}
+                hitSlop={4}
+                style={[
+                  styles.outButton,
+                  {
+                    borderRadius: theme.radii.pill,
+                    borderColor: guardDarkColors.border.strong,
+                  },
+                ]}
+              >
+                <AppText variant="bodySmall" weight="bold">
+                  {copy.onSite.out}
+                </AppText>
+              </Pressable>
+            )}
           </View>
         )}
       />

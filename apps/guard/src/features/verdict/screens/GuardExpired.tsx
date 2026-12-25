@@ -5,6 +5,7 @@ import { guardDarkColors } from "@gatepass/tokens";
 import { useRef } from "react";
 import type { VerificationResult } from "../../../domain/verifier/verifier";
 import { copy } from "../../../i18n/en";
+import { hostCallOf } from "../model/callContext";
 import { trustedNow } from "../../../services/clock/trustedClock";
 import {
   NoteStrip,
@@ -79,13 +80,25 @@ export function GuardExpired() {
           <VerdictButton
             tone="check"
             label={copy.expired.askToExtend(hostFirstNameOf(pass))}
-            onPress={() => navigation.navigate("GuardCalling")}
+            onPress={() => {
+              const hostCall = hostCallOf(verification);
+              if (hostCall !== null) {
+                navigation.navigate("GuardCalling", hostCall);
+              }
+            }}
           />
           <VerdictButton
             tone="check"
             kind="dark"
             label={copy.expired.treatAsNoPass}
-            onPress={() => navigation.navigate("GuardWalkIn")}
+            onPress={() =>
+              navigation.navigate("GuardWalkIn", {
+                prefill: {
+                  unitId: pass.unitId,
+                  visitorName: pass.guestName,
+                },
+              })
+            }
           />
         </>
       }

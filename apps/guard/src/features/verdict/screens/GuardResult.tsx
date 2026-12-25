@@ -3,9 +3,11 @@ import { formatTime } from "@gatepass/core";
 import { Icon } from "@gatepass/mobile-ui";
 import { useState } from "react";
 import { View } from "react-native";
-import type { WatchlistEntry } from "../../../domain/watchlist/watchlist";
 import { copy } from "../../../i18n/en";
-import type { CheckedInSummary } from "../../../services/gate/gateService";
+import {
+  type CheckedInSummary,
+  logDenial,
+} from "../../../services/gate/gateService";
 import { useSyncStatus } from "../../../services/sync/useSyncStatus";
 import {
   DoneBox,
@@ -18,7 +20,8 @@ import {
   verdictBackground,
   verdictStyles,
 } from "../../../ui/verdict/VerdictLayout";
-import { PlateEntrySheet } from "../components/PlateEntrySheet";
+import { WatchlistWarnActions } from "../components/WatchlistWarnActions";
+import { useGateCapture } from "../hooks/useGateCapture";
 import { useCheckIn, useVerdict } from "../hooks/useVerdict";
 import {
   formattedCodeOf,
@@ -33,15 +36,17 @@ const HERO_ICON_DIAMETER = 56;
 /**
  * Allow for a valid guest pass. "Check in" saves the entry and shows the
  * confirmation in place; the screen then offers only "Next visitor".
- * A plate that is on the watchlist with `STOP` opens 82 instead.
+ * A plate that is on the watchlist with `STOP` opens 82 instead; with
+ * `WARN` the check-in waits for "Resident says let in". The photo and the
+ * plate are optional and work with no signal: the photo queues.
  */
 export function GuardResult() {
   const { navigation, verification, goToScanner, replaceWith } = useVerdict();
   const { checkIn, state, isSaving } = useCheckIn();
   const syncStatus = useSyncStatus();
-  const [plate, setPlate] = useState<string | null>(null);
-  const [plateWarning, setPlateWarning] = useState<WatchlistEntry | null>(null);
-  const [isPlateSheetOpen, setIsPlateSheetOpen] = useState(false);
+  const capture = useGateCapture(navigation, verification, replaceWith);
+  const { plate, plateWarning, photoMediaId } = capture;
+  const [isDenying, setIsDenying] = useState(false);
   const [summary, setSummary] = useState<CheckedInSummary | null>(null);
 
   const pass = verification?.result.pass ?? null;
@@ -50,27 +55,33 @@ export function GuardResult() {
   }
   const seconds = verifySecondsText(verification.verifyMilliseconds);
 
-  function handlePlateSaved(
-    savedPlate: string | null,
-    watchlistEntry: WatchlistEntry | null,
-  ) {
-    setIsPlateSheetOpen(false);
-    if (verification !== null && watchlistEntry?.action === "STOP") {
-      replaceWith("GuardInvalid", {
-        ...verification,
-        result: {
-          ...verification.result,
-          verdict: "DENY",
-          reason: "WATCHLIST_STOP",
-          denyReason: "WATCHLIST_STOP",
-          screen: "GuardInvalid",
-          watchlistEntry,
-        },
-      });
+  async function handleDeny() {
+    if (verification === null || isDenying) {
       return;
     }
-    setPlate(savedPlate);
-    setPlateWarning(watchlistEntry);
+    setIsDenying(true);
+    // The plate matched the watchlist and the guard refused entry.
+    await logDenial(verification, "WATCHLIST_STOP");
+    goToScanner();
+  }
+
+  function handleCallResident() {
+    if (verification === null || pass === null) {
+      return;
+    }
+    navigation.navigate("GuardCalling", {
+      target: "PRIMARY",
+      calleeName: pass.hostName,
+      unitId: pass.unitId,
+      unitLabel: pass.unitLabel,
+      verification,
+      visitorName: visitorNameOf(pass),
+      reasonText: copy.watchlist.title,
+      ...(plate === null ? {} : { plate }),
+      ...(plateWarning === null
+        ? {}
+        : { plateWatchlistEntryId: plateWarning.id }),
+    });
   }
 
   async function handleCheckIn() {
@@ -82,6 +93,7 @@ export function GuardResult() {
       plate,
       isIdHeld: false,
       plateWatchlistEntryId: plateWarning?.id ?? null,
+      photoMediaId,
     });
     if (checkedIn !== null) {
       setSummary(checkedIn);
@@ -110,13 +122,22 @@ export function GuardResult() {
         summary === null ? (
           <>
             {failureText ? <NoteStrip tone="amber" text={failureText} /> : null}
-            <VerdictButton
-              tone="allow"
-              label={copy.pass.checkIn}
-              isLoading={isSaving}
-              isDisabled={state === "alreadyCheckedIn"}
-              onPress={() => void handleCheckIn()}
-            />
+            {capture.isWaitingForResident ? (
+              <WatchlistWarnActions
+                onCallResident={handleCallResident}
+                onResidentSaysLetIn={capture.clearWarning}
+                onDeny={() => void handleDeny()}
+                isDenying={isDenying}
+              />
+            ) : (
+              <VerdictButton
+                tone="allow"
+                label={copy.pass.checkIn}
+                isLoading={isSaving}
+                isDisabled={state === "alreadyCheckedIn"}
+                onPress={() => void handleCheckIn()}
+              />
+            )}
           </>
         ) : (
           <>
@@ -198,22 +219,17 @@ export function GuardResult() {
         <View style={verdictStyles.pair}>
           <PillAction
             label={copy.result.addPhoto}
-            icon="image"
-            onPress={() => navigation.navigate("CaptureSheet")}
+            icon={photoMediaId === null ? "image" : "check"}
+            isFilled={photoMediaId !== null}
+            onPress={() => void capture.openPhoto()}
           />
           <PillAction
             label={plate ?? copy.result.addPlate}
             isFilled={plate !== null}
-            onPress={() => setIsPlateSheetOpen(true)}
+            onPress={() => void capture.openPlate()}
           />
         </View>
       ) : null}
-      <PlateEntrySheet
-        isOpen={isPlateSheetOpen}
-        plate={plate}
-        onClose={() => setIsPlateSheetOpen(false)}
-        onSave={handlePlateSaved}
-      />
     </VerdictScreen>
   );
 }

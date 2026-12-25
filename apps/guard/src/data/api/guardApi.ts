@@ -24,6 +24,10 @@ const SYNC_PAGE_LIMIT = 500;
 const VERIFY_TIMEOUT_MILLISECONDS = 1_500;
 /** A batch of 100 events on a slow link. */
 const UPLOAD_TIMEOUT_MILLISECONDS = 15_000;
+const SOS_TIMEOUT_MILLISECONDS = 4_000;
+/** A photo of about 80 KB on a slow link. */
+const FILE_UPLOAD_TIMEOUT_MILLISECONDS = 30_000;
+const SHIFT_LOG_PAGE_LIMIT = 100;
 
 interface ApiCredentials {
   deviceToken: string | null;
@@ -44,6 +48,11 @@ export function setDeviceToken(deviceToken: string | null): void {
 
 export function setGuardToken(guardToken: string | null): void {
   credentials.guardToken = guardToken;
+}
+
+/** The device token, for the realtime connection's `CONNECT` frame. */
+export function currentDeviceToken(): string | null {
+  return credentials.deviceToken;
 }
 
 export function hasGuardToken(): boolean {
@@ -101,9 +110,21 @@ const syncClient = createClient("device", SYNC_TIMEOUT_MILLISECONDS);
 const guardClient = createClient("guard", DEFAULT_TIMEOUT_MILLISECONDS);
 const uploadClient = createClient("device", UPLOAD_TIMEOUT_MILLISECONDS);
 const verifyClient = createClient("guard", VERIFY_TIMEOUT_MILLISECONDS);
+/** An emergency alert is retried every two seconds; one try must not outlive that by much. */
+const sosGuardClient = createClient("guard", SOS_TIMEOUT_MILLISECONDS);
+const sosDeviceClient = createClient("device", SOS_TIMEOUT_MILLISECONDS);
 
 /** A signed event batch: the exact body text and its signature headers. */
 export interface SignedBatchUpload {
+  body: string;
+  headers: {
+    "X-Device-Signature": string;
+    "X-Device-Signature-Alg": "ed25519";
+  };
+}
+
+/** A body signed with the device key: the exact text and its signature headers. */
+export interface SignedBody {
   body: string;
   headers: {
     "X-Device-Signature": string;
@@ -305,5 +326,296 @@ export const guardApi = {
         body: { kind },
       }),
     );
+  },
+
+  /** Device. Whose `RST-` reset code this is. */
+  lookupPinResetCode(resetCode: string) {
+    return request<Schema<"GuardPinResetLookupResponse">>(() =>
+      deviceClient.POST("/guard/guards/pin-reset/lookup", {
+        body: { resetCode },
+      }),
+    );
+  },
+
+  /** Guard. The signed-in guard with the estate, gate and open shift. */
+  getMe() {
+    return request<Schema<"GuardMe">>(() => guardClient.GET("/guard/me"));
+  },
+
+  /** Guard. Changes the shift PIN. */
+  async changePin(currentPin: string, newPin: string): Promise<void> {
+    await request(() =>
+      guardClient.PUT("/guard/me/pin", { body: { currentPin, newPin } }),
+    );
+  },
+
+  /** Guard. One page of the platform's log of this shift. */
+  getShiftLog(cursor: string | null) {
+    return request<Schema<"GuardShiftLogResponse">>(() =>
+      guardClient.GET("/guard/shift/log", {
+        params: {
+          query: {
+            ...(cursor === null ? {} : { cursor }),
+            limit: SHIFT_LOG_PAGE_LIMIT,
+          },
+        },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. Opens a masked call; the answer is the number to dial. */
+  startCall(idempotencyKey: string, call: Schema<"GuardStartCallRequest">) {
+    return request<Schema<"GuardStartCallResponse">>(() =>
+      guardClient.POST("/guard/calls", {
+        params: { header: { "Idempotency-Key": idempotencyKey } },
+        body: call,
+      }),
+    );
+  },
+
+  /** Guard, idempotent. What the guard heard on a masked call. */
+  recordCallOutcome(
+    idempotencyKey: string,
+    callId: string,
+    outcome: Schema<"GuardCallOutcome">,
+  ) {
+    return request<Schema<"GuardCallOutcomeResponse">>(() =>
+      guardClient.POST("/guard/calls/{id}/outcome", {
+        params: {
+          header: { "Idempotency-Key": idempotencyKey },
+          path: { id: callId },
+        },
+        body: { outcome },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. Asks the resident about a visitor without a pass. */
+  createWalkIn(
+    idempotencyKey: string,
+    walkIn: Schema<"GuardCreateWalkInRequest">,
+  ) {
+    return request<Schema<"GuardWalkInRequest">>(() =>
+      guardClient.POST("/guard/walk-ins", {
+        params: { header: { "Idempotency-Key": idempotencyKey } },
+        body: walkIn,
+      }),
+    );
+  },
+
+  /** Guard. The poll behind the waiting screen. */
+  getWalkIn(walkInRequestId: string) {
+    return request<Schema<"GuardWalkInRequest">>(() =>
+      guardClient.GET("/guard/walk-ins/{id}", {
+        params: { path: { id: walkInRequestId } },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. Checks an approved walk-in visitor in. */
+  admitWalkIn(
+    idempotencyKey: string,
+    walkInRequestId: string,
+    plate: string | null,
+  ) {
+    return request<Schema<"GuardVisit">>(() =>
+      guardClient.POST("/guard/walk-ins/{id}/admit", {
+        params: {
+          header: { "Idempotency-Key": idempotencyKey },
+          path: { id: walkInRequestId },
+        },
+        body: plate === null ? {} : { plate },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. The visitor was sent away. */
+  turnAwayWalkIn(idempotencyKey: string, walkInRequestId: string) {
+    return request<Schema<"GuardWalkInRequest">>(() =>
+      guardClient.POST("/guard/walk-ins/{id}/turn-away", {
+        params: {
+          header: { "Idempotency-Key": idempotencyKey },
+          path: { id: walkInRequestId },
+        },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. The guard withdrew the request. */
+  cancelWalkIn(idempotencyKey: string, walkInRequestId: string) {
+    return request<Schema<"GuardWalkInRequest">>(() =>
+      guardClient.POST("/guard/walk-ins/{id}/cancel", {
+        params: {
+          header: { "Idempotency-Key": idempotencyKey },
+          path: { id: walkInRequestId },
+        },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. Reports an incident to the estate office. */
+  reportIncident(
+    idempotencyKey: string,
+    incident: Schema<"GuardReportIncidentRequest">,
+  ) {
+    return request<Schema<"GuardReportIncidentResponse">>(() =>
+      guardClient.POST("/guard/incidents", {
+        params: { header: { "Idempotency-Key": idempotencyKey } },
+        body: incident,
+      }),
+    );
+  },
+
+  /**
+   * Idempotent. Raises an emergency alert: with the guard token when there
+   * is one, otherwise with the device token and `signed`, the body as the
+   * device key signed it (the guard signed in offline).
+   */
+  sendSos(
+    idempotencyKey: string,
+    alert: Schema<"GuardSendSosRequest">,
+    signed: SignedBody | null,
+  ) {
+    if (signed === null) {
+      return request<Schema<"GuardSosAlert">>(() =>
+        sosGuardClient.POST("/guard/sos", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body: alert,
+        }),
+      );
+    }
+    return request<Schema<"GuardSosAlert">>(() =>
+      sosDeviceClient.POST("/guard/sos", {
+        params: {
+          header: { "Idempotency-Key": idempotencyKey, ...signed.headers },
+        },
+        body: alert,
+        // The signed text itself is sent, byte for byte.
+        bodySerializer: () => signed.body,
+      }),
+    );
+  },
+
+  /** Guard. Who the alert has reached. */
+  getSos(incidentId: string) {
+    return request<Schema<"GuardSosAlert">>(() =>
+      guardClient.GET("/guard/sos/{id}", {
+        params: { path: { id: incidentId } },
+      }),
+    );
+  },
+
+  /** Guard, idempotent. "I’m safe now". */
+  cancelSos(idempotencyKey: string, incidentId: string) {
+    return request<Schema<"GuardSosAlert">>(() =>
+      guardClient.POST("/guard/sos/{id}/cancel", {
+        params: {
+          header: { "Idempotency-Key": idempotencyKey },
+          path: { id: incidentId },
+        },
+      }),
+    );
+  },
+
+  /**
+   * Another gate's alert was shown on this phone. With the guard token, or
+   * with the device token and the signed body when nobody holds one.
+   */
+  markIncidentSeen(
+    incidentId: string,
+    seen: Schema<"GuardIncidentSeenRequest">,
+    signed: SignedBody | null,
+  ) {
+    if (signed === null) {
+      return request<Schema<"GuardIncident">>(() =>
+        guardClient.POST("/guard/incidents/{id}/seen", {
+          params: { path: { id: incidentId } },
+          body: seen,
+        }),
+      );
+    }
+    return request<Schema<"GuardIncident">>(() =>
+      deviceClient.POST("/guard/incidents/{id}/seen", {
+        params: { path: { id: incidentId }, header: signed.headers },
+        body: seen,
+        bodySerializer: () => signed.body,
+      }),
+    );
+  },
+
+  /** Guard. "On the way" to another gate's alert. */
+  respondToIncident(
+    incidentId: string,
+    response: Schema<"GuardIncidentResponseRequest">,
+  ) {
+    return request<Schema<"GuardIncident">>(() =>
+      guardClient.POST("/guard/incidents/{id}/response", {
+        params: { path: { id: incidentId } },
+        body: response,
+      }),
+    );
+  },
+
+  /** A pre-signed upload slot; with the guard token, else the device token. */
+  createFileUpload(file: Schema<"GuardCreateFileUploadRequest">) {
+    const client = credentials.guardToken === null ? deviceClient : guardClient;
+    return request<Schema<"GuardFileUploadSlot">>(() =>
+      client.POST("/guard/files", { body: file }),
+    );
+  },
+
+  /**
+   * Sends a file's bytes to its pre-signed slot. Not a platform call: the
+   * URL is the object store's, so no token goes with it. Throws `AppError`
+   * (a network error when nothing answered).
+   */
+  async uploadFileBytes(
+    slot: Schema<"GuardFileUploadSlot">,
+    localUri: string,
+    contentType: string,
+  ): Promise<void> {
+    const abortController = new AbortController();
+    const timeout = setTimeout(
+      () => abortController.abort(),
+      FILE_UPLOAD_TIMEOUT_MILLISECONDS,
+    );
+    try {
+      const localFile = await fetch(localUri);
+      const fileBytes = await localFile.blob();
+      const answer = await fetch(slot.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": contentType, ...slot.headers },
+        body: fileBytes,
+        signal: abortController.signal,
+      });
+      if (!answer.ok) {
+        throw new AppError({
+          code: "FILE_UPLOAD_REFUSED",
+          message: "The file store refused the upload.",
+          status: answer.status,
+        });
+      }
+    } catch (thrownValue) {
+      if (thrownValue instanceof AppError) {
+        throw thrownValue;
+      }
+      throw new AppError({
+        code: "NETWORK_ERROR",
+        message: "The file could not be uploaded.",
+        cause: thrownValue,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+  },
+
+  /** The size of a local file in bytes, or `null` when it cannot be read. */
+  async localFileSize(localUri: string): Promise<number | null> {
+    try {
+      const localFile = await fetch(localUri);
+      return (await localFile.blob()).size;
+    } catch {
+      return null;
+    }
   },
 };

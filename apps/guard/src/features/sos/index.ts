@@ -1,7 +1,14 @@
 /**
- * GuardSOS, GuardSOSSent, SosIncoming (92, 93).
- *
- * Screen files are named after the design files and route names equal the
- * file base names (GuardScan.tsx ↔ GuardScan.dc.html).
+ * Screens 92 and 93, and SosIncoming (not designed): raising an emergency
+ * alert, following it, and receiving another gate's.
  */
-export {};
+import { GuardSOS } from "./screens/GuardSOS";
+import { GuardSOSSent } from "./screens/GuardSOSSent";
+import { SosIncoming } from "./screens/SosIncoming";
+
+/** Route name → screen, for the routes this feature has built. */
+export const sosScreens = {
+  GuardSOS,
+  GuardSOSSent,
+  SosIncoming,
+} as const;

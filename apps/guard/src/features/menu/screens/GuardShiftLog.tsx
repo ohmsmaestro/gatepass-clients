@@ -13,6 +13,7 @@ import type {
   ShiftLogKind,
 } from "../../../data/repositories/gateCache";
 import { gateCache } from "../../../data/repositories/gateCacheRepository";
+import { mergeShiftLog } from "../../../domain/shiftLog/mergeShiftLog";
 import { estateDayParts } from "../../../domain/visits/visitRules";
 import { copy } from "../../../i18n/en";
 import { ESTATE_UTC_OFFSET_MINUTES } from "../../../services/gate/gateService";
@@ -25,6 +26,7 @@ import {
 } from "../../../ui/IconRow";
 import { ListCard } from "../../../ui/ListCard";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
+import { usePlatformShiftLog } from "../hooks/usePlatformShiftLog";
 
 type LogFilter = "ALL" | ShiftLogFilter;
 
@@ -67,7 +69,8 @@ function groupByPartOfDay(entries: readonly ShiftLogEntry[]) {
 /**
  * Everything that happened at this gate today, from this phone's own log,
  * so it reads the same with no signal. A small clock marks what has not
- * reached the platform yet.
+ * reached the platform yet. Online, the platform's log of the shift adds
+ * the rows this phone did not write (another gate phone, the estate office).
  */
 export function GuardShiftLog() {
   const navigation = useNavigation<GuardStackNavigation>();
@@ -77,10 +80,16 @@ export function GuardShiftLog() {
     nowMilliseconds,
     ESTATE_UTC_OFFSET_MINUTES,
   );
-  const entries = useLiveQuery(
+  const localEntries = useLiveQuery(
     ["shift_log", "outbox_events"],
     () => gateCache.shiftLog(dayStartMilliseconds),
     [dayStartMilliseconds],
+  );
+  const platformEntries = usePlatformShiftLog();
+  const entries = mergeShiftLog(
+    localEntries,
+    platformEntries,
+    dayStartMilliseconds,
   );
   const groups = groupByPartOfDay(
     filter === "ALL"

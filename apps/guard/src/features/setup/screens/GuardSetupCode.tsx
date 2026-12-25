@@ -1,5 +1,6 @@
 // Not designed · Guard setup code, built from the field pattern of
 // 67 · Set up gate phone (GuardActivate.dc.html) (GRD-129).
+import type { Schema } from "@gatepass/api-client";
 import { AppText, Button, Screen, StatusPill } from "@gatepass/mobile-ui";
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
@@ -31,6 +32,14 @@ const FORMATTED_CODE_LENGTH = 8;
  * Back leads to the sign-in screen: straight after linking that ends the
  * setup, because the guard holding the phone may not have a code yet.
  */
+/** "Musa Abubakar": the platform's spelling, else first and last name. */
+function guardFullName(guard: Schema<"GuardSetupLookupResponse">): string {
+  return (
+    guard.guardName ??
+    [guard.guardFirstName, guard.guardLastName].filter(Boolean).join(" ")
+  );
+}
+
 export function GuardSetupCode() {
   const navigation = useNavigation<GuardStackNavigation>();
   const [setupCode, setSetupCode] = useState("");
@@ -86,7 +95,7 @@ export function GuardSetupCode() {
         <ListCard>
           <IconRow
             icon={<GuardIcon name="person" color={iconRowToneColor("green")} />}
-            title={foundGuard.guardFirstName}
+            title={guardFullName(foundGuard)}
             subtitle={copy.setupCode.addedBy(foundGuard.addedBy)}
             trailing={<StatusPill tone="allow" label={copy.common.found} />}
           />
@@ -103,6 +112,7 @@ export function GuardSetupCode() {
               mode: "setup",
               setupCode,
               guardFirstName: foundGuard.guardFirstName,
+              guardName: guardFullName(foundGuard),
               addedBy: foundGuard.addedBy,
             });
           }

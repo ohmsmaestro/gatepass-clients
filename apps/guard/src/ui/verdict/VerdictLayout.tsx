@@ -1,8 +1,9 @@
 import { AppText, Icon, type IconName, useTheme } from "@gatepass/mobile-ui";
 import { guardDarkColors, guardDarkSizes } from "@gatepass/tokens";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -244,6 +245,8 @@ const AVATAR_TEXT: Record<AvatarTone, string> = {
 };
 
 const CARD_AVATAR_EDGE = 48;
+/** A photo is drawn larger than initials: the guard compares a face to it. */
+const CARD_PHOTO_EDGE = 72;
 
 interface VisitorCardProps {
   /** "Visitor details" (75), "Pass details" (78). */
@@ -251,6 +254,8 @@ interface VisitorCardProps {
   /** Initials; left out when nothing certain is known about the visitor. */
   avatarText?: string;
   avatarTone?: AvatarTone;
+  /** The photo on file (79); the initials show until it loads, or if it fails. */
+  avatarImageUri?: string | null;
   name: string;
   line?: string;
   /** "482 913" at the right of the name row (75). */
@@ -267,6 +272,7 @@ export function VisitorCard({
   title,
   avatarText,
   avatarTone = "green",
+  avatarImageUri = null,
   name,
   line,
   codeChip,
@@ -275,6 +281,8 @@ export function VisitorCard({
   children,
 }: VisitorCardProps) {
   const theme = useTheme();
+  const [hasImageFailed, setHasImageFailed] = useState(false);
+  const hasImage = avatarImageUri !== null && !hasImageFailed;
   return (
     <View style={[styles.card, { borderRadius: theme.radii.card }]}>
       {title ? (
@@ -296,11 +304,21 @@ export function VisitorCard({
                 borderRadius: theme.radii.pill,
                 backgroundColor: AVATAR_BACKGROUND[avatarTone],
               },
+              hasImage ? styles.photo : null,
             ]}
           >
             <AppText weight="bold" style={{ color: AVATAR_TEXT[avatarTone] }}>
               {avatarText}
             </AppText>
+            {hasImage ? (
+              <Image
+                accessibilityIgnoresInvertColors
+                source={{ uri: avatarImageUri }}
+                resizeMode="cover"
+                onError={() => setHasImageFailed(true)}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
           </View>
         ) : null}
         <View style={styles.identityText}>
@@ -648,7 +666,9 @@ const styles = StyleSheet.create({
     height: CARD_AVATAR_EDGE,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
+  photo: { width: CARD_PHOTO_EDGE, height: CARD_PHOTO_EDGE },
   codeChip: { paddingHorizontal: 10, paddingVertical: 6 },
   rows: { gap: 8 },
   row: { flexDirection: "row", justifyContent: "space-between", gap: 12 },

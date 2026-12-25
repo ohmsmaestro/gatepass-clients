@@ -31,6 +31,12 @@ export const copy = {
     somethingWentWrong: "Something went wrong. Try again.",
     /** Not in the design or tickets. */
     cannotOpenDialler: "This phone couldn’t open the dialler.",
+    /** "Battery low. Plug this phone in." */
+    batteryLow: "Battery low. Plug this phone in.",
+    /** Not in the design or tickets. */
+    cancel: "Cancel",
+    /** Not in the design or tickets. */
+    done: "Done",
     /** "Palm Estate, Lekki" */
     estateWithArea: (estateName: string, area: string) =>
       area ? `${estateName}, ${area}` : estateName,
@@ -159,6 +165,11 @@ export const copy = {
     /** Not in the design or tickets. */
     noGuardsYet:
       "The guard list isn’t on this phone yet. Connect the phone to get it.",
+    pinWasReset:
+      "Your PIN was reset. Ask the security lead for your reset code.",
+    /** Not in the design or tickets: a shift the estate closed by itself. */
+    shiftWasClosed:
+      "Your shift was closed because it ran past its end. Sign in to start a new one.",
   },
 
   /** 71 · Enter PIN (GuardLoginPin.dc.html) */
@@ -208,8 +219,16 @@ export const copy = {
   shiftStart: {
     heading: "Your shift today",
     setBy: (estateName: string) => `Set by ${estateName} security`,
+    /** "Set by Palm Estate security", as the platform words it. */
+    setByName: (setBy: string) => `Set by ${setBy}`,
     supervisor: (name: string, maskedPhone: string) =>
       `Supervisor · ${name} · ${maskedPhone}`,
+    /** "Plumber · House 7" */
+    visitorInside: (label: string, unitLabel: string | null) =>
+      unitLabel ? `${label} · ${unitLabel}` : label,
+    /** "Denied entry · unknown car · 2:40 am" */
+    incidentLine: (title: string, detail: string | null, time: string) =>
+      [title, detail, time].filter(Boolean).join(" · "),
     officeNoteLead: "Only the estate office can change gates or hours. ",
     officeNoteLink: "Call the office",
     officeNoteTail: " if this is wrong.",
@@ -272,6 +291,24 @@ export const copy = {
     deniedUnknownCode: "Denied · unknown code",
     /** Not in the design or tickets: a denial of a known pass. */
     denied: (visitorName: string) => `Denied · ${visitorName}`,
+    /** "Walk-in · Mama Tunde" */
+    walkIn: (visitorName: string) => `Walk-in · ${visitorName}`,
+    /** Not in the design or tickets. */
+    walkInCancel: (visitorName: string) => `Walk-in cancelled · ${visitorName}`,
+    /** Not in the design or tickets. */
+    callOutcome: (calleeName: string) => `Call · ${calleeName}`,
+    /** Not in the design or tickets: "Incident · Refused ID". */
+    incident: (typeLabel: string) => `Incident · ${typeLabel}`,
+    /** Not in the design or tickets. */
+    sos: (typeLabel: string) => `Emergency alert · ${typeLabel}`,
+    /** Not in the design or tickets. */
+    sosCancel: "Emergency alert cancelled",
+    /** Not in the design or tickets. */
+    sosSeen: "Emergency alert seen",
+    /** Not in the design or tickets. */
+    sosOnTheWay: "Emergency alert · on the way",
+    /** Not in the design or tickets: "Photo · 2:12 pm". */
+    photo: (time: string) => `Photo · ${time}`,
   },
 
   /** Full weekday names, Sunday first (the order of a pass's day mask). */
@@ -622,6 +659,8 @@ export const copy = {
     /** "20 of 25 for Ada’s 30th." */
     bodyEvent: (admitted: number, limit: number, eventName: string) =>
       `${admitted} of ${limit} for ${eventName}.`,
+    /** "Allowed until 4:17 pm." */
+    bodyWalkIn: (time: string) => `Allowed until ${time}.`,
     gate: "Gate",
     host: "Host",
     plate: "Plate",
@@ -637,11 +676,422 @@ export const copy = {
     seeOnSite: "See who is on site",
   },
 
-  /** Plate entry over a verdict screen. Not designed here: PlateSheet is a later ticket. */
+  /** PlateSheet · not designed; one upper-case field (GRD-143) */
   plate: {
     title: "Plate number",
     placeholder: "KJA 221 HG",
     save: "Save plate",
+    /** Not in the design or tickets. */
+    addPhoto: "Add plate photo",
+    /** Not in the design or tickets. */
+    photoAdded: "Plate photo added",
+  },
+  /** CaptureSheet · not designed; shutter, "Retake", "Use photo" (GRD-143) */
+  capture: {
+    /** Not in the design or tickets: titles by what is photographed. */
+    titles: {
+      GATE_PHOTO: "Visitor photo",
+      ID_PHOTO: "Photo of the ID",
+      PLATE_PHOTO: "Plate photo",
+      INCIDENT_PHOTO: "Incident photo",
+    },
+    /** Screen-reader label of the shutter. Not in the design or tickets. */
+    shutter: "Take photo",
+    retake: "Retake",
+    usePhoto: "Use photo",
+    /** Not in the design or tickets. */
+    noCamera: "Camera isn’t working. Carry on without a photo.",
+    /** Not in the design or tickets. */
+    permission: "Allow the camera to take photos",
+    /** Not in the design or tickets. */
+    failed: "The photo couldn’t be taken. Try again.",
+  },
+  /** ConfirmDialog · not designed; a question with two answers */
+  confirm: {
+    /** Not in the design or tickets. */
+    keep: "No, go back",
+  },
+  /** Overstay alarms (GRD-163). Not in the design. */
+  timers: {
+    /** Not in the design or tickets: the body of the alarm notification. */
+    alarmBody: "Check them out at the gate.",
+    /** Not in the design or tickets: Android channel name. */
+    channelName: "Overstay alarms",
+  },
+  /** Watchlist warning block (GRD-153). The design shows no watchlist UI. */
+  watchlist: {
+    title: "On the estate watchlist",
+    turnAway: "Turn away",
+    report: "Report",
+    callResident: "Call resident",
+    denyEntry: "Deny entry",
+    residentSaysLetIn: "Resident says let in",
+    /** Not in the design or tickets: after "Resident says let in". */
+    letInRecorded: "Resident said to let them in",
+  },
+  /** 84 · Visitor without a pass (GuardWalkIn.dc.html) */
+  walkIn: {
+    title: "Walk-in visitor",
+    /** "No pass · Gate 1" */
+    subtitle: (gateName: string) => `No pass · ${gateName}`,
+    whichHouse: "Which house?",
+    /** Not in the design or tickets. */
+    housePlaceholder: "House or flat number",
+    /** "House 12 · Palm Estate" */
+    unitLine: (unitLabel: string, estateName: string) =>
+      estateName ? `${unitLabel} · ${estateName}` : unitLabel,
+    noMatch: (searchText: string) =>
+      `No house called “${searchText}”. Check the number with the visitor.`,
+    accessPaused: "Access paused",
+    /** Not in the design or tickets: under "Access paused". */
+    accessPausedBody: "Visitors are paused for this house. Call the estate office.",
+    /** Not in the design or tickets: clears the chosen house. */
+    changeHouse: "Change house",
+    visitorName: "Visitor’s name",
+    hereFor: "Here for",
+    purposes: {
+      VISITOR: "Visitor",
+      DELIVERY: "Delivery",
+      ARTISAN: "Artisan",
+      DRIVER: "Driver",
+    },
+    photo: "Photo",
+    photoSlot: "Visitor photo",
+    takenAt: (time: string) => `Taken ${time}`,
+    photoHint: "The resident sees this before deciding",
+    retake: "Retake",
+    /** Not in the design or tickets: the photo card before a photo exists. */
+    takePhoto: "Take photo",
+    /** Not in the design or tickets. */
+    photoRequired: "This estate needs a photo of every walk-in visitor.",
+    /** Not in the design or tickets: the ID chips. */
+    idLabel: "ID shown",
+    /** Not in the design or tickets. */
+    idRequired: "This estate needs an ID for walk-in visitors.",
+    /** Not in the design or tickets. */
+    idTypes: {
+      NIN_SLIP: "NIN slip",
+      DRIVERS_LICENCE: "Driver’s licence",
+      VOTERS_CARD: "Voter’s card",
+    },
+    /**
+     * The design says "she"; the phone does not know, so the sentence is
+     * written without a pronoun for the resident.
+     */
+    askInfo: (hostFirstName: string) =>
+      `We ask ${hostFirstName} in the app first. If there’s no answer in 90 seconds, we call ${hostFirstName}.`,
+    quietHoursInfo: (hostFirstName: string) =>
+      `It’s quiet hours. We call ${hostFirstName} as well as asking in the app.`,
+    offlineInfo: (hostFirstName: string) =>
+      `No signal. The app can’t ask ${hostFirstName}. Call instead.`,
+    /** Not in the design or tickets: the info line of "Let in and tell the resident". */
+    directInfo: (hostFirstName: string) =>
+      `This estate lets walk-in visitors in. ${hostFirstName} is told at once.`,
+    askResident: "Ask the resident",
+    callResident: "Call the resident",
+    callOffice: "Call the estate office",
+    letInAndTell: "Let in and tell the resident",
+    /** Not in the design or tickets. */
+    sendFailed: "The request couldn’t be sent. Try again.",
+    /** Not in the design or tickets. */
+    nameInvalid: "Type the visitor’s name, 2 to 60 letters.",
+    /** "Waiting for House 12" */
+    waitingTitle: (unitLabel: string) => `Waiting for ${unitLabel}`,
+    /** "Chinedu Eze · artisan" */
+    waitingSubtitle: (visitorName: string, purposeLabel: string) =>
+      `${visitorName} · ${purposeLabel.toLowerCase()}`,
+    secondsLeft: "seconds left",
+    /** "Asking Adaeze to let Chinedu in" */
+    askingHeading: (hostFirstName: string, visitorFirstName: string) =>
+      `Asking ${hostFirstName} to let ${visitorFirstName} in`,
+    /** The design says "she"; written without a pronoun, as `askInfo`. */
+    stagePush: (hostFirstName: string) =>
+      `Push sent to ${hostFirstName}’s phone. If there’s no answer in 90 seconds we call ${hostFirstName}.`,
+    stageCall: (hostFirstName: string) =>
+      `No answer. Calling ${hostFirstName} now with an automated call.`,
+    stageHousehold: (memberFirstName: string | null) =>
+      memberFirstName === null
+        ? "Still no answer. Asking the household by call and SMS."
+        : `Still no answer. Asking ${memberFirstName} (household) by call and SMS.`,
+    ladderPush: "App notification",
+    ladderCall: (hostFirstName: string) => `Automated call to ${hostFirstName}`,
+    ladderHousehold: (memberFirstName: string | null) =>
+      memberFirstName === null
+        ? "Household member"
+        : `Household member ${memberFirstName}`,
+    tryOther: "Not answering? Try someone else",
+    cancelRequest: "Cancel request",
+    cancelQuestion: "Cancel this request?",
+    /** Not in the design or tickets: the answers of "Cancel this request?". */
+    cancelConfirm: "Yes, cancel",
+    /** "Adaeze said let Chinedu in" */
+    approvedTitle: (approverFirstName: string, visitorFirstName: string) =>
+      `${approverFirstName} said let ${visitorFirstName} in`,
+    /** "Walk-in · artisan" */
+    approvedLine: (purposeLabel: string) =>
+      `Walk-in · ${purposeLabel.toLowerCase()}`,
+    addPlate: "Add plate",
+    checkIn: "Check in",
+    /** Not in the design or tickets. */
+    checkInFailed: "The check-in couldn’t be saved. Try again.",
+    /** Not in the design or tickets: the request was withdrawn elsewhere. */
+    requestCancelled: "This request was cancelled.",
+    /** Not in the design or tickets: recording a call made with no signal. */
+    callResultHeading: (hostFirstName: string) =>
+      `What did ${hostFirstName} say?`,
+  },
+  /** 85 · Calling resident (GuardCalling.dc.html) */
+  calling: {
+    through: "Calling through Gatepass · number hidden",
+    /** Not in the design or tickets: the office variant uses the dialler. */
+    throughDialler: "Calling with this phone",
+    /** "House 12 · ringing…" */
+    ringing: (unitLabel: string | null) =>
+      unitLabel === null ? "Ringing…" : `${unitLabel} · ringing…`,
+    about: "About",
+    /** "Tolu Adeyemi at Gate 1" */
+    aboutValue: (visitorName: string, gateName: string) =>
+      `${visitorName} at ${gateName}`,
+    reason: "Reason",
+    reasonNoPass: "Visitor without a pass",
+    /** "Pass ended 6:00 pm" */
+    reasonEnded: (time: string) => `Pass ended ${time}`,
+    /** "Pass cancelled 1:05 pm" */
+    reasonCancelled: (time: string) => `Pass cancelled ${time}`,
+    /** Not in the design or tickets: the other reasons a verdict calls for. */
+    reasonCheck: "Pass needs checking",
+    /** Not in the design or tickets. */
+    reasonEmergency: "Emergency alert",
+    ifNoAnswer: "If no answer",
+    /** "We try Chidi (household) next" */
+    nextMember: (memberFirstName: string) =>
+      `We try ${memberFirstName} (household) next`,
+    /** Not in the design or tickets: nobody else in the household can approve. */
+    nextOffice: "We try the estate office next",
+    noAnswer: "No answer",
+    approved: "Approved",
+    saidNo: "Resident said no",
+    unavailable: "Can’t place the call right now",
+    tryAgain: "Try again",
+    callOffice: "Call the estate office",
+    /** "Palm Estate office" */
+    officeName: (estateName: string) => `${estateName} office`,
+    /** "Mr Bayo · security lead" */
+    securityLead: (name: string | null) =>
+      name === null ? "Security lead" : `${name} · security lead`,
+    done: "Done",
+    /** Not in the design or tickets: `WALKIN_ALREADY_DECIDED`. */
+    alreadyDecided: "Someone in the house has already answered.",
+  },
+  /** 86 · No answer (GuardNoAnswer.dc.html) */
+  noAnswer: {
+    title: (unitLabel: string) => `No answer from ${unitLabel}`,
+    body: (hostFirstName: string) =>
+      `${hostFirstName} didn’t answer the request or the call. Try someone else in the house before deciding.`,
+    household: "Household",
+    /** "Husband · can approve visitors" */
+    canApprove: (relationship: string) =>
+      `${relationship} · can approve visitors`,
+    /** "Staff · can’t approve visitors" */
+    cannotApprove: (relationship: string) =>
+      `${relationship} · can’t approve visitors`,
+    /** Not in the design or tickets: a house with nobody else on the phone. */
+    nobodyElse: "Nobody else is listed for this house",
+    stillNobody: "Still nobody?",
+    callOffice: "Call the estate office",
+    askToWait: "Ask the visitor to wait",
+    askToWaitDetail: "We’ll keep trying for 5 minutes",
+    turnAway: "Turn visitor away",
+  },
+  /** 87 · Visitor turned away (GuardWalkInDeclined.dc.html) */
+  walkInDeclined: {
+    title: "Visitor turned away",
+    bodyDeclined: (unitLabel: string, visitorFirstName: string) =>
+      `${unitLabel} said no, so ${visitorFirstName} wasn’t let in. The resident and the estate log both have a record.`,
+    bodyNoAnswer: (unitLabel: string, visitorFirstName: string) =>
+      `Nobody at ${unitLabel} answered, so ${visitorFirstName} wasn’t let in. The resident and the estate log both have a record.`,
+    /** Not in the design or tickets: turned away for another reason. */
+    bodyOther: (visitorFirstName: string) =>
+      `${visitorFirstName} wasn’t let in. The estate log has a record.`,
+    visitor: "Visitor",
+    house: "House",
+    /** "House 12 · Adaeze Obi" */
+    houseValue: (unitLabel: string, hostName: string | null) =>
+      hostName ? `${unitLabel} · ${hostName}` : unitLabel,
+    decided: "Decided",
+    /** "Resident declined · 6:44 pm" */
+    decidedDeclined: (time: string) => `Resident declined · ${time}`,
+    decidedNoAnswer: (time: string) => `No answer · ${time}`,
+    /** Not in the design or tickets. */
+    decidedWatchlist: (time: string) => `On the watchlist · ${time}`,
+    /** Not in the design or tickets. */
+    decidedOther: (time: string) => `Turned away · ${time}`,
+    photo: "Photo",
+    photoKept: "Kept 30 days, then deleted",
+    nextVisitor: "Next visitor",
+    reportProblem: "Report a problem",
+  },
+  /** 90 · Report incident (GuardIncident.dc.html) */
+  incident: {
+    title: "Report incident",
+    whatHappened: "What happened?",
+    types: {
+      REFUSED_ID: "Refused ID",
+      FORCED_ENTRY: "Forced entry",
+      SUSPICIOUS: "Suspicious",
+      FIGHT_THREAT: "Fight / threat",
+      DAMAGE: "Damage",
+      OTHER: "Other",
+    },
+    whoInvolved: "Who is involved",
+    describeInvolved: "Describe who is involved",
+    photo: "Photo",
+    voiceNote: "Voice note",
+    /** Not in the design or tickets: the label of the text box. */
+    description: "What happened, in your words",
+    send: "Send to estate office",
+    /** Not in the design or tickets. */
+    saveFailed: "The report couldn’t be saved. Try again.",
+    /** "Delivery rider · no pass · House 7" */
+    involvedNoPass: (purposeLabel: string, unitLabel: string) =>
+      `${purposeLabel} · no pass · ${unitLabel}`,
+    /** Not in the design or tickets: prefill from the on-site list or a verdict. */
+    involvedVisit: (visitorName: string, typeLabel: string, unitLabel: string) =>
+      `${visitorName} · ${typeLabel.toLowerCase()} · ${unitLabel}`,
+    /** Not in the design or tickets: the recorder (GRD-165). */
+    recorder: {
+      title: "Voice note",
+      hold: "Hold to record",
+      recording: "Recording… let go to stop",
+      limit: "Up to 60 seconds",
+      play: "Play",
+      stop: "Stop",
+      remove: "Delete",
+      use: "Use voice note",
+      permissionDenied:
+        "The microphone is off for this app. You can still send the report.",
+      failed: "The voice note couldn’t be recorded.",
+      /** "0:12" recorded */
+      added: (duration: string) => `Voice note · ${duration}`,
+    },
+  },
+  /** 91 · Incident sent (IncidentSent.dc.html) */
+  incidentSent: {
+    title: "Incident sent",
+    body: "The estate manager and security lead were alerted. Keep the person at the gate if it is safe.",
+    savedTitle: "Incident saved",
+    savedBody:
+      "No signal. It will go to the estate office as soon as signal returns. Call the estate office if it can’t wait.",
+    caseLabel: "Case",
+    caseWaiting: "Number comes after upload",
+    type: "Type",
+    time: "Time",
+    /** "2:31 pm · Gate 1" */
+    timeValue: (time: string, gateName: string) =>
+      gateName ? `${time} · ${gateName}` : time,
+    backToGate: "Back to gate",
+  },
+  /** 92 · Emergency (GuardSOS.dc.html) */
+  sos: {
+    title: "Emergency alert",
+    body: (gateName: string) =>
+      `Alerts every guard on duty, the security lead and the estate manager, with your location at ${gateName}.`,
+    typeLabel: "Type of emergency",
+    types: {
+      SECURITY_THREAT: "Security threat",
+      FIRE: "Fire",
+      MEDICAL: "Medical",
+      OTHER: "Something else",
+    },
+    holdToSend: "Hold to send",
+    twoSeconds: "2 seconds",
+    holdLabel: "Hold for 2 seconds to send alert",
+    police: "Police: 112",
+    fire: "Fire: 112",
+    /** "Estate office: 0700 PALM EST" */
+    office: (officePhone: string) => `Estate office: ${officePhone}`,
+    /** Not in the design or tickets. */
+    saveFailed: "The alert couldn’t be sent from this phone. Call 112.",
+  },
+  /** 93 · Alert sent (GuardSOSSent.dc.html) */
+  sosSent: {
+    title: "Help is on the way",
+    /** "Your alert reached 6 people. Stay where it’s safe and keep this phone with you." */
+    body: (reachedCount: number) =>
+      `Your alert reached ${plural(reachedCount, "person", "people")}. Stay where it’s safe and keep this phone with you.`,
+    sending: "Sending your alert…",
+    smsTitle: "Alert sent by text message",
+    smsBody: "No internet. A text went to the estate office. Call if you can.",
+    failedTitle: "Couldn’t send. Call now.",
+    /** Not in the design or tickets: under "Couldn’t send. Call now." */
+    failedBody: "This phone keeps trying to send the alert while you call.",
+    callOffice: "Call estate office",
+    call112: "Call 112",
+    seen: "Seen",
+    delivered: "Delivered",
+    /** Not in the design or tickets: a recipient the alert has not reached yet. */
+    notDelivered: "Sending…",
+    /** "Seen · on the way" */
+    seenOnTheWay: "Seen · on the way",
+    /** Not in the design or tickets. */
+    seenArrived: "Seen · at the gate",
+    /** "Mr Bayo · security lead" */
+    recipient: (name: string, role: string) =>
+      role && role.toLowerCase() !== name.toLowerCase()
+        ? `${name} · ${role.toLowerCase()}`
+        : name,
+    callSecurityLead: "Call security lead",
+    cancel: "I’m safe now · cancel alert",
+    /** Not in the design or tickets: the question before cancelling. */
+    cancelQuestion: "Cancel the alert?",
+    /** Not in the design or tickets. */
+    cancelBody: "Everyone who was alerted is told you are safe.",
+    /** Not in the design or tickets. */
+    cancelConfirm: "Yes, I’m safe",
+    closedByEstate: "The estate closed this alert.",
+  },
+  /** SosIncoming · not designed; the receiver of 93 (GRD-170) */
+  sosIncoming: {
+    /** "Emergency at Gate 1" */
+    title: (gateName: string) => `Emergency at ${gateName}`,
+    /** Not in the design or tickets: when the message names no gate. */
+    anotherGate: "another gate",
+    /** "Security threat · raised by Musa" */
+    detail: (typeLabel: string, raisedByFirstName: string | null) =>
+      raisedByFirstName === null
+        ? typeLabel
+        : `${typeLabel} · raised by ${raisedByFirstName}`,
+    onTheWay: "On the way",
+    seen: "Seen",
+    /** "Alert cancelled — Musa is safe" */
+    cancelled: (raisedByFirstName: string | null) =>
+      raisedByFirstName === null
+        ? "Alert cancelled"
+        : `Alert cancelled — ${raisedByFirstName} is safe`,
+    closedByEstate: "The estate closed this alert.",
+    /** Not in the design or tickets: after "On the way". */
+    onTheWaySent: "They know you are on the way",
+    /** Not in the design or tickets: Android channel name. */
+    channelName: "Emergency alerts",
+  },
+  /** 97 · Change PIN (GuardChangePin.dc.html) */
+  changePin: {
+    title: "Change shift PIN",
+    stepCurrent: "Step 1 of 2 · Enter your current PIN.",
+    stepNew:
+      "Step 2 of 2 · Choose a new 4-digit PIN. Avoid 1234, 0000 or your birth year.",
+    confirm: "Type it again to confirm",
+    save: "Save new PIN",
+    changed: "PIN changed",
+    offline: "Connect to change your PIN.",
+    /** Not in the design or tickets. */
+    wrongCurrent: (triesLeft: number) =>
+      `That PIN isn’t right. ${plural(triesLeft, "try", "tries")} left.`,
+    mismatch: "Those PINs didn’t match. Try again.",
+    /** Not in the design or tickets. */
+    sameAsCurrent: "Choose a PIN that is different from your current one.",
+    /** The design sentence, shown as the error for `PIN_WEAK`. */
+    weak: "Avoid 1234, 0000 or your birth year.",
   },
 
   /** 88 · On site and check-out (GuardOnSite.dc.html) */
@@ -824,6 +1274,38 @@ export const copy = {
       fromGuard === null ? gateName : `${gateName} · handover from ${fromGuard}`,
     /** Not in the design or tickets. */
     shiftEnded: (guardFirstName: string) => `Shift ended · ${guardFirstName}`,
+    /** "Walk-in approved · Chinedu Eze" */
+    walkInApproved: (visitorName: string) => `Walk-in approved · ${visitorName}`,
+    /** "House 7 · approved by Adaeze" */
+    walkInApprovedDetail: (unitLabel: string, approverFirstName: string | null) =>
+      approverFirstName === null
+        ? unitLabel
+        : `${unitLabel} · approved by ${approverFirstName}`,
+    /** "House 12 declined · walk-in" */
+    walkInTurnedAwayDetail: (unitLabel: string, denyReason: string) => {
+      switch (denyReason) {
+        case "RESIDENT_DECLINED":
+          return `${unitLabel} declined · walk-in`;
+        case "NO_ANSWER":
+          // Not in the design or tickets.
+          return `${unitLabel} didn’t answer · walk-in`;
+        case "WATCHLIST_STOP":
+          // Not in the design or tickets.
+          return `${unitLabel} · on the watchlist · walk-in`;
+        default:
+          // Not in the design or tickets.
+          return `${unitLabel} · turned away · walk-in`;
+      }
+    },
+    /** "Incident · refused ID" */
+    incident: (typeLabel: string) => `Incident · ${typeLabel.toLowerCase()}`,
+    /** "INC-0412 · sent to estate office" */
+    incidentDetail: (reference: string) =>
+      `${reference} · sent to estate office`,
+    /** Not in the design or tickets: the detail until the report uploads. */
+    incidentWaiting: "Waiting to go to the estate office",
+    /** Not in the design or tickets. */
+    sos: (typeLabel: string) => `Emergency alert · ${typeLabel.toLowerCase()}`,
     postRevocationTitle: "Entry after cancellation",
     postRevocationDetail: "sent to estate office",
     empty: "Nothing here yet today",

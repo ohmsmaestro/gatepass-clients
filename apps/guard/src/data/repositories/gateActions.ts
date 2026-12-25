@@ -74,6 +74,27 @@ export interface CheckInInput {
   /** "Checked in · Kemi Bello" and "Guest pass · House 12" (96). */
   logTitle: string;
   logDetail: string | null;
+  /** `media:<id>` of the photo taken at the gate; it uploads after the event. */
+  photoRef?: string | null;
+  /** The queue row of that photo, bound to this event in the same commit. */
+  photoMediaId?: string | null;
+  /** The kind of ID a walk-in visitor showed. */
+  idType?: string | null;
+  /**
+   * A walk-in decided by voice call with no signal (platform section 9.9):
+   * the platform creates the request and the visit from this.
+   */
+  walkIn?: OfflineWalkIn | null;
+  /** The request an online walk-in was approved on. */
+  walkInRequestId?: string | null;
+}
+
+/** `payload.walkIn` of a `CHECK_IN` queued offline. */
+export interface OfflineWalkIn {
+  unitId: string;
+  visitorName: string;
+  purpose: string;
+  idType: string | null;
 }
 
 export type CheckInResult =
@@ -117,6 +138,23 @@ export async function recordCheckIn(
   if (input.eventGuestPositions.length > 0) {
     payload.eventGuestIdx = input.eventGuestPositions;
   }
+  if (input.photoRef) {
+    payload.photoRef = input.photoRef;
+  }
+  if (input.idType) {
+    payload.idType = input.idType;
+  }
+  if (input.walkIn) {
+    payload.walkIn = {
+      unitId: input.walkIn.unitId,
+      visitorName: input.walkIn.visitorName,
+      purpose: input.walkIn.purpose,
+      ...(input.walkIn.idType === null ? {} : { idType: input.walkIn.idType }),
+      decidedVia: "MASKED_CALL",
+      callOutcome: "APPROVED",
+    };
+  }
+  const isWalkIn = input.category === "WALK_IN";
 
   await insertGateEvent(transaction, {
     eventId: input.eventId,
@@ -157,11 +195,26 @@ export async function recordCheckIn(
       input.eventGuestPositions,
     );
   }
+  if (input.photoMediaId) {
+    await transaction.execute(
+      "UPDATE media_files SET owner_kind = 'EVENT', owner_id = ? WHERE id = ?",
+      [input.eventId, input.photoMediaId],
+    );
+  }
+  if (input.walkInRequestId) {
+    await transaction.execute(
+      "UPDATE visits_inside SET walk_in_request_id = ? WHERE id = ?",
+      [input.walkInRequestId, input.visitId],
+    );
+  }
   await addToShiftCounter(transaction, "entries");
+  if (isWalkIn) {
+    await addToShiftCounter(transaction, "walk_ins");
+  }
   await insertShiftLog(transaction, {
     eventId: input.eventId,
     atMilliseconds: actor.trustedNowMilliseconds,
-    kind: "CHECKED_IN",
+    kind: isWalkIn ? "WALK_IN_APPROVED" : "CHECKED_IN",
     filter: "IN",
     title: input.logTitle,
     detail: input.logDetail,
@@ -320,6 +373,90 @@ export async function recordDenial(
   return { loggedAtMilliseconds: actor.trustedNowMilliseconds };
 }
 
+export interface WalkInTurnAwayInput {
+  eventId: string;
+  denyReason:
+    "RESIDENT_DECLINED" | "NO_ANSWER" | "REFUSED_ID" | "WATCHLIST_STOP" | "OTHER";
+  /** The platform's request, when it knows about the walk-in. */
+  walkInRequestId: string | null;
+  /** The walk-in itself, when the resident was asked by voice call offline. */
+  walkIn:
+    | (OfflineWalkIn & { callOutcome: "NO_ANSWER" | "RESIDENT_SAID_NO" })
+    | null;
+  /** The visitor's photo, bound to this event so it uploads after it. */
+  photoMediaId: string | null;
+  watchlist: VerificationTrace["watchlist"];
+  /** "Walk-in · Tolu Adeyemi" (94). */
+  label: string;
+  /** "Turned away · Tolu Adeyemi" and "House 12 declined · walk-in" (96). */
+  logTitle: string;
+  logDetail: string | null;
+}
+
+/**
+ * `WALK_IN_TURNED_AWAY`: a visitor without a pass who was not let in. With a
+ * request on the platform the event names it; offline it carries the
+ * walk-in, from which the platform creates the request.
+ */
+export async function recordWalkInTurnedAway(
+  transaction: DatabaseTransaction,
+  actor: GateActor,
+  input: WalkInTurnAwayInput,
+): Promise<{ loggedAtMilliseconds: number }> {
+  const payload: Record<string, unknown> = {
+    trustedTime: isoTime(actor.trustedNowMilliseconds),
+  };
+  if (input.walkInRequestId !== null) {
+    payload.walkInRequestId = input.walkInRequestId;
+  } else if (input.walkIn !== null) {
+    payload.walkIn = {
+      unitId: input.walkIn.unitId,
+      visitorName: input.walkIn.visitorName,
+      purpose: input.walkIn.purpose,
+      ...(input.walkIn.idType === null ? {} : { idType: input.walkIn.idType }),
+      callOutcome: input.walkIn.callOutcome,
+    };
+  }
+  if (input.watchlist !== null) {
+    payload.watchlist = input.watchlist;
+  }
+  await insertGateEvent(transaction, {
+    eventId: input.eventId,
+    deviceSequence: await nextDeviceSequence(transaction),
+    type: "WALK_IN_TURNED_AWAY",
+    guardId: actor.guardId,
+    shiftId: actor.shiftId,
+    passId: null,
+    visitId: null,
+    denyReason: input.denyReason,
+    codeEntered: null,
+    deviceTime: isoTime(actor.deviceNowMilliseconds),
+    wasOffline: actor.wasOffline,
+    payload,
+    label: input.label,
+    partySize: 0,
+  });
+  if (input.photoMediaId !== null) {
+    await transaction.execute(
+      "UPDATE media_files SET owner_kind = 'EVENT', owner_id = ? WHERE id = ?",
+      [input.eventId, input.photoMediaId],
+    );
+  }
+  await addToShiftCounter(transaction, "denied");
+  await insertShiftLog(transaction, {
+    eventId: input.eventId,
+    atMilliseconds: actor.trustedNowMilliseconds,
+    kind: "TURNED_AWAY",
+    filter: "DENIED",
+    title: input.logTitle,
+    detail: input.logDetail,
+    guardId: actor.guardId,
+    visitId: null,
+    passId: null,
+  });
+  return { loggedAtMilliseconds: actor.trustedNowMilliseconds };
+}
+
 export interface ShiftTotals {
   entries: number;
   exits: number;
@@ -331,6 +468,11 @@ export interface ShiftTotals {
 export interface ShiftEndInput {
   eventId: string;
   reason: "HANDOVER" | "NEXT_GUARD_SIGNED_IN";
+  /**
+   * The handover of a guard who signed in offline and so has no guard token
+   * for `POST /guard/shift/handover`: it travels in the device-signed event.
+   */
+  handover?: { note: string | null; nextGuardId: string | null } | null;
   label: string;
   logTitle: string;
   logDetail: string | null;
@@ -377,6 +519,18 @@ export async function recordShiftEnd(
       trustedTime: isoTime(actor.trustedNowMilliseconds),
       totals,
       reason: input.reason,
+      ...(input.handover
+        ? {
+            handover: {
+              ...(input.handover.note === null
+                ? {}
+                : { note: input.handover.note }),
+              ...(input.handover.nextGuardId === null
+                ? {}
+                : { nextGuardId: input.handover.nextGuardId }),
+            },
+          }
+        : {}),
     },
     label: input.label,
     partySize: 0,

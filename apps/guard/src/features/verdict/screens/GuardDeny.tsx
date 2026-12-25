@@ -4,6 +4,7 @@ import { Icon } from "@gatepass/mobile-ui";
 import { guardDarkColors } from "@gatepass/tokens";
 import type { VerificationResult } from "../../../domain/verifier/verifier";
 import { copy } from "../../../i18n/en";
+import { hostCallOf } from "../model/callContext";
 import { useDeviceStore } from "../../../state/deviceStore";
 import {
   DoneBox,
@@ -73,7 +74,13 @@ export function GuardDeny() {
 
   async function handleCallHost() {
     await denial.log();
-    navigation.navigate("GuardCalling");
+    const hostCall =
+      verification === null
+        ? null
+        : hostCallOf(verification, { isDenialLogged: true });
+    if (hostCall !== null) {
+      navigation.navigate("GuardCalling", hostCall);
+    }
   }
 
   return (

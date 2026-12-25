@@ -5,10 +5,8 @@ import { useDeviceStore } from "../../state/deviceStore";
 import { useGuardSessionStore } from "../../state/guardSessionStore";
 import { useLockoutStore } from "../../state/lockoutStore";
 import { deviceKeyStore } from "../crypto/deviceKeys";
-import {
-  stopSyncEngine,
-  uploadOutboxBeforeWipe,
-} from "../sync/syncEngine";
+import { stopGateEngine } from "../engine/gateEngine";
+import { uploadOutboxBeforeWipe } from "../sync/syncEngine";
 
 /**
  * Deletes everything this enrolment left on the phone: the database, the
@@ -18,7 +16,7 @@ import {
  * outbox happens before, in `wipeRevokedDevice`.
  */
 export async function eraseEnrolment(): Promise<void> {
-  stopSyncEngine();
+  stopGateEngine();
   setGuardToken(null);
   setDeviceToken(null);
   await destroyGateDatabase().catch(() => undefined);

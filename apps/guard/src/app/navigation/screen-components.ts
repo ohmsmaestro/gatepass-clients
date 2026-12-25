@@ -1,12 +1,15 @@
 import { DesignPlaceholderRoute } from "@gatepass/mobile-shell";
 import type { ComponentType } from "react";
+import { incidentScreens } from "../../features/incident";
 import { menuScreens } from "../../features/menu";
 import { onsiteScreens } from "../../features/onsite";
 import { scanScreens } from "../../features/scan";
 import { setupScreens } from "../../features/setup";
 import { signinScreens } from "../../features/signin";
+import { sosScreens } from "../../features/sos";
 import { syncScreens } from "../../features/sync";
 import { verdictScreens } from "../../features/verdict";
+import { walkinScreens } from "../../features/walkin";
 import type { GuardRouteName } from "./routes";
 
 /**
@@ -18,7 +21,10 @@ const builtScreens: Partial<Record<GuardRouteName, ComponentType>> = {
   ...signinScreens,
   ...scanScreens,
   ...verdictScreens,
+  ...walkinScreens,
   ...onsiteScreens,
+  ...incidentScreens,
+  ...sosScreens,
   ...syncScreens,
   ...menuScreens,
 };

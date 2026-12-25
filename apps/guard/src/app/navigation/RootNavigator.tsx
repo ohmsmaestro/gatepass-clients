@@ -21,6 +21,7 @@ import { screenComponentFor } from "./screen-components";
 import { SetupStack } from "./SetupStack";
 import { ShiftStack } from "./ShiftStack";
 import { SignInStack } from "./SignInStack";
+import { useActiveSosAlertId, useIncomingSosRouting } from "./useSosRouting";
 
 const Stack = createNativeStackNavigator<ParamListBase>();
 
@@ -54,7 +55,13 @@ function useGuardAppState(): GuardAppState | null {
   const isLocked = useLockoutStore(
     (lockout) => lockout.lockedUntilMilliseconds !== null,
   );
-  return deriveGuardAppState({ deviceStatus, sessionState, isLocked });
+  const hasActiveSos = useActiveSosAlertId() !== null;
+  return deriveGuardAppState({
+    deviceStatus,
+    sessionState,
+    isLocked,
+    hasActiveSos,
+  });
 }
 
 /**
@@ -78,6 +85,7 @@ export function RootNavigator() {
 
 function SessionNavigator() {
   const appState = useGuardAppState();
+  useIncomingSosRouting();
   if (appState === null) {
     return null;
   }
@@ -97,7 +105,12 @@ function SessionNavigator() {
         />
       ) : null}
       {target.stack === "ShiftStack" ? (
-        <Stack.Screen name="ShiftStack" component={ShiftStack} />
+        <Stack.Screen
+          name="ShiftStack"
+          component={ShiftStack}
+          // Only read when the stack mounts: 93 over 74 for an open alert.
+          initialParams={{ initialRouteName: target.initialRoute }}
+        />
       ) : null}
       {globalModalElements()}
     </Stack.Navigator>
@@ -106,6 +119,7 @@ function SessionNavigator() {
 
 function DesignPreviewNavigator() {
   const appState = useGuardAppState();
+  useIncomingSosRouting();
   const targetStack = appState ? guardAppStateTargets[appState].stack : null;
   const targetRoute = appState
     ? guardAppStateTargets[appState].initialRoute

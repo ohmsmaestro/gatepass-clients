@@ -3,8 +3,8 @@ import { useState } from "react";
 import { View } from "react-native";
 import { guardDarkColors } from "@gatepass/tokens";
 import { gateCache } from "../../../data/repositories/gateCacheRepository";
-import type { WatchlistEntry } from "../../../domain/watchlist/watchlist";
 import { copy } from "../../../i18n/en";
+import { logDenial } from "../../../services/gate/gateService";
 import { GuardIcon } from "../../../ui/GuardIcon";
 import {
   ActionTile,
@@ -15,8 +15,9 @@ import {
   VisitorCard,
   verdictStyles,
 } from "../../../ui/verdict/VerdictLayout";
-import { PlateEntrySheet } from "../components/PlateEntrySheet";
 import { StaleStrip } from "../components/StaleStrip";
+import { WatchlistWarnActions } from "../components/WatchlistWarnActions";
+import { useGateCapture } from "../hooks/useGateCapture";
 import { useCheckIn, useVerdict } from "../hooks/useVerdict";
 import {
   visitorInitialsOf,
@@ -34,9 +35,9 @@ export function GuardDelivery() {
   const { navigation, verification, goToScanner, replaceWith } = useVerdict();
   const { checkIn, state, isSaving } = useCheckIn();
   const [isIdHeld, setIsIdHeld] = useState(false);
-  const [plate, setPlate] = useState<string | null>(null);
-  const [plateWarning, setPlateWarning] = useState<WatchlistEntry | null>(null);
-  const [isPlateSheetOpen, setIsPlateSheetOpen] = useState(false);
+  const capture = useGateCapture(navigation, verification, replaceWith);
+  const { plate, plateWarning } = capture;
+  const [isDenying, setIsDenying] = useState(false);
   const [limitMinutes] = useState(
     () => gateCache.rules().deliveryLimitMinutes,
   );
@@ -46,27 +47,34 @@ export function GuardDelivery() {
     return null;
   }
 
-  function handlePlateSaved(
-    savedPlate: string | null,
-    watchlistEntry: WatchlistEntry | null,
-  ) {
-    setIsPlateSheetOpen(false);
-    if (verification !== null && watchlistEntry?.action === "STOP") {
-      replaceWith("GuardInvalid", {
-        ...verification,
-        result: {
-          ...verification.result,
-          verdict: "DENY",
-          reason: "WATCHLIST_STOP",
-          denyReason: "WATCHLIST_STOP",
-          screen: "GuardInvalid",
-          watchlistEntry,
-        },
-      });
+
+  async function handleDeny() {
+    if (verification === null || isDenying) {
       return;
     }
-    setPlate(savedPlate);
-    setPlateWarning(watchlistEntry);
+    setIsDenying(true);
+    // The plate matched the watchlist and the guard refused entry.
+    await logDenial(verification, "WATCHLIST_STOP");
+    goToScanner();
+  }
+
+  function handleCallResident() {
+    if (verification === null || pass === null) {
+      return;
+    }
+    navigation.navigate("GuardCalling", {
+      target: "PRIMARY",
+      calleeName: pass.hostName,
+      unitId: pass.unitId,
+      unitLabel: pass.unitLabel,
+      verification,
+      visitorName: visitorNameOf(pass),
+      reasonText: copy.watchlist.title,
+      ...(plate === null ? {} : { plate }),
+      ...(plateWarning === null
+        ? {}
+        : { plateWatchlistEntryId: plateWarning.id }),
+    });
   }
 
   async function handleCheckIn() {
@@ -100,13 +108,22 @@ export function GuardDelivery() {
       footer={
         <>
           {failureText ? <NoteStrip tone="amber" text={failureText} /> : null}
-          <VerdictButton
-            tone="allow"
-            label={copy.delivery.checkIn(limitMinutes)}
-            isLoading={isSaving}
-            isDisabled={state === "alreadyCheckedIn"}
-            onPress={() => void handleCheckIn()}
-          />
+          {capture.isWaitingForResident ? (
+            <WatchlistWarnActions
+              onCallResident={handleCallResident}
+              onResidentSaysLetIn={capture.clearWarning}
+              onDeny={() => void handleDeny()}
+              isDenying={isDenying}
+            />
+          ) : (
+            <VerdictButton
+              tone="allow"
+              label={copy.delivery.checkIn(limitMinutes)}
+              isLoading={isSaving}
+              isDisabled={state === "alreadyCheckedIn"}
+              onPress={() => void handleCheckIn()}
+            />
+          )}
         </>
       }
     >
@@ -155,15 +172,9 @@ export function GuardDelivery() {
           label={copy.delivery.plate}
           value={plate ?? undefined}
           isOn={plate !== null}
-          onPress={() => setIsPlateSheetOpen(true)}
+          onPress={() => void capture.openPlate()}
         />
       </View>
-      <PlateEntrySheet
-        isOpen={isPlateSheetOpen}
-        plate={plate}
-        onClose={() => setIsPlateSheetOpen(false)}
-        onSave={handlePlateSaved}
-      />
     </VerdictScreen>
   );
 }

@@ -28,17 +28,21 @@ interface AppStateInput {
   deviceStatus: DeviceStatus;
   sessionState: "SIGNED_IN" | "ON_SHIFT" | null;
   isLocked: boolean;
+  /** An emergency alert this phone raised is still open. */
+  hasActiveSos?: boolean;
 }
 
 /**
  * `null` while the app is still booting. A phone that has just been linked
  * stays `unenrolled` (the setup stack) until its first PIN step is over.
- * `sosActive` arrives with the emergency screens (GRD-167).
+ * `sosActive` is `onShift` with an open emergency alert: the shift stack
+ * starts on 93, so killing the app during an alert reopens it.
  */
 export function deriveGuardAppState({
   deviceStatus,
   sessionState,
   isLocked,
+  hasActiveSos = false,
 }: AppStateInput): GuardAppState | null {
   if (deviceStatus === "booting") {
     return null;
@@ -47,7 +51,7 @@ export function deriveGuardAppState({
     return "unenrolled";
   }
   if (sessionState === "ON_SHIFT") {
-    return "onShift";
+    return hasActiveSos ? "sosActive" : "onShift";
   }
   if (isLocked) {
     return "locked";

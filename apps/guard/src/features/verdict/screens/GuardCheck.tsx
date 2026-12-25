@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { guardApi, hasGuardToken } from "../../../data/api/guardApi";
 import type { VerificationResult } from "../../../domain/verifier/verifier";
 import { copy } from "../../../i18n/en";
+import { hostCallOf } from "../model/callContext";
 import { trustedNow } from "../../../services/clock/trustedClock";
 import {
   type GateVerification,
@@ -225,7 +226,14 @@ export function GuardCheck() {
     <VerdictButton
       tone="check"
       label={copy.pass.callHost}
-      onPress={() => navigation.navigate("GuardCalling")}
+      onPress={() => {
+        const hostCall = hostCallOf(verification);
+        if (hostCall === null) {
+          navigation.navigate("GuardWalkIn");
+        } else {
+          navigation.navigate("GuardCalling", hostCall);
+        }
+      }}
     />
   );
   const denyButton = (

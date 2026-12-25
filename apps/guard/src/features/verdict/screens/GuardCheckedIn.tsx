@@ -44,6 +44,14 @@ function bodyOf(summary: CheckedInSummary): string {
       summary.event.name ?? copy.event.defaultName,
     );
   }
+  if (
+    summary.category === "WALK_IN" &&
+    summary.allowedUntilMilliseconds !== undefined
+  ) {
+    return copy.checkedIn.bodyWalkIn(
+      formatTime(summary.allowedUntilMilliseconds),
+    );
+  }
   const hostFirstName = firstNameOf(summary.hostName);
   return summary.wasOffline
     ? copy.checkedIn.bodyOffline(hostFirstName)

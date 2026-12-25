@@ -1,6 +1,7 @@
 // 70 · Shift sign-in (GuardLogin.dc.html)
 import {
   AppText,
+  Banner,
   Button,
   Screen,
   StatusPill,
@@ -17,6 +18,7 @@ import { copy } from "../../../i18n/en";
 import { refreshLockout } from "../../../services/session/lockoutService";
 import { syncGuardDirectory } from "../../../services/sync/guardDirectorySync";
 import { useDeviceStore } from "../../../state/deviceStore";
+import { useSignInNoticeStore } from "../../../state/signInNoticeStore";
 import { BrandRow } from "../../../ui/BrandRow";
 import { Eyebrow } from "../../../ui/Eyebrow";
 import { guardInitials } from "../../../ui/GuardAvatar";
@@ -50,6 +52,7 @@ export function GuardLogin() {
   const [isShowingAll, setIsShowingAll] = useState(false);
   const [focusCount, setFocusCount] = useState(0);
   const picker = useGuardPicker(searchText, focusCount);
+  const signInNotice = useSignInNoticeStore((store) => store.notice);
 
   useFocusEffect(
     useCallback(() => {
@@ -59,6 +62,8 @@ export function GuardLogin() {
   );
 
   async function handleGuardPress(row: GuardPickerRow) {
+    // The note about a forced sign-out has been read once a guard is chosen.
+    useSignInNoticeStore.getState().setNotice(null);
     if (await refreshLockout()) {
       navigation.navigate("GuardLocked");
     } else if (row.hasPin) {
@@ -133,6 +138,17 @@ export function GuardLogin() {
       <AppText variant="flowHeading" style={styles.heading}>
         {copy.login.heading}
       </AppText>
+      {signInNotice !== null ? (
+        <Banner
+          tone="check"
+          announce="alert"
+          message={
+            signInNotice === "pinReset"
+              ? copy.login.pinWasReset
+              : copy.login.shiftWasClosed
+          }
+        />
+      ) : null}
       <SearchField
         value={searchText}
         onChangeText={setSearchText}

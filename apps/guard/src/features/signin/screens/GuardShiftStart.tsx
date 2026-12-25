@@ -14,15 +14,16 @@ import { useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import type { GuardStackNavigation } from "../../../app/navigation/routes";
 import { goToSignIn } from "../../../app/navigation/transitions";
+import { gateCache } from "../../../data/repositories/gateCacheRepository";
 import { handoverRepository } from "../../../data/repositories/handoverRepository";
 import { copy } from "../../../i18n/en";
 import { useHardwareBack } from "../../../lib/useHardwareBack";
 import { trustedNow } from "../../../services/clock/trustedClock";
+import { VISIT_CATEGORY_LABEL } from "../../../services/gate/gateService";
 import {
   beginShift,
   signOutGuard,
 } from "../../../services/session/guardSession";
-import { openDialler } from "../../../services/telephony/dial";
 import { useDeviceStore } from "../../../state/deviceStore";
 import { useGuardSessionStore } from "../../../state/guardSessionStore";
 import { Eyebrow } from "../../../ui/Eyebrow";
@@ -37,6 +38,12 @@ interface HandoverSummary {
   note: string | null;
   visitorsInside: number;
   incidents: number;
+  /** "night", for the eyebrow. */
+  shiftName: string | null;
+  /** "Plumber · House 7, Dispatch · House 21, Guest · House 4" */
+  visitorsLine: string | null;
+  /** "Denied entry · unknown car · 2:40 am" */
+  incidentsLine: string | null;
 }
 
 const GATE_NAME_FONT_SIZE = 28;
@@ -70,6 +77,8 @@ export function GuardShiftStart() {
     [deviceGate],
   );
 
+  const insideVisits = useMemo(() => gateCache.visitsInside(), []);
+
   async function handleBackPress() {
     const guardId = session?.guardId;
     await signOutGuard();
@@ -87,10 +96,8 @@ export function GuardShiftStart() {
   }
   useHardwareBack(() => void handleBackPress());
 
-  async function handleCallPress() {
-    const officePhone = estate?.officePhone ?? null;
-    const hasOpened = officePhone !== null && (await openDialler(officePhone));
-    setMessage(hasOpened ? undefined : copy.common.cannotOpenDialler);
+  function handleCallPress() {
+    navigation.navigate("GuardCalling", { target: "ESTATE_OFFICE" });
   }
 
   async function handleBeginPress() {
@@ -121,6 +128,30 @@ export function GuardShiftStart() {
         note: briefing.handover.note ?? null,
         visitorsInside: briefing.handover.visitorsInside,
         incidents: briefing.handover.incidentsLastNight,
+        // "Night shift" → "night", for "Handover from Bayo · night shift".
+        shiftName:
+          briefing.handover.previousShiftName
+            ?.replace(/\s*shift$/i, "")
+            .trim() || null,
+        visitorsLine:
+          (briefing.handover.visitors ?? [])
+            .map((visitor) =>
+              copy.shiftStart.visitorInside(
+                visitor.label ?? visitor.visitorName,
+                visitor.unitLabel ?? null,
+              ),
+            )
+            .join(", ") || null,
+        incidentsLine:
+          (briefing.handover.incidents ?? [])
+            .map((incident) =>
+              copy.shiftStart.incidentLine(
+                incident.title,
+                incident.detail ?? null,
+                formatTime(incident.at),
+              ),
+            )
+            .join("\n") || null,
       }
     : cachedHandover
       ? {
@@ -128,8 +159,21 @@ export function GuardShiftStart() {
           note: cachedHandover.note,
           visitorsInside: cachedHandover.visitorsInside,
           incidents: cachedHandover.incidents,
+          shiftName: null,
+          // With no signal the names come from this phone's own list.
+          visitorsLine:
+            insideVisits
+              .map((visit) =>
+                copy.shiftStart.visitorInside(
+                  VISIT_CATEGORY_LABEL[visit.category],
+                  visit.unitLabel,
+                ),
+              )
+              .join(", ") || null,
+          incidentsLine: null,
         }
       : null;
+  const supervisor = briefing?.assignment.supervisor ?? null;
   const hasHandover =
     handover !== null &&
     (handover.fromGuardFirstName !== null ||
@@ -159,7 +203,11 @@ export function GuardShiftStart() {
             tone="secondary"
             style={styles.flexible}
           >
-            {estate ? copy.shiftStart.setBy(estate.name) : ""}
+            {briefing?.assignment.setBy
+              ? copy.shiftStart.setByName(briefing.assignment.setBy)
+              : estate
+                ? copy.shiftStart.setBy(estate.name)
+                : ""}
           </AppText>
           <StatusPill tone="allow" label={formatDayAndDate(trustedNow())} />
         </View>
@@ -195,6 +243,30 @@ export function GuardShiftStart() {
             </AppText>
           </View>
         )}
+        {supervisor ? (
+          <View
+            style={[
+              styles.supervisor,
+              { borderTopColor: guardDarkColors.border.subtle },
+            ]}
+          >
+            <GuardIcon
+              name="person"
+              size={theme.sizes.iconSmall}
+              color={guardDarkColors.text.secondary}
+            />
+            <AppText
+              variant="bodySmall"
+              tone="secondary"
+              style={styles.flexible}
+            >
+              {copy.shiftStart.supervisor(
+                supervisor.name,
+                supervisor.phoneMasked,
+              )}
+            </AppText>
+          </View>
+        ) : null}
       </ListCard>
 
       <View style={styles.note}>
@@ -210,7 +282,7 @@ export function GuardShiftStart() {
             weight="bold"
             tone="accent"
             accessibilityRole="link"
-            onPress={() => void handleCallPress()}
+            onPress={handleCallPress}
             suppressHighlighting
           >
             {copy.shiftStart.officeNoteLink}
@@ -232,7 +304,7 @@ export function GuardShiftStart() {
               {handover?.fromGuardFirstName
                 ? copy.shiftStart.handoverEyebrow(
                     handover.fromGuardFirstName,
-                    null,
+                    handover.shiftName,
                   )
                 : copy.shiftStart.handoverEyebrowNone}
             </Eyebrow>
@@ -254,6 +326,14 @@ export function GuardShiftStart() {
                           )
                         : copy.shiftStart.noVisitorsInside
                     }
+                    subtitle={
+                      handover.visitorsInside > 0
+                        ? (handover.visitorsLine ?? undefined)
+                        : undefined
+                    }
+                    {...(handover.visitorsInside > 0
+                      ? { onPress: () => navigation.navigate("GuardOnSite") }
+                      : {})}
                   />
                   {handover.note ? (
                     <IconRow
@@ -282,6 +362,7 @@ export function GuardShiftStart() {
                       title={copy.shiftStart.incidentsLastNight(
                         handover.incidents,
                       )}
+                      subtitle={handover.incidentsLine ?? undefined}
                     />
                   ) : null}
                 </>
@@ -383,6 +464,13 @@ const styles = StyleSheet.create({
   assignmentCard: { padding: 16, gap: 12 },
   assignmentTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   flexible: { flex: 1 },
+  supervisor: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
   note: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   group: { gap: 10 },
   loading: { marginVertical: 32 },

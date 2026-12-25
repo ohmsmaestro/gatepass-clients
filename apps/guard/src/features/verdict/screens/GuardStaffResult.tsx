@@ -118,6 +118,7 @@ export function GuardStaffResult() {
       <VisitorCard
         avatarText={visitorInitialsOf(pass)}
         avatarTone="neutral"
+        avatarImageUri={pass.staffPhotoUrl}
         name={visitorNameOf(pass)}
         line={copy.staff.passLine(
           pass.schedule?.roleLabel ?? null,

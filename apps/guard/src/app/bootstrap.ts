@@ -15,10 +15,8 @@ import {
   ensureGuardToken,
 } from "../services/session/guardSession";
 import { refreshLockout } from "../services/session/lockoutService";
-import {
-  setGuardTokenProvider,
-  startSyncEngine,
-} from "../services/sync/syncEngine";
+import { startGateEngine } from "../services/engine/gateEngine";
+import { setGuardTokenProvider } from "../services/sync/syncEngine";
 import { useDeviceStore } from "../state/deviceStore";
 import { useGuardSessionStore } from "../state/guardSessionStore";
 
@@ -27,9 +25,9 @@ import { useGuardSessionStore } from "../state/guardSessionStore";
  * The app state (`appState.ts`) is derived from the stores afterwards.
  *
  * Rejects when an enrolled phone cannot open its database; the app then
- * shows an error instead of a half-opened gate. The sync engine starts
- * here; the foreground service and the realtime handlers start here once
- * they exist (GRD-121, GRD-122).
+ * shows an error instead of a half-opened gate. The gate engine (sync,
+ * realtime with its push fallback, visit timers, battery watch) starts
+ * here; the native foreground service joins it once it exists (GRD-122).
  */
 export async function bootstrap(): Promise<void> {
   setDeviceRevokedListener(() => {
@@ -69,5 +67,7 @@ export async function bootstrap(): Promise<void> {
     lastSyncAt: metaRepository.get("last_sync_at"),
     isClockInDoubt: isClockInDoubt(),
   });
-  startSyncEngine();
+  startGateEngine(() => {
+    void wipeRevokedDevice();
+  });
 }

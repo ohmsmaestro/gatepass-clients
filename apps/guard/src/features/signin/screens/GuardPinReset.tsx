@@ -9,25 +9,27 @@ import type {
   GuardRouteProp,
   GuardStackNavigation,
 } from "../../../app/navigation/routes";
-import { guardRepository } from "../../../data/repositories/guardRepository";
 import {
   formatPrefixedCode,
   isPrefixedCodeComplete,
 } from "../../../domain/codes/setupCodes";
 import { copy } from "../../../i18n/en";
+import { toAppError } from "../../../lib/errors";
 import { openDialler } from "../../../services/telephony/dial";
 import { useDeviceStore } from "../../../state/deviceStore";
 import { CodeField } from "../../../ui/CodeField";
+import { usePinResetLookup } from "../hooks/usePinResetLookup";
 
 /** `RST-9034` */
 const FORMATTED_CODE_LENGTH = 8;
 
 /**
  * "Forgot PIN": the security lead resets the PIN in the console and the
- * guard receives an `RST-` code by text. A complete code opens the 68 layout
- * for the new PIN. The contract has no look-up for reset codes, so a wrong
- * code is only found out when the new PIN is saved; the sheet then opens
- * again with the error. Online only.
+ * guard receives an `RST-` code by text. A complete code is looked up (`POST
+ * /guard/guards/pin-reset/lookup`): a code that is wrong, expired or another
+ * guard's is refused here, and a good one opens the 68 layout for the new
+ * PIN with the guard's name from the platform. The sheet opens again with
+ * the error if the code is refused when the PIN is saved. Online only.
  */
 export function GuardPinReset() {
   const navigation = useNavigation<GuardStackNavigation>();
@@ -43,16 +45,30 @@ export function GuardPinReset() {
   const [hasEdited, setHasEdited] = useState(false);
   const [callMessage, setCallMessage] = useState<string | undefined>(undefined);
 
+  const lookup = usePinResetLookup(resetCode);
+
   const isCodeComplete = isPrefixedCodeComplete("RST", resetCode);
-  const isShowingRejection = Boolean(hasRejectedCode) && !hasEdited;
+  const foundGuard = isCodeComplete && lookup.isSuccess ? lookup.data : null;
+  // A code that belongs to another guard is as wrong as an unknown one.
+  const isCodeForThisGuard =
+    foundGuard !== null && foundGuard.guardId === guardId;
+  const lookupError =
+    isCodeComplete && lookup.isError ? toAppError(lookup.error) : null;
+  const isShowingRejection =
+    (Boolean(hasRejectedCode) && !hasEdited) ||
+    (foundGuard !== null && !isCodeForThisGuard) ||
+    (lookupError !== null && !lookupError.isNetworkError);
 
   function handleContinuePress() {
-    const guard = guardRepository.byId(guardId);
+    if (foundGuard === null || !isCodeForThisGuard) {
+      return;
+    }
     navigation.replace("GuardWelcome", {
       mode: "reset",
       resetCode,
       guardId,
-      guardFirstName: guard?.firstName ?? "",
+      guardFirstName: foundGuard.guardFirstName,
+      guardName: foundGuard.guardName,
     });
   }
 
@@ -73,18 +89,26 @@ export function GuardPinReset() {
             setResetCode(formatPrefixedCode("RST", enteredText));
           }}
           maximumLength={FORMATTED_CODE_LENGTH}
-          tone={isShowingRejection ? "error" : "neutral"}
+          tone={
+            isShowingRejection
+              ? "error"
+              : isCodeForThisGuard
+                ? "valid"
+                : "neutral"
+          }
           message={
             isShowingRejection
               ? copy.pinReset.invalidOrExpired
-              : isOffline
+              : isOffline || lookupError?.isNetworkError
                 ? copy.pinReset.offline
-                : callMessage
+                : isCodeComplete && lookup.isFetching
+                  ? copy.setupCode.checking
+                  : callMessage
           }
         />
         <Button
           label={copy.common.continueLabel}
-          disabled={!isCodeComplete || isOffline}
+          disabled={!isCodeForThisGuard || isOffline}
           onPress={handleContinuePress}
         />
         <Button

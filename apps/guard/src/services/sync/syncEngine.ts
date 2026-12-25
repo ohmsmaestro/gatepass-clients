@@ -12,8 +12,13 @@ import {
   pendingGateEvents,
   pruneGateTables,
 } from "../../data/repositories/gateWrites";
+import {
+  pruneWalkIns,
+  purgeExpiredMedia,
+} from "../../data/repositories/gateDesk";
 import { guardRepository } from "../../data/repositories/guardRepository";
 import { handoverRepository } from "../../data/repositories/handoverRepository";
+import { lockoutRepository } from "../../data/repositories/lockoutRepository";
 import { metaRepository } from "../../data/repositories/metaRepository";
 import { sessionRepository } from "../../data/repositories/sessionRepository";
 import {
@@ -25,9 +30,12 @@ import {
   signEventBatch,
 } from "../../domain/events/gateEvents";
 import { planPull, retryDelayMilliseconds } from "../../domain/sync/syncPolicy";
+import {
+  type HeartbeatLockout,
+  buildHeartbeat,
+} from "../../domain/telemetry/heartbeat";
 import { copy } from "../../i18n/en";
 import { useDeviceStore } from "../../state/deviceStore";
-import { useGuardSessionStore } from "../../state/guardSessionStore";
 import {
   adoptServerTime,
   isClockInDoubt,
@@ -37,7 +45,9 @@ import {
 import { deviceKeyStore } from "../crypto/deviceKeys";
 import { createUuidVersion7, loadDeviceCrypto } from "../crypto/ed25519";
 import { base64ToBytes } from "../crypto/encoding";
-import { readBatteryPercent } from "../telemetry/deviceTelemetry";
+import { uploadPendingMedia } from "../media/mediaService";
+import { readPushToken } from "../notifications/pushToken";
+import { readBattery } from "../telemetry/deviceTelemetry";
 import {
   type GuardDirectoryApplier,
   applySyncChange,
@@ -45,10 +55,15 @@ import {
   stageSyncChanges,
   swapInStagedSnapshot,
 } from "./applySyncChanges";
+import {
+  canSendWithDeviceToken,
+  isAlreadyDone,
+  sendOutboxRequest,
+} from "./outboxSenders";
 
 /**
  * The sync engine (SYSTEM_DESIGN section 6). One cycle is always: upload
- * the outbox, pull the gate cache, heartbeat. Cycles are single-flight: a
+ * the outbox, pull the gate cache, heartbeat, then the photo queue. Cycles are single-flight: a
  * trigger that arrives during a cycle makes one more cycle run after it.
  *
  * Triggers: app start, return to the foreground, a 60 second tick, a hint
@@ -201,46 +216,6 @@ function parseJson<Value>(text: string | null, fallback: Value): Value {
   }
 }
 
-/** The outbox requests this build knows how to send, by path. */
-async function sendOutboxRequest(
-  requestId: string,
-  path: string,
-  body: Record<string, unknown>,
-  sessionToken: string | null,
-): Promise<unknown> {
-  switch (path) {
-    case "/guard/shift/start": {
-      const shiftId = typeof body.shiftId === "string" ? body.shiftId : null;
-      const startedShift = await guardApi.startShift(requestId, shiftId);
-      const session = sessionRepository.current();
-      if (session !== null && session.state === "ON_SHIFT") {
-        const confirmedSession = { ...session, shiftId: startedShift.id };
-        await getGateDatabase()?.transaction((transaction) =>
-          sessionRepository.save(transaction, confirmedSession),
-        );
-        if (
-          useGuardSessionStore.getState().session?.guardId === session.guardId
-        ) {
-          useGuardSessionStore.getState().setSession(confirmedSession);
-        }
-      }
-      return startedShift;
-    }
-    case "/guard/shift/handover":
-      return guardApi.handOverShift(
-        requestId,
-        body as Schema<"GuardHandoverRequest">,
-        sessionToken,
-      );
-    default:
-      throw new AppError({
-        code: "OUTBOX_REQUEST_UNSUPPORTED",
-        message: "This build cannot send this queued request.",
-        status: 400,
-      });
-  }
-}
-
 async function setRequestState(
   transaction: DatabaseTransaction,
   requestId: string,
@@ -292,14 +267,19 @@ async function drainRequests(): Promise<void> {
     return;
   }
   // `Guard` calls of the current session wait until an offline sign-in has
-  // been upgraded; a request with its own token does not.
+  // been upgraded; a request with its own token does not, and neither does
+  // one the device token can carry signed (an emergency alert).
   const hasSessionToken = readyRequests.some(
     (readyRequest) => readyRequest.sessionToken === null,
   )
     ? await ensureGuardToken()
     : false;
   for (const readyRequest of readyRequests) {
-    if (readyRequest.sessionToken === null && !hasSessionToken) {
+    if (
+      readyRequest.sessionToken === null &&
+      !hasSessionToken &&
+      !canSendWithDeviceToken(readyRequest.path)
+    ) {
       continue;
     }
     try {
@@ -315,6 +295,13 @@ async function drainRequests(): Promise<void> {
     } catch (thrownValue) {
       const status =
         thrownValue instanceof AppError ? thrownValue.status : undefined;
+      if (isAlreadyDone(readyRequest.path, thrownValue)) {
+        // A retry of a call the platform had already applied.
+        await gateDatabase.transaction((transaction) =>
+          setRequestState(transaction, readyRequest.id, "ACCEPTED", null),
+        );
+        continue;
+      }
       if (status === 401 && readyRequest.sessionToken !== null) {
         // The session it belonged to is over on the platform too; the
         // SHIFT_ENDED event already carries the facts of the shift.
@@ -372,9 +359,12 @@ async function pullChanges(): Promise<void> {
     try {
       page = await guardApi.pullSync(cursor);
     } catch (thrownValue) {
+      // `410 SYNC_CURSOR_EXPIRED`: by code, or by status alone from a
+      // proxy that dropped the body.
       const isCursorExpired =
         thrownValue instanceof AppError &&
-        thrownValue.code === "SYNC_CURSOR_EXPIRED";
+        (thrownValue.code === "SYNC_CURSOR_EXPIRED" ||
+          thrownValue.status === 410);
       if (!isCursorExpired || hasRestarted) {
         throw thrownValue;
       }
@@ -447,30 +437,62 @@ async function refreshGuardPicker(): Promise<void> {
   }
 }
 
-/** Returns whether the platform asked for another cycle. */
+/** Lockouts the platform has not heard of yet (SYSTEM_DESIGN section 5.3). */
+function unreportedLockouts(guardId: string | null): HeartbeatLockout[] {
+  const lockout = lockoutRepository.read();
+  if (lockout.isReported || lockout.lock === null || lockout.lock.lockedAt === "") {
+    return [];
+  }
+  return [
+    {
+      at: lockout.lock.lockedAt,
+      level: lockout.lockLevel,
+      ...(guardId === null ? {} : { guardId }),
+    },
+  ];
+}
+
+/**
+ * The heartbeat with the phone's telemetry (section 19). Skipped while the
+ * battery level cannot be read, because `batteryPct` is required. Returns
+ * whether the platform asked for another cycle.
+ */
 async function sendHeartbeat(): Promise<boolean> {
-  const batteryPercent = readBatteryPercent();
   const gateDatabase = getGateDatabase();
-  if (batteryPercent === null || gateDatabase === null) {
+  if (gateDatabase === null) {
     return false;
   }
+  const battery = await readBattery();
   const session = sessionRepository.current();
+  const lockouts = unreportedLockouts(session?.guardId ?? null);
+  const body = buildHeartbeat({
+    batteryLevel: battery.level,
+    isCharging: battery.isCharging,
+    pendingEvents: gateCache.pendingCount(),
+    cachedPassCount: gateCache.validPassCount(trustedNow()),
+    cursor: metaRepository.get("sync_cursor"),
+    deviceNowMilliseconds: Date.now(),
+    guardId: session?.guardId ?? null,
+    pushToken: await readPushToken(),
+    appVersion: environment.appVersion,
+    isClockInDoubt: isClockInDoubt(),
+    lockouts,
+  });
+  if (body === null) {
+    return false;
+  }
   try {
-    const heartbeat = await guardApi.sendHeartbeat({
-      batteryPct: batteryPercent,
-      pendingEvents: gateCache.pendingCount(),
-      cachedPassCount: gateCache.validPassCount(trustedNow()),
-      cursor: metaRepository.get("sync_cursor"),
-      deviceTime: new Date().toISOString(),
-      ...(session === null ? {} : { guardId: session.guardId }),
-      client: {
-        appVersion: environment.appVersion,
-        clockDoubt: isClockInDoubt(),
-      } as Schema<"GuardHeartbeatClient">,
-    });
-    await gateDatabase.transaction((transaction) =>
-      rememberClock(transaction, heartbeat.serverTime),
+    const heartbeat = await guardApi.sendHeartbeat(
+      body as Schema<"GuardHeartbeatRequest">,
     );
+    await gateDatabase.transaction(async (transaction) => {
+      await rememberClock(transaction, heartbeat.serverTime);
+      if (lockouts.length > 0) {
+        await transaction.execute(
+          "UPDATE lockout SET reported = 1 WHERE slot = 1",
+        );
+      }
+    });
     return heartbeat.syncHint;
   } catch (thrownValue) {
     if (isNetworkFailure(thrownValue)) {
@@ -478,6 +500,17 @@ async function sendHeartbeat(): Promise<boolean> {
     }
     return false;
   }
+}
+
+/** Listeners told after every cycle that reached the platform. */
+const afterSyncListeners = new Set<() => void>();
+
+/** Runs `listener` after each successful cycle. Returns the unsubscribe. */
+export function onSynced(listener: () => void): () => void {
+  afterSyncListeners.add(listener);
+  return () => {
+    afterSyncListeners.delete(listener);
+  };
 }
 
 async function runCycle(): Promise<SyncCycleResult> {
@@ -499,7 +532,14 @@ async function runCycle(): Promise<SyncCycleResult> {
       await metaRepository.set(transaction, "last_sync_at", syncedAt);
       await metaRepository.set(transaction, "last_wall_ms", Date.now());
       await pruneGateTables(transaction, trustedNow());
+      await pruneWalkIns(transaction, trustedNow());
+      await purgeExpiredMedia(transaction, trustedNow());
     });
+    // Photos and voice notes go after the events they belong to.
+    await uploadPendingMedia().catch(() => undefined);
+    for (const listener of afterSyncListeners) {
+      listener();
+    }
     failureCount = 0;
     nextAutomaticAttemptAt = 0;
     deviceStore.update({

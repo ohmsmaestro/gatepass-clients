@@ -8,8 +8,8 @@ import { adoptServerTime } from "../clock/trustedClock";
 import { deviceKeyStore } from "../crypto/deviceKeys";
 import { loadDeviceCrypto } from "../crypto/ed25519";
 import { bytesToBase64Url, bytesToHex } from "../crypto/encoding";
-import { startSyncEngine } from "../sync/syncEngine";
-import { eraseEnrolment } from "./wipeDevice";
+import { startGateEngine } from "../engine/gateEngine";
+import { eraseEnrolment, wipeRevokedDevice } from "./wipeDevice";
 
 const SYMMETRIC_KEY_BYTE_COUNT = 32;
 const UNKNOWN_MODEL = "Unknown";
@@ -130,7 +130,9 @@ export async function enrolDevice(enrolmentCode: string): Promise<void> {
     wasRevoked: false,
   });
   // The first full pull of the gate cache; 67's first-sync step waits for it.
-  startSyncEngine();
+  startGateEngine(() => {
+    void wipeRevokedDevice();
+  });
 }
 
 /** The first PIN step is over (or skipped): guards can sign in. */

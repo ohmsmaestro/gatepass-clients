@@ -5,6 +5,7 @@ import { guardDarkColors } from "@gatepass/tokens";
 import { View } from "react-native";
 import type { VerificationResult } from "../../../domain/verifier/verifier";
 import { copy } from "../../../i18n/en";
+import { hostCallOf } from "../model/callContext";
 import { useDeviceStore } from "../../../state/deviceStore";
 import {
   ActionTile,
@@ -70,12 +71,32 @@ export function GuardInvalid() {
 
   async function handleCallResident() {
     await denial.log();
-    navigation.navigate("GuardCalling");
+    const hostCall =
+      verification === null
+        ? null
+        : hostCallOf(verification, { isDenialLogged: true });
+    if (hostCall === null) {
+      // No pass, so no host to call: the visitor is one without a pass.
+      navigation.navigate("GuardWalkIn");
+    } else {
+      navigation.navigate("GuardCalling", hostCall);
+    }
   }
 
   async function handleReport() {
     await denial.log();
-    navigation.navigate("GuardIncident");
+    navigation.navigate(
+      "GuardIncident",
+      pass === null
+        ? undefined
+        : {
+            involved: copy.incident.involvedVisit(
+              visitorNameOf(pass),
+              typeLabelOf(pass),
+              pass.unitLabel,
+            ),
+          },
+    );
   }
 
   return (
