@@ -52,6 +52,10 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["landlords"];
 
 const INVITE_MODAL = "invite";
 const INVITE_SENT_MODAL = "invite-sent";
@@ -89,12 +93,17 @@ const Landlords = () => {
   });
   const { tab, sort } = listState.filters;
 
-  const landlordsRequest = useFetcher(getLandlordsApi, {
-    tab,
-    search: listState.search,
-    sort,
-    page: listState.page,
-  });
+  const landlordsRequest = useFetcher(
+    getLandlordsApi,
+    {
+      tab,
+      search: listState.search,
+      sort,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "landlords", tags: LIST_CACHE_TAGS },
+  );
   const landlordList = landlordsRequest.response;
   usePageWithinTotal(listState, landlordList);
   const stats = landlordList?.stats;
@@ -248,8 +257,11 @@ const Landlords = () => {
           <>
             <div
               aria-busy={landlordsRequest.isLoading}
-              className={landlordsRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                landlordsRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={landlordsRequest.isLoading} />
               <LandlordsTable
                 landlordRows={landlordList.items}
                 resendingInviteId={resendingInviteId}

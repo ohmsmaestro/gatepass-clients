@@ -15,6 +15,12 @@ interface AvatarProps {
   shape?: "circle" | "tile";
   /** `large` 72 pt, `small` 44 pt, `compact` the 40 pt avatar of a list row. */
   dimension?: "large" | "small" | "compact";
+  /**
+   * Edge length in points for the sizes the three names do not cover
+   * (36 to 96: the 36 pt header avatar, the 96 pt profile photo). Wins
+   * over `dimension`; the initials scale with it.
+   */
+  size?: number;
 }
 
 export type AvatarTone =
@@ -27,6 +33,10 @@ export type AvatarTone =
   | "pink";
 
 const COMPACT_EDGE_LENGTH = 40;
+const MINIMUM_EDGE_LENGTH = 36;
+const MAXIMUM_EDGE_LENGTH = 96;
+/** From this edge length up the initials are drawn at heading size. */
+const HEADING_INITIALS_FROM = 64;
 
 const AVATAR_COLORS: Record<AvatarTone, { background: string; text: string }> =
   {
@@ -57,13 +67,21 @@ export function Avatar({
   tone = "tint",
   shape = "circle",
   dimension = "small",
+  size,
 }: AvatarProps) {
   const theme = useTheme();
-  const edgeLength = {
-    large: theme.sizes.avatar,
-    small: theme.sizes.avatarSmall,
-    compact: COMPACT_EDGE_LENGTH,
-  }[dimension];
+  const edgeLength =
+    size === undefined
+      ? {
+          large: theme.sizes.avatar,
+          small: theme.sizes.avatarSmall,
+          compact: COMPACT_EDGE_LENGTH,
+        }[dimension]
+      : Math.min(MAXIMUM_EDGE_LENGTH, Math.max(MINIMUM_EDGE_LENGTH, size));
+  const hasLargeInitials =
+    size === undefined
+      ? dimension === "large"
+      : edgeLength >= HEADING_INITIALS_FROM;
   const colors = AVATAR_COLORS[tone];
 
   return (
@@ -82,7 +100,7 @@ export function Avatar({
       ]}
     >
       <AppText
-        variant={dimension === "large" ? "heading" : "body"}
+        variant={hasLargeInitials ? "heading" : "body"}
         weight="bold"
         style={{ color: colors.text }}
       >

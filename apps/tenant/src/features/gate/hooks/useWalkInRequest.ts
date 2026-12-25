@@ -15,7 +15,7 @@ import { queryKeys, staleTimes } from "../../../data/keys";
 import { useIsRealtimeConnected } from "../../../data/realtime";
 import { toAppError } from "../../../lib/errors";
 import { serverNow } from "../../../lib/serverClock";
-import { decideWalkIn } from "../../home/api/homeApi";
+import { decideWalkIn } from "../../home";
 import { fetchWalkInRequest } from "../api/gateApi";
 import {
   type WalkInDecision,

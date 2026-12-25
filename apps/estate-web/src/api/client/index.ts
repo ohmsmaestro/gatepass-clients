@@ -4,6 +4,7 @@ import Axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from "axios";
+import { noteServerDate } from "@/utils/functions/dates";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "";
 
@@ -16,6 +17,16 @@ const XSRF_HEADER_NAME = "X-XSRF-TOKEN";
 const READ_TIMEOUT_MILLISECONDS = 20_000;
 const WRITE_TIMEOUT_MILLISECONDS = 30_000;
 const SAFE_METHODS = ["get", "head", "options"];
+/**
+ * The platform's correlation header. A value sent by the client is kept as
+ * the request's `traceId` (letters, digits and hyphens, 8 to 64 long), so
+ * a failure the user reports can be found in the platform's logs even when
+ * no response came back. It is the only correlation header the platform's
+ * CORS rules accept; `X-Request-Id` is not on that list.
+ */
+export const TRACE_ID_HEADER_NAME = "X-Trace-Id";
+const ACCESS_DENIED_CODE = "ACCESS_DENIED";
+const CURRENT_SESSION_PATH = "auth/me";
 
 /**
  * `401` codes of the platform envelope answered by a silent refresh and a
@@ -38,6 +49,47 @@ type RetriableRequestConfig = InternalAxiosRequestConfig & {
 
 let refreshInProgress: Promise<void> | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
+let accessDeniedHandler: (() => void) | null = null;
+let ambientAbortSignal: AbortSignal | null = null;
+
+/**
+ * Registered once by the auth context; called when the platform answers
+ * `403 ACCESS_DENIED`, because the member's role may have been changed.
+ */
+export function setAccessDeniedHandler(handler: (() => void) | null) {
+  accessDeniedHandler = handler;
+}
+
+/**
+ * Runs `startRequest` so that every client created while it starts is
+ * tied to `signal`: aborting the signal cancels those requests. The
+ * endpoint functions create their client synchronously, so `useFetcher`
+ * can cancel a superseded read without each function taking a signal.
+ */
+export function withAbortSignal<RequestOutcome>(
+  signal: AbortSignal,
+  startRequest: () => RequestOutcome,
+): RequestOutcome {
+  const outerSignal = ambientAbortSignal;
+  ambientAbortSignal = signal;
+  try {
+    return startRequest();
+  } finally {
+    ambientAbortSignal = outerSignal;
+  }
+}
+
+const TRACE_ID_BYTES = 16;
+
+/** A UUID; random hex where the page is not a secure context (plain http). */
+function newTraceId(): string {
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return Array.from(crypto.getRandomValues(new Uint8Array(TRACE_ID_BYTES)))
+    .map((randomByte) => randomByte.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 /** Registered once by the auth context; called when a refresh fails. */
 export function setSessionExpiredHandler(handler: (() => void) | null) {
@@ -63,6 +115,7 @@ export function clientRequest(
     withXSRFToken: true,
     xsrfCookieName: XSRF_COOKIE_NAME,
     xsrfHeaderName: XSRF_HEADER_NAME,
+    ...(ambientAbortSignal ? { signal: ambientAbortSignal } : {}),
     ...requestConfiguration,
     headers: {
       "Content-Type": "application/json",
@@ -81,19 +134,32 @@ export function clientRequest(
         ? READ_TIMEOUT_MILLISECONDS
         : WRITE_TIMEOUT_MILLISECONDS;
     }
+    // Only the platform is told the trace id: a pre-signed file-store
+    // address accepts no header it did not sign.
+    if (request.baseURL === API_URL && API_URL !== "") {
+      request.headers.set(TRACE_ID_HEADER_NAME, newTraceId());
+    }
     return request;
   });
 
-  clientInstance.interceptors.response.use(
-    (response) => response,
-    handleResponseError,
-  );
+  clientInstance.interceptors.response.use((response) => {
+    noteServerDate(response.headers.date);
+    return response;
+  }, handleResponseError);
 
   return clientInstance;
 }
 
 async function handleResponseError(error: AxiosError) {
   const failedRequest = error.config as RetriableRequestConfig | undefined;
+  noteServerDate(error.response?.headers.date);
+
+  if (
+    isAccessDenied(error) &&
+    !failedRequest?.url?.includes(CURRENT_SESSION_PATH)
+  ) {
+    accessDeniedHandler?.();
+  }
 
   if (
     !failedRequest ||
@@ -132,6 +198,16 @@ function isRefreshRefused(refreshError: unknown) {
   return status === 401 || status === 403;
 }
 
+/** `403 ACCESS_DENIED`: the role does not hold what the request needs. */
+function isAccessDenied(error: AxiosError) {
+  const errorBody = error.response?.data as
+    { error?: { code?: string } } | undefined;
+  return (
+    error.response?.status === 403 &&
+    errorBody?.error?.code === ACCESS_DENIED_CODE
+  );
+}
+
 function isAccessTokenExpired(error: AxiosError) {
   const errorBody = error.response?.data as
     { error?: { code?: string } } | undefined;
@@ -164,6 +240,8 @@ function refreshSession(): Promise<void> {
       withXSRFToken: true,
       xsrfCookieName: XSRF_COOKIE_NAME,
       xsrfHeaderName: XSRF_HEADER_NAME,
+      timeout: WRITE_TIMEOUT_MILLISECONDS,
+      headers: API_URL ? { [TRACE_ID_HEADER_NAME]: newTraceId() } : {},
     })
       .then(() => undefined)
       .finally(() => {

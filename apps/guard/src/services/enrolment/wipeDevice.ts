@@ -7,6 +7,7 @@ import { useLockoutStore } from "../../state/lockoutStore";
 import { deviceKeyStore } from "../crypto/deviceKeys";
 import { stopGateEngine } from "../engine/gateEngine";
 import { uploadOutboxBeforeWipe } from "../sync/syncEngine";
+import { discardBufferedTelemetry } from "../telemetry/telemetry";
 
 /**
  * Deletes everything this enrolment left on the phone: the database, the
@@ -17,6 +18,7 @@ import { uploadOutboxBeforeWipe } from "../sync/syncEngine";
  */
 export async function eraseEnrolment(): Promise<void> {
   stopGateEngine();
+  discardBufferedTelemetry();
   setGuardToken(null);
   setDeviceToken(null);
   await destroyGateDatabase().catch(() => undefined);

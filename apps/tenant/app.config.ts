@@ -13,22 +13,31 @@ const BASE_IDENTIFIER = "ng.gatepass.tenant";
 
 const VARIANT_SETTINGS: Record<
   AppVariant,
-  { nameSuffix: string; identifierSuffix: string; apiUrl: string }
+  {
+    nameSuffix: string;
+    identifierSuffix: string;
+    apiUrl: string;
+    /** The EAS Update channel of this build (see eas.json). */
+    updatesChannel: string;
+  }
 > = {
   development: {
     nameSuffix: " (Dev)",
     identifierSuffix: ".dev",
     apiUrl: "https://api.dev.gatepass.ng/api/v1",
+    updatesChannel: "development",
   },
   preview: {
     nameSuffix: " (Staging)",
     identifierSuffix: ".staging",
     apiUrl: "https://api.staging.gatepass.ng/api/v1",
+    updatesChannel: "preview",
   },
   production: {
     nameSuffix: "",
     identifierSuffix: "",
     apiUrl: "https://api.gatepass.ng/api/v1",
+    updatesChannel: "production",
   },
 };
 
@@ -54,6 +63,20 @@ const withQueriedUrlSchemes: ConfigPlugin = (expoConfig) =>
     return manifestConfig;
   });
 
+/**
+ * The EAS project of this app, from the build environment. Without it
+ * (local builds, exports) over-the-air updates are off; it is an id, not a
+ * secret, but it is kept out of the repository with the other EAS values.
+ */
+const easProjectId = process.env.EAS_PROJECT_ID?.trim() || undefined;
+
+/**
+ * The host of invite links (`https://gatepass.ng/i/{code}`). The platform
+ * serves `apple-app-site-association` and `assetlinks.json` for it
+ * (PLT-170 / PLT-147); until it does, the links open in the browser.
+ */
+const UNIVERSAL_LINK_HOST = "gatepass.ng";
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: `Gatepass${variantSettings.nameSuffix}`,
@@ -63,20 +86,43 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   userInterfaceStyle: "light",
   platforms: ["ios", "android"],
+  // An over-the-air update can only reach a binary with the same native
+  // fingerprint (ARCHITECTURE: release). Channels are set per EAS profile.
+  runtimeVersion: { policy: "fingerprint" },
+  updates: {
+    enabled: easProjectId !== undefined,
+    ...(easProjectId === undefined
+      ? {}
+      : { url: `https://u.expo.dev/${easProjectId}` }),
+    checkAutomatically: "ON_LOAD",
+    fallbackToCacheTimeout: 0,
+  },
   ios: {
     bundleIdentifier: applicationIdentifier,
     supportsTablet: false,
+    associatedDomains: [`applinks:${UNIVERSAL_LINK_HOST}`],
     infoPlist: {
       LSApplicationQueriesSchemes: [...QUERIED_URL_SCHEMES],
     },
   },
   android: {
     package: applicationIdentifier,
+    intentFilters: [
+      {
+        action: "VIEW",
+        autoVerify: true,
+        data: [
+          { scheme: "https", host: UNIVERSAL_LINK_HOST, pathPrefix: "/i/" },
+        ],
+        category: ["BROWSABLE", "DEFAULT"],
+      },
+    ],
   },
   plugins: [
     "expo-dev-client",
     "expo-font",
     "expo-secure-store",
+    "expo-updates",
     [
       "expo-notifications",
       {
@@ -113,6 +159,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ],
   extra: {
     appVariant: APP_VARIANT,
+    updatesChannel: variantSettings.updatesChannel,
+    ...(easProjectId === undefined ? {} : { eas: { projectId: easProjectId } }),
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl,
     // Left out, the app derives it from the API URL (`wss://<host>/ws`).
     wsUrl: process.env.EXPO_PUBLIC_WS_URL,

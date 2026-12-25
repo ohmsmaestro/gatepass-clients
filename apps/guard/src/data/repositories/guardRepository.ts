@@ -92,6 +92,17 @@ export const guardRepository = {
     return guardRow ? toStoredGuard(guardRow) : null;
   },
 
+  /** ISO-8601 time the guard last set the shift PIN; `null` when not synced. */
+  pinSetAt(guardId: string): string | null {
+    return (
+      getGateDatabase()
+        ?.prepareQuery<{ pin_set_at: string | null }>(
+          "SELECT pin_set_at FROM guards WHERE id = ?",
+        )
+        .first([guardId])?.pin_set_at ?? null
+    );
+  },
+
   rosterShifts(): CachedRosterShift[] {
     const rosterRows =
       getGateDatabase()

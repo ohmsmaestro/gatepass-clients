@@ -66,7 +66,12 @@ export interface GuardPicker {
 /** How long before its start a shift counts as due. */
 const DUE_WINDOW_MILLISECONDS = 60 * 60 * 1000;
 
-/** The artboard's order within "On today's roster". */
+/**
+ * The artboard's order within "On today's roster" (design note for 70:
+ * "Due now", "On shift", the guard rostered later today, then signed out).
+ * GRD-132 words it "Due now → later today → On shift"; the drawn order is
+ * kept because the same ticket requires the screen to match artboard 70.
+ */
 const ROSTERED_KIND_ORDER: readonly GuardRowKind[] = [
   "dueNow",
   "onShift",

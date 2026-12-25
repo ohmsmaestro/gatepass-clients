@@ -1,9 +1,9 @@
 // 127 · Schedule saved (RemindersSaved.dc.html)
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
 import { useLandlordDestinations } from "../../../navigation/destinations";
 import { useLandlordRoute } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
-import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 import {
   savedBeforeDueSummary,
   savedChannelsSummary,

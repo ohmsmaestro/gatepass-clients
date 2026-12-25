@@ -31,6 +31,7 @@ import {
   triesLeftSentence,
 } from "@/utils/functions/api-error";
 import { formatTime } from "@/utils/functions/format";
+import { serverNow } from "@/utils/functions/dates";
 
 /** A lock with no end time from the platform; the banner then names no time. */
 interface AccountLock {
@@ -140,7 +141,7 @@ const SignIn = () => {
     if (
       accountLock !== null &&
       accountLock.lockedUntil !== null &&
-      accountLock.lockedUntil <= Date.now()
+      accountLock.lockedUntil <= serverNow()
     ) {
       setAccountLock(null);
     }

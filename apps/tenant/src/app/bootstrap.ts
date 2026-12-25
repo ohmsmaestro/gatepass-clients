@@ -15,11 +15,13 @@ export function bootstrap(
   apiClient: GatepassApiClient,
   needsOnboarding: OnboardingPolicy,
   minimumVisible?: Promise<void>,
+  continueRequested?: Promise<void>,
 ): Promise<SessionStatus> {
   return restoreSession({
     apiClient,
     refreshAccessToken,
     needsOnboarding,
     minimumVisible,
+    continueRequested,
   });
 }

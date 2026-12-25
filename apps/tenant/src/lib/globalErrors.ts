@@ -1,4 +1,8 @@
-import { type GatepassApiClient, AppError } from "@gatepass/api-client";
+import {
+  type GatepassApiClient,
+  AppError,
+  NETWORK_OFFLINE_CODE,
+} from "@gatepass/api-client";
 import {
   reloadAccount,
   useApiClient,
@@ -28,7 +32,7 @@ import { STEP_UP_CANCELLED_CODE } from "./stepUp";
  * | `ACCESS_DENIED`, `TENANCY_NOT_ACTIVE` | `me` is read again first (permissions or the home may have changed), then "You don’t have access to that". |
  * | `RATE_LIMITED` | "Too many tries. Wait a moment."; repeats are held back until `retryAfterSeconds` has passed. |
  * | 502 / 503, `SERVICE_UNAVAILABLE` | "Gatepass is having trouble right now. Try again." |
- * | `NETWORK_ERROR` | "No internet. Check your connection and try again." |
+ * | `NETWORK_OFFLINE`, `NETWORK_TIMEOUT` | "No internet. Check your connection and try again." |
  * | `VALIDATION_FAILED` | `applyFieldErrors` puts `details[].field` under the form fields; unknown fields toast the first message. |
  * | `CONFLICT_STALE_VERSION` | "This changed elsewhere. Check and try again." |
  * | anything else | The platform's own `message`. |
@@ -137,10 +141,16 @@ export function noteRequestError(
  * The global handler: a toast with the words of the table above. Call it
  * from the fallback branch of a screen's own error handling, or mark the
  * mutation `meta: { reportsErrors: true }` and leave out `onError`.
+ *
+ * With `retry`, the toast carries "Try again" when sending the same thing
+ * again is safe: the request never left the phone (`NETWORK_OFFLINE`) or
+ * the platform was not reachable (502 / 503). A timed-out write may have
+ * been saved, so it is not offered again from a toast.
  */
 export async function reportUnhandledError(
   thrownValue: unknown,
   apiClient: GatepassApiClient,
+  retry?: () => void,
 ): Promise<void> {
   const appError = toAppError(thrownValue);
   if (SILENT_CODES.has(appError.code)) {
@@ -159,15 +169,29 @@ export async function reportUnhandledError(
   if (ACCOUNT_RELOAD_CODES.has(appError.code)) {
     await reloadAccountAfterRefusal(apiClient);
   }
-  showAppToast(globalErrorMessage(appError));
+  const canRetry =
+    retry !== undefined &&
+    (appError.code === NETWORK_OFFLINE_CODE ||
+      appError.code === "SERVICE_UNAVAILABLE" ||
+      appError.status === 502 ||
+      appError.status === 503);
+  showAppToast(
+    globalErrorMessage(appError),
+    canRetry
+      ? { action: { label: copy.common.tryAgain, onPress: retry } }
+      : undefined,
+  );
 }
 
 /** `reportUnhandledError` bound to the app's API client, for screens and hooks. */
-export function useReportUnhandledError(): (thrownValue: unknown) => void {
+export function useReportUnhandledError(): (
+  thrownValue: unknown,
+  retry?: () => void,
+) => void {
   const apiClient = useApiClient();
   return useCallback(
-    (thrownValue: unknown) => {
-      void reportUnhandledError(thrownValue, apiClient);
+    (thrownValue: unknown, retry?: () => void) => {
+      void reportUnhandledError(thrownValue, apiClient, retry);
     },
     [apiClient],
   );

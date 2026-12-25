@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { lazy, useMemo } from "react";
 import {
   createBrowserRouter,
   Navigate,
@@ -22,6 +22,14 @@ import SetupRedirect from "./guards/setup-redirect";
 import { unauthenticatedPages } from "./unauthenticated-pages";
 
 const SETTINGS_PREFIX = "/settings/";
+
+/**
+ * `/dev/tokens`, the token sheet for Design review (EST-002). Development
+ * builds only: a production build contains neither the route nor the page.
+ */
+const DevTokensPage = import.meta.env.DEV
+  ? lazy(() => import("@/routes/dev/tokens"))
+  : null;
 
 /** Signed-out pages a signed-in user is sent past, to the overview. */
 const SIGNED_OUT_ONLY_PAGE_KEYS = [
@@ -130,7 +138,18 @@ function buildRoutes(): RouteObject[] {
               },
             ]
           : []),
-        { path: "*", element: <NotFound /> },
+        ...(DevTokensPage
+          ? [
+              {
+                path: "dev/tokens",
+                element: <DevTokensPage />,
+                errorElement: <RouteError />,
+              },
+            ]
+          : []),
+        // An address the console does not know leads to the overview
+        // (EST-006, ARCHITECTURE section 5).
+        { path: "*", element: <Navigate to={OVERVIEW_PATH} replace /> },
       ],
     },
     ...EMAILED_LINK_PATHS.map((emailedLinkPath) => ({

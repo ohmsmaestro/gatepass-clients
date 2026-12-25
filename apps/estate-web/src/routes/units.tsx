@@ -39,6 +39,10 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["units"];
 
 const ADD_DRAWER = "add";
 const IMPORT_MODAL = "import";
@@ -75,13 +79,18 @@ const Units = () => {
   const ensureStreets = streets.ensure;
   useEffect(() => ensureStreets(), [ensureStreets]);
 
-  const unitsRequest = useFetcher(getUnitsApi, {
-    tab,
-    streetId,
-    search: listState.search,
-    noLandlord: false,
-    page: listState.page,
-  });
+  const unitsRequest = useFetcher(
+    getUnitsApi,
+    {
+      tab,
+      streetId,
+      search: listState.search,
+      noLandlord: false,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "units", tags: LIST_CACHE_TAGS },
+  );
   const unitList = unitsRequest.response;
   usePageWithinTotal(listState, unitList);
   const stats = unitList?.stats;
@@ -274,8 +283,11 @@ const Units = () => {
           <>
             <div
               aria-busy={unitsRequest.isLoading}
-              className={unitsRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                unitsRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={unitsRequest.isLoading} />
               <UnitsTable unitRows={unitList.items} canSeeMoney={canSeeMoney} />
             </div>
             <TableFooter>

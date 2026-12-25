@@ -3,10 +3,26 @@ import type { components } from "./generated/schema";
 export type ApiErrorEnvelope = components["schemas"]["Error"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetail"];
 
+/** The request never reached the platform: no connection, DNS or TLS failure. */
+export const NETWORK_OFFLINE_CODE = "NETWORK_OFFLINE";
+/** The platform did not answer within the request timeout. */
+export const NETWORK_TIMEOUT_CODE = "NETWORK_TIMEOUT";
+/**
+ * The undivided transport failure of earlier builds. Code that builds its
+ * own transport error (uploads, the guard transport) may still use it;
+ * `isNetworkError` is true for all three.
+ */
 export const NETWORK_ERROR_CODE = "NETWORK_ERROR";
 export const UNEXPECTED_ERROR_CODE = "UNEXPECTED_ERROR";
 
-const NETWORK_ERROR_MESSAGE = "Please check your network and try again.";
+const TRANSPORT_FAILURE_CODES: ReadonlySet<string> = new Set([
+  NETWORK_OFFLINE_CODE,
+  NETWORK_TIMEOUT_CODE,
+  NETWORK_ERROR_CODE,
+]);
+
+const NETWORK_OFFLINE_MESSAGE = "Please check your network and try again.";
+const NETWORK_TIMEOUT_MESSAGE = "That took too long. Please try again.";
 const UNEXPECTED_ERROR_MESSAGE = "Something went wrong.";
 
 interface AppErrorInput {
@@ -15,6 +31,8 @@ interface AppErrorInput {
   status?: number;
   traceId?: string;
   details?: ApiErrorDetail[];
+  /** The `X-Request-Id` the client sent, for support and crash reports. */
+  requestId?: string;
   cause?: unknown;
 }
 
@@ -28,6 +46,7 @@ export class AppError extends Error {
   readonly status: number | undefined;
   readonly traceId: string | undefined;
   readonly details: ApiErrorDetail[];
+  readonly requestId: string | undefined;
 
   constructor(input: AppErrorInput) {
     super(input.message, { cause: input.cause });
@@ -36,10 +55,16 @@ export class AppError extends Error {
     this.status = input.status;
     this.traceId = input.traceId;
     this.details = input.details ?? [];
+    this.requestId = input.requestId;
   }
 
+  /** No answer from the platform: offline or timed out. */
   get isNetworkError(): boolean {
-    return this.code === NETWORK_ERROR_CODE;
+    return TRANSPORT_FAILURE_CODES.has(this.code);
+  }
+
+  get isTimeout(): boolean {
+    return this.code === NETWORK_TIMEOUT_CODE;
   }
 
   get isUnauthorized(): boolean {
@@ -136,32 +161,83 @@ function normalizeDetails(details: unknown): ApiErrorDetail[] {
   );
 }
 
+/** What the response headers add to the error envelope. */
+export interface ResponseErrorContext {
+  /** The `X-Request-Id` the client sent. */
+  requestId?: string;
+  /** The `Retry-After` header in seconds, sent with `RATE_LIMITED`. */
+  retryAfterSeconds?: number;
+}
+
+/**
+ * Adds `retryAfterSeconds` from the `Retry-After` header when the envelope
+ * did not carry it, so callers read one place (`numberDetail`).
+ */
+function withRetryAfter(
+  details: ApiErrorDetail[],
+  retryAfterSeconds: number | undefined,
+): ApiErrorDetail[] {
+  if (
+    retryAfterSeconds === undefined ||
+    details.some((errorDetail) => "retryAfterSeconds" in errorDetail)
+  ) {
+    return details;
+  }
+  return [...details, { retryAfterSeconds } as ApiErrorDetail];
+}
+
 /** Maps an error response body to an `AppError`. */
-export function appErrorFromResponse(body: unknown, status: number): AppError {
+export function appErrorFromResponse(
+  body: unknown,
+  status: number,
+  context: ResponseErrorContext = {},
+): AppError {
   if (isErrorEnvelope(body)) {
     return new AppError({
       code: body.error.code,
       message: body.error.message,
       status,
       traceId: body.error.traceId,
-      details: normalizeDetails(body.error.details),
+      details: withRetryAfter(
+        normalizeDetails(body.error.details),
+        context.retryAfterSeconds,
+      ),
+      requestId: context.requestId,
     });
   }
   return new AppError({
     code: UNEXPECTED_ERROR_CODE,
     message: UNEXPECTED_ERROR_MESSAGE,
     status,
+    requestId: context.requestId,
   });
 }
 
-/** Maps a thrown value (fetch failure, timeout, abort) to an `AppError`. */
-export function appErrorFromThrown(thrownValue: unknown): AppError {
+/**
+ * Maps a thrown value (fetch failure, timeout, abort) to an `AppError`:
+ * `NETWORK_TIMEOUT` when the request timer ended it, `NETWORK_OFFLINE`
+ * for every other transport failure.
+ */
+export function appErrorFromThrown(
+  thrownValue: unknown,
+  failure: { timedOut?: boolean; requestId?: string } = {},
+): AppError {
   if (thrownValue instanceof AppError) {
     return thrownValue;
   }
-  return new AppError({
-    code: NETWORK_ERROR_CODE,
-    message: NETWORK_ERROR_MESSAGE,
-    cause: thrownValue,
-  });
+  return new AppError(
+    failure.timedOut
+      ? {
+          code: NETWORK_TIMEOUT_CODE,
+          message: NETWORK_TIMEOUT_MESSAGE,
+          requestId: failure.requestId,
+          cause: thrownValue,
+        }
+      : {
+          code: NETWORK_OFFLINE_CODE,
+          message: NETWORK_OFFLINE_MESSAGE,
+          requestId: failure.requestId,
+          cause: thrownValue,
+        },
+  );
 }

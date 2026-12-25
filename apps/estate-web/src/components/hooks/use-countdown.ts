@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { secondsUntilServerTime, serverNow } from "@/utils/functions/dates";
 
 const TICK_MILLISECONDS = 1000;
 
@@ -6,11 +7,12 @@ function secondsUntil(targetTime: number | null): number {
   if (targetTime === null) {
     return 0;
   }
-  return Math.max(0, Math.ceil((targetTime - Date.now()) / 1000));
+  return secondsUntilServerTime(targetTime);
 }
 
 /**
- * Whole seconds left until `targetTime` (epoch milliseconds), ticking once
+ * Whole seconds left until `targetTime` (epoch milliseconds, measured
+ * against the platform's clock: `utils/functions/dates.ts`), ticking once
  * a second and stopping at zero. `null` means there is nothing to wait for.
  */
 export function useCountdown(targetTime: number | null): number {
@@ -20,7 +22,7 @@ export function useCountdown(targetTime: number | null): number {
 
   useEffect(() => {
     setSecondsLeft(secondsUntil(targetTime));
-    if (targetTime === null || targetTime <= Date.now()) {
+    if (targetTime === null || targetTime <= serverNow()) {
       return undefined;
     }
     const intervalId = window.setInterval(() => {

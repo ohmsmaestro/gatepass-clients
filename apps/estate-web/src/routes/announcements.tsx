@@ -37,6 +37,10 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["announcements"];
 
 const SENT_MODAL = "sent";
 const ALL_AUDIENCES = "";
@@ -88,10 +92,15 @@ const Announcements = () => {
   );
 
   const audiencesRequest = useFetcher(getAnnouncementAudiencesApi, {});
-  const announcementsRequest = useFetcher(getAnnouncementsApi, {
-    audience,
-    page: listState.page,
-  });
+  const announcementsRequest = useFetcher(
+    getAnnouncementsApi,
+    {
+      audience,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "announcements", tags: LIST_CACHE_TAGS },
+  );
   const listError = announcementsRequest.error;
   const isListNotServed = listError?.status === 404;
   // After a failed request the rows on screen belong to an earlier one.
@@ -217,9 +226,12 @@ const Announcements = () => {
               <div
                 aria-busy={announcementsRequest.isLoading}
                 className={
-                  announcementsRequest.isLoading ? "opacity-60" : undefined
+                  announcementsRequest.isLoading
+                    ? "relative opacity-60"
+                    : undefined
                 }
               >
+                <RefetchHairline isActive={announcementsRequest.isLoading} />
                 <SentList
                   announcements={shownList.items}
                   onUnpin={(announcement) =>

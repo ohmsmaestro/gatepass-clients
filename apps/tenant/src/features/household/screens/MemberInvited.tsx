@@ -1,8 +1,7 @@
 // 59 · Member invited (MemberInvited.dc.html)
 import { firstNameOf } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
-import { useEffect } from "react";
-import { BackHandler } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -23,13 +22,7 @@ export function MemberInvited() {
   const { memberName, canCreatePasses, getsGateRequests, expiresAt } =
     route.params;
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, []);
+  useLockedSuccessScreen();
 
   const invitedCopy = copy.household.invited;
   return (

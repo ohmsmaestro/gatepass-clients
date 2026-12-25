@@ -18,9 +18,14 @@ export interface GatepassApiClientOptions {
   refreshAccessToken?: () => Promise<string | null>;
   /** Called when the platform says the session is over. */
   onSessionExpired?: () => void;
-  /** Extra headers for every request: `X-Client`, `X-Tenancy-Id`, app version. */
+  /**
+   * Extra headers for every request: `X-Client`, `X-App-Version`,
+   * `X-App-Platform`, `X-Install-Id`, `X-Tenancy-Id`. The client itself adds
+   * a fresh `X-Request-Id` (UUID) to every request.
+   */
   getDefaultHeaders?: () =>
     Record<string, string> | Promise<Record<string, string>>;
+  /** Defaults to 15 seconds. */
   requestTimeoutMilliseconds?: number;
   /**
    * Called with the `Date` header of every answer the platform sends, so an
@@ -32,7 +37,8 @@ export interface GatepassApiClientOptions {
   fetchImplementation?: typeof fetch;
 }
 
-const DEFAULT_REQUEST_TIMEOUT_MILLISECONDS = 20_000;
+const DEFAULT_REQUEST_TIMEOUT_MILLISECONDS = 15_000;
+const REQUEST_ID_HEADER = "X-Request-Id";
 const ACCESS_TOKEN_EXPIRED_CODE = "AUTH_TOKEN_EXPIRED";
 /** Codes that mean the session is over and the user must sign in again. */
 const SESSION_ENDED_CODES: ReadonlySet<string> = new Set([
@@ -76,19 +82,34 @@ export function createGatepassApiClient(
 
   async function fetchWithTimeout(request: Request): Promise<Response> {
     const abortController = new AbortController();
-    const timeoutHandle = setTimeout(
-      () => abortController.abort(),
-      requestTimeoutMilliseconds,
-    );
+    let timedOut = false;
+    const timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      abortController.abort();
+    }, requestTimeoutMilliseconds);
     try {
       return await fetchImplementation(request, {
         signal: abortController.signal,
       });
     } catch (thrownValue) {
-      throw appErrorFromThrown(thrownValue);
+      throw appErrorFromThrown(thrownValue, {
+        timedOut,
+        requestId: request.headers.get(REQUEST_ID_HEADER) ?? undefined,
+      });
     } finally {
       clearTimeout(timeoutHandle);
     }
+  }
+
+  function errorContextOf(request: Request, response: Response) {
+    const retryAfterSeconds = Number(response.headers.get("Retry-After"));
+    return {
+      requestId: request.headers.get(REQUEST_ID_HEADER) ?? undefined,
+      retryAfterSeconds:
+        Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? retryAfterSeconds
+          : undefined,
+    };
   }
 
   function reportServerDate(response: Response): void {
@@ -116,6 +137,10 @@ export function createGatepassApiClient(
           request.headers.set(headerName, headerValue);
         }
       }
+      // One id per request, logged by the platform beside its trace id.
+      if (!request.headers.has(REQUEST_ID_HEADER)) {
+        request.headers.set(REQUEST_ID_HEADER, createIdempotencyKey());
+      }
       const accessToken = await options.getAccessToken?.();
       if (accessToken && !request.headers.has("Authorization")) {
         request.headers.set("Authorization", `Bearer ${accessToken}`);
@@ -137,6 +162,7 @@ export function createGatepassApiClient(
       const responseError = appErrorFromResponse(
         await readJsonBody(response),
         response.status,
+        errorContextOf(request, response),
       );
 
       // Only an expired access token is renewed. Other 401s are answers in
@@ -150,6 +176,7 @@ export function createGatepassApiClient(
           throw responseError;
         }
         replayCopy.headers.set("Authorization", `Bearer ${newAccessToken}`);
+        replayCopy.headers.set(REQUEST_ID_HEADER, createIdempotencyKey());
         const retryResponse = await fetchWithTimeout(replayCopy);
         if (retryResponse.ok) {
           return retryResponse;
@@ -157,6 +184,7 @@ export function createGatepassApiClient(
         const retryError = appErrorFromResponse(
           await readJsonBody(retryResponse),
           retryResponse.status,
+          errorContextOf(replayCopy, retryResponse),
         );
         if (SESSION_ENDED_CODES.has(retryError.code)) {
           options.onSessionExpired?.();

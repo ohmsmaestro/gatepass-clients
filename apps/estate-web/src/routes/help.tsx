@@ -37,6 +37,7 @@ import {
 import type { StatusTone } from "@/utils/functions/status";
 import { SUPPORT_HOURS_LABEL } from "@/utils/functions/support";
 import { summarizeSystemStatus } from "@/utils/functions/system-status";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
 
 const SEARCH_DEBOUNCE_MILLISECONDS = 300;
 const SEARCH_FIELD_ID = "help-guide-search";
@@ -207,8 +208,11 @@ const Help = () => {
             ) : (
               <div
                 aria-busy={searchRequest.isLoading}
-                className={searchRequest.isLoading ? "opacity-60" : undefined}
+                className={
+                  searchRequest.isLoading ? "relative opacity-60" : undefined
+                }
               >
+                <RefetchHairline isActive={searchRequest.isLoading} />
                 <HelpLinkList
                   rows={searchResults.map((searchResult) => ({
                     title: searchResult.title,

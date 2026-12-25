@@ -1,6 +1,7 @@
 // 32 · New terms proposed (TermsChange.dc.html)
 import type { Schema } from "@gatepass/api-client";
 import { formatDate, formatDayAndMonth, formatNaira } from "@gatepass/core";
+import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import {
   AppText,
   Avatar,
@@ -243,11 +244,7 @@ export function TermsChange() {
             {submitError ? (
               <Banner tone="deny" announce="alert" message={submitError} />
             ) : null}
-            {!isOnline ? (
-              <AppText variant="meta" tone="secondary" align="center">
-                {termsCopy.needsInternet}
-              </AppText>
-            ) : null}
+            <OfflineWriteNotice message={termsCopy.needsInternet} />
             <View style={styles.footerButtons}>
               <View style={styles.footerButton}>
                 <Button
@@ -351,11 +348,7 @@ export function TermsChange() {
             disabled={!isOnline}
             onPress={sendCounter}
           />
-          {!isOnline ? (
-            <AppText variant="meta" tone="secondary" align="center">
-              {termsCopy.needsInternet}
-            </AppText>
-          ) : null}
+          <OfflineWriteNotice message={termsCopy.needsInternet} />
         </Card>
       ) : null}
       <Footnote>{termsCopy.footnote}</Footnote>

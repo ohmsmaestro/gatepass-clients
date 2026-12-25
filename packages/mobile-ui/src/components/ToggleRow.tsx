@@ -1,5 +1,5 @@
 import { coreColors, lineColors } from "@gatepass/tokens";
-import { Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { Icon } from "./Icon";
@@ -17,6 +17,11 @@ interface ToggleRowProps {
    */
   isLocked?: boolean;
   onLockedPress?: () => void;
+  /**
+   * The change is being saved: a spinner sits in the knob and taps are
+   * ignored until the answer arrives.
+   */
+  isLoading?: boolean;
 }
 
 const KNOB_INSET = 3;
@@ -33,6 +38,7 @@ export function ToggleRow({
   isDisabled = false,
   isLocked = false,
   onLockedPress,
+  isLoading = false,
 }: ToggleRowProps) {
   const theme = useTheme();
   const knobDiameter = theme.sizes.switchHeight - KNOB_INSET * 2;
@@ -40,8 +46,12 @@ export function ToggleRow({
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={detail ? `${title}. ${detail}` : title}
-      accessibilityState={{ checked: isOn, disabled: isDisabled || isLocked }}
-      disabled={isDisabled}
+      accessibilityState={{
+        checked: isOn,
+        disabled: isDisabled || isLocked,
+        busy: isLoading,
+      }}
+      disabled={isDisabled || isLoading}
       onPress={() => (isLocked ? onLockedPress?.() : onChangeOn(!isOn))}
       style={[
         styles.row,
@@ -81,8 +91,18 @@ export function ToggleRow({
             height: knobDiameter,
             borderRadius: theme.radii.pill,
             backgroundColor: coreColors.white,
+            alignItems: "center",
+            justifyContent: "center",
           }}
-        />
+        >
+          {isLoading ? (
+            <ActivityIndicator
+              size="small"
+              color={theme.colors.accent}
+              style={styles.spinner}
+            />
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -93,4 +113,5 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   title: { flexDirection: "row", alignItems: "center", gap: 6 },
   track: { justifyContent: "center", paddingHorizontal: KNOB_INSET },
+  spinner: { transform: [{ scale: 0.6 }] },
 });

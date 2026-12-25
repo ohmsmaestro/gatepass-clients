@@ -60,6 +60,7 @@ import {
   lowerCaseFirst,
   percentPaid,
 } from "@/utils/functions/levies";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
 
 const DUE_DATE_MODAL = "due-date";
 const LEVIES_PATH = "/levies";
@@ -391,8 +392,11 @@ const LevyDetail = () => {
           <>
             <div
               aria-busy={linesRequest.isLoading}
-              className={linesRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                linesRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={linesRequest.isLoading} />
               <LevyLinesTable levyLines={lineList.items} />
             </div>
             <TableFooter>

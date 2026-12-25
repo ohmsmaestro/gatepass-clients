@@ -1,5 +1,6 @@
 // 120 · Tenant invited (TenantInvited.dc.html)
 import { formatDayAndDate } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
 import { useLandlordDestinations } from "../../../navigation/destinations";
 import {
@@ -7,7 +8,6 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
-import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the invite was sent; there is no way back to

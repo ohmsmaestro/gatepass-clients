@@ -45,6 +45,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { TextLink } from "@/components/ui/text-link";
 import { Timeline, type TimelineItem } from "@/components/ui/timeline";
 import { ValueMenu } from "@/components/ui/value-menu";
+import { useCanCloseIncident } from "@/components/hooks/use-can";
 import AuthContext from "@/context/auth-context";
 import LiveCountsContext from "@/context/live-counts-context";
 import {
@@ -107,7 +108,9 @@ const IncidentDetailPage = () => {
   const { incidentId = "" } = useParams();
   const navigate = useNavigate();
   const modal = useOverlay("modal");
-  const { user, membership } = AuthContext.useContainer();
+  const { user } = AuthContext.useContainer();
+  const canCloseOrdinaryIncident = useCanCloseIncident(false);
+  const canCloseEmergencyAlert = useCanCloseIncident(true);
   const { refreshLiveCounts } = LiveCountsContext.useContainer();
   const ownerLabelId = useId();
 
@@ -255,7 +258,7 @@ const IncidentDetailPage = () => {
   const raiserFirstName = firstNameOf(shownIncident.raisedBy.name);
   // Front desk logs, notes and closes ordinary incidents, not emergency alerts.
   const canClose =
-    isOpen && !(isEmergency && membership?.role === "FRONT_DESK");
+    isOpen && (isEmergency ? canCloseEmergencyAlert : canCloseOrdinaryIncident);
 
   async function addNote(noteText: string): Promise<boolean> {
     setPendingNote(noteText);

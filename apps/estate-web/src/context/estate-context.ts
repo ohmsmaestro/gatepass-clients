@@ -13,8 +13,16 @@ import {
   getServiceChargeBandsApi,
   getStreetsApi,
 } from "@/api/reference";
+import type { TeamMember } from "@/api/interfaces/team";
 import { getEstateProfileApi, getGatesApi } from "@/api/settings";
+import { getTeamApi } from "@/api/team";
 import AuthContext from "./auth-context";
+import CacheContext from "./cache-context";
+
+/** The cache tag that refreshes every list here (SYSTEM_DESIGN section 11). */
+const REFERENCE_TAGS = ["reference"] as const;
+/** The team is also refreshed by `invalidate("team")`. */
+const TEAM_TAGS = ["team"] as const;
 
 /**
  * One lazily loaded, cached piece of estate reference data. `ensure` loads
@@ -63,11 +71,16 @@ function useCachedResource<Resource>(
 
 /**
  * Reference data of the active estate (EST-018): profile, gates, streets,
- * blocks and service-charge bands. Nothing is requested until a screen
- * calls `ensure()`, and each list is requested once per estate.
+ * blocks, service-charge bands and the team. Nothing is requested until a
+ * screen calls `ensure()`, and each list is requested once per estate.
+ * `invalidate("reference")` on the cache loads again whatever has been
+ * loaded; `invalidate("team")` the team alone. The team is readable by
+ * estate managers only (`GET /estate/team`); for other roles it stays
+ * `null`.
  */
 function useEstateState() {
   const { membership } = AuthContext.useContainer();
+  const { subscribe } = CacheContext.useContainer();
   const estateId = membership?.estateId;
 
   const profile = useCachedResource<EstateProfile>(
@@ -81,6 +94,8 @@ function useEstateState() {
     getServiceChargeBandsApi,
     estateId,
   );
+
+  const team = useCachedResource<TeamMember[]>(getTeamApi, estateId);
 
   const refreshGates = gates.refresh;
   const refreshStreets = streets.refresh;
@@ -103,8 +118,72 @@ function useEstateState() {
     refreshBands,
   ]);
 
+  // Only what a screen has already asked for is loaded again.
+  const loadedReference = useRef({
+    profile: false,
+    gates: false,
+    streets: false,
+    blocks: false,
+    serviceChargeBands: false,
+    team: false,
+  });
+  loadedReference.current = {
+    profile: profile.value !== null,
+    gates: gates.value !== null,
+    streets: streets.value !== null,
+    blocks: blocks.value !== null,
+    serviceChargeBands: serviceChargeBands.value !== null,
+    team: team.value !== null,
+  };
+  const refreshTeam = team.refresh;
+
+  useEffect(
+    () =>
+      subscribe(REFERENCE_TAGS, () => {
+        const loaded = loadedReference.current;
+        if (loaded.profile) {
+          void refreshProfile();
+        }
+        if (loaded.gates) {
+          void refreshGates();
+        }
+        if (loaded.streets) {
+          void refreshStreets();
+        }
+        if (loaded.blocks) {
+          void refreshBlocks();
+        }
+        if (loaded.serviceChargeBands) {
+          void refreshBands();
+        }
+        if (loaded.team) {
+          void refreshTeam();
+        }
+      }),
+    [
+      subscribe,
+      refreshProfile,
+      refreshGates,
+      refreshStreets,
+      refreshBlocks,
+      refreshBands,
+      refreshTeam,
+    ],
+  );
+
+  useEffect(
+    () =>
+      subscribe(TEAM_TAGS, () => {
+        if (loadedReference.current.team) {
+          void refreshTeam();
+        }
+      }),
+    [subscribe, refreshTeam],
+  );
+
   return {
     profile,
+    team,
     gates,
     streets,
     blocks,

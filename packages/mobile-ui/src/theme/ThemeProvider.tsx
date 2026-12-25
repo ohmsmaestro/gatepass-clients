@@ -3,6 +3,7 @@ import {
   type ColorSchemeName,
   colorSchemes,
   fontSizes,
+  guardDarkSizes,
   letterSpacing,
   mobileFontNames,
   motion,
@@ -22,6 +23,12 @@ export interface Theme {
   radii: typeof radii;
   sizes: typeof sizes;
   motion: typeof motion;
+  /**
+   * How far the phone's text-size setting may enlarge text, when the
+   * scheme caps it (guard: 1.15, so the layouts match the artboards).
+   * `undefined` leaves the system setting as it is.
+   */
+  maximumFontSizeMultiplier: number | undefined;
 }
 
 function buildTheme(schemeName: ColorSchemeName): Theme {
@@ -35,6 +42,10 @@ function buildTheme(schemeName: ColorSchemeName): Theme {
     radii,
     sizes,
     motion,
+    maximumFontSizeMultiplier:
+      schemeName === "guardDark"
+        ? guardDarkSizes.maximumFontSizeMultiplier
+        : undefined,
   };
 }
 

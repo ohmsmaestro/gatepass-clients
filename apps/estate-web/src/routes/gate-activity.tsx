@@ -49,6 +49,10 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { formatLongWeekday } from "@/utils/functions/format";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["gate"];
 
 const ALL_GATES = "";
 /** `date` values that are not a day: today is the default (left out). */
@@ -139,17 +143,22 @@ const GateActivity = () => {
   const chosenDay = dateFilter === TODAY || isRange ? today : dateFilter;
   const isToday = !isRange && chosenDay === today;
 
-  const gateActivityRequest = useFetcher(getGateActivityApi, {
-    tab,
-    gateId,
-    unitId,
-    guardId,
-    date: isRange ? "" : chosenDay,
-    from: isRange ? addDaysToDayKey(today, -6) : "",
-    to: isRange ? today : "",
-    search: listState.search,
-    page: listState.page,
-  });
+  const gateActivityRequest = useFetcher(
+    getGateActivityApi,
+    {
+      tab,
+      gateId,
+      unitId,
+      guardId,
+      date: isRange ? "" : chosenDay,
+      from: isRange ? addDaysToDayKey(today, -6) : "",
+      to: isRange ? today : "",
+      search: listState.search,
+      page: listState.page,
+    },
+    [],
+    { tags: LIST_CACHE_TAGS },
+  );
   const { error } = gateActivityRequest;
   const refreshLog = gateActivityRequest.makeRequest;
   const isNotServed = error?.status === 404;
@@ -472,9 +481,12 @@ const GateActivity = () => {
             <div
               aria-busy={gateActivityRequest.isLoading}
               className={
-                gateActivityRequest.isLoading ? "opacity-60" : undefined
+                gateActivityRequest.isLoading
+                  ? "relative opacity-60"
+                  : undefined
               }
             >
+              <RefetchHairline isActive={gateActivityRequest.isLoading} />
               <GateLogTable
                 gateActivityRows={shownLog.items}
                 selectedVisitId={visitOverlay.value}

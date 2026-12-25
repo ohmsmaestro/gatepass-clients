@@ -1,4 +1,5 @@
 import { Text, type TextProps } from "react-native";
+import { spellOutCode } from "../accessibility";
 import { useTheme } from "../theme/ThemeProvider";
 
 interface CodeTextProps extends Omit<TextProps, "children"> {
@@ -17,7 +18,7 @@ export function CodeText({
   const theme = useTheme();
   return (
     <Text
-      accessibilityLabel={code.replace(/\s/g, "").split("").join(" ")}
+      accessibilityLabel={spellOutCode(code)}
       style={[
         {
           color: theme.colors.textPrimary,

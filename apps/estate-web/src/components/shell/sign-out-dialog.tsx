@@ -14,6 +14,7 @@ import Button from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import AuthContext from "@/context/auth-context";
 import LiveCountsContext from "@/context/live-counts-context";
+import { track } from "@/utils/functions/track";
 
 const PANEL_VALUE = "sign-out";
 
@@ -41,6 +42,7 @@ const SignOutDialog = () => {
 
   async function signOut() {
     // The session ends in this tab even when the request fails.
+    track("signout_confirmed", { openIncidents });
     await logoutRequest.makeRequest(undefined);
     logout();
   }

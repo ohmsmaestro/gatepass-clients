@@ -59,6 +59,10 @@ import {
 } from "@/utils/functions/conflict";
 import { formatAmount, formatAmountCompact } from "@/utils/functions/format";
 import { formatUpcomingDay } from "@/utils/functions/levies";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["levies"];
 
 const BILL_MODAL = "bill";
 const BILLED_MODAL = "billed";
@@ -111,10 +115,15 @@ const Levies = () => {
   useEffect(() => ensureStreets(), [ensureStreets]);
 
   const summaryRequest = useFetcher(getLevySummaryApi, {});
-  const leviesRequest = useFetcher(getLeviesApi, {
-    status: tab,
-    page: listState.page,
-  });
+  const leviesRequest = useFetcher(
+    getLeviesApi,
+    {
+      status: tab,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "levies", tags: LIST_CACHE_TAGS },
+  );
   /*
    * The list answers the count of its own tab only, so the other tab's
    * count is read with a second request (the contract has no tab counts).
@@ -373,8 +382,11 @@ const Levies = () => {
             <>
               <div
                 aria-busy={leviesRequest.isLoading}
-                className={leviesRequest.isLoading ? "opacity-60" : undefined}
+                className={
+                  leviesRequest.isLoading ? "relative opacity-60" : undefined
+                }
               >
+                <RefetchHairline isActive={leviesRequest.isLoading} />
                 <BillsTable levyRows={shownRows} />
               </div>
               {levyList &&

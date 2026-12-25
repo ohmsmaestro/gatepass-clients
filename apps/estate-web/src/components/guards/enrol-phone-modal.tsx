@@ -22,6 +22,7 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { formatDayAndMonth } from "@/utils/functions/format";
+import { serverNow } from "@/utils/functions/dates";
 
 interface EnrolPhoneModalProps {
   isOpen: boolean;
@@ -176,7 +177,8 @@ const EnrolPhoneModal = ({
   // The code ran out while the modal was waiting.
   useEffect(() => {
     if (waitingCode && secondsLeft === 0) {
-      const hasRunOut = new Date(waitingCode.expiresAt).getTime() <= Date.now();
+      const hasRunOut =
+        new Date(waitingCode.expiresAt).getTime() <= serverNow();
       if (hasRunOut) {
         setPhase({ kind: "expired" });
       }

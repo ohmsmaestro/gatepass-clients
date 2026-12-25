@@ -31,7 +31,10 @@ import {
   verifyCode,
   verifyQr,
 } from "../../domain/verifier/verifier";
-import { mapOnlineVerdict } from "../../domain/verifier/onlineVerdict";
+import {
+  mapOnlineVerdict,
+  verdictChange,
+} from "../../domain/verifier/onlineVerdict";
 import {
   type VisitCategory,
   computeAllowedUntil,
@@ -42,6 +45,7 @@ import { isClockInDoubt, trustedNow } from "../clock/trustedClock";
 import { deviceKeyStore } from "../crypto/deviceKeys";
 import { createUuidVersion7, loadDeviceCrypto } from "../crypto/ed25519";
 import { applySyncChange } from "../sync/applySyncChanges";
+import { recordMetric, trackEvent } from "../telemetry/telemetry";
 import {
   requestSyncAfterAction,
   requestSyncWithin,
@@ -101,12 +105,56 @@ async function buildVerifierContext(): Promise<VerifierContext | null> {
   };
 }
 
+/** Telemetry of one verdict: numbers and codes only, nothing of the pass holder. */
+async function recordVerification(
+  verification: GateVerification,
+  lastSyncAtMilliseconds: number | null,
+): Promise<void> {
+  const { result } = verification;
+  recordMetric(
+    "verify_ms",
+    verification.verifyMilliseconds,
+    `${result.entryMethod}.${result.verdict}`,
+  );
+  const guardId = sessionRepository.current()?.guardId ?? null;
+  let guardHash: string | null = null;
+  if (guardId !== null) {
+    try {
+      guardHash = (await loadDeviceCrypto()).fingerprint(guardId);
+    } catch {
+      // Without the native library the event goes without a guard.
+    }
+  }
+  trackEvent(
+    "verify_completed",
+    {
+      method: result.entryMethod,
+      verdict: result.verdict,
+      reason: result.reason,
+      passType: result.pass?.type ?? null,
+      verifyMs: Math.round(verification.verifyMilliseconds),
+      offline: useDeviceStore.getState().connectivity !== "online",
+      cacheAgeSec:
+        lastSyncAtMilliseconds === null
+          ? null
+          : Math.max(
+              0,
+              Math.round((trustedNow() - lastSyncAtMilliseconds) / 1000),
+            ),
+    },
+    guardHash,
+  );
+}
+
 /**
  * Judges a scanned QR against the local cache. `null` when the text is not
  * a Gatepass code (a toast, nothing logged) or the phone is not enrolled.
+ * `isRecheck` is the silent second look at an open verdict: it is not
+ * counted as a verification of its own.
  */
 export async function verifyScannedText(
   scannedText: string,
+  isRecheck = false,
 ): Promise<GateVerification | null> {
   const context = await buildVerifierContext();
   if (context === null) {
@@ -115,19 +163,27 @@ export async function verifyScannedText(
   const startedAt = globalThis.performance.now();
   const result = verifyQr(scannedText, context);
   if (result === null) {
+    if (!isRecheck) {
+      trackEvent("scan_failed", { cause: "NOT_GATEPASS" });
+    }
     return null;
   }
-  return {
+  const verification: GateVerification = {
     result,
     verifyMilliseconds: globalThis.performance.now() - startedAt,
     verifiedMode: "OFFLINE",
     scannedToken: scannedText.trim(),
   };
+  if (!isRecheck) {
+    void recordVerification(verification, context.lastSyncAtMilliseconds);
+  }
+  return verification;
 }
 
 /** Judges a typed six-digit code against the local cache. */
 export async function verifyTypedCode(
   gateCode: string,
+  isRecheck = false,
 ): Promise<GateVerification | null> {
   const context = await buildVerifierContext();
   if (context === null) {
@@ -135,11 +191,119 @@ export async function verifyTypedCode(
   }
   const startedAt = globalThis.performance.now();
   const result = verifyCode(gateCode, context);
-  return {
+  const verification: GateVerification = {
     result,
     verifyMilliseconds: globalThis.performance.now() - startedAt,
     verifiedMode: "OFFLINE",
     scannedToken: null,
+  };
+  if (!isRecheck) {
+    void recordVerification(verification, context.lastSyncAtMilliseconds);
+  }
+  return verification;
+}
+
+/**
+ * Passes whose verdict has become a fact while its screen was open: the
+ * guard checked the visitor in or logged the denial. Keyed by pass id with
+ * the steady-clock time, so a screen opened later is judged afresh.
+ */
+const settledPassAt = new Map<string, number>();
+
+function markVerdictSettled(verification: GateVerification): void {
+  const passId = verification.result.pass?.id;
+  if (passId !== undefined) {
+    settledPassAt.set(passId, globalThis.performance.now());
+  }
+}
+
+/** A change to any of these can change a verdict (SYSTEM_DESIGN section 7). */
+const VERDICT_TABLES: readonly string[] = [
+  "passes",
+  "tombstones",
+  "units",
+  "signing_keys",
+  "device_keys",
+  "reserved_codes",
+  "watchlist",
+];
+
+/**
+ * Keeps an open verdict honest (SYSTEM_DESIGN section 9, GRD-141): when
+ * the cache changes while the screen is up, the same QR or code is judged
+ * again, and `onDowngrade` receives the new verdict when it is worse — a
+ * pass revoked before "Check in" flips the screen to Deny. Once the guard
+ * has checked the visitor in or logged the denial the entry is a fact and
+ * nothing is re-judged. A verdict the platform gave (`ONLINE`) stands.
+ *
+ * Returns the function that stops watching.
+ */
+export function watchOpenVerdict(
+  verification: GateVerification,
+  onDowngrade: (nextVerification: GateVerification) => void,
+): () => void {
+  const gateDatabase = getGateDatabase();
+  const { result } = verification;
+  const hasSubject =
+    verification.scannedToken !== null || result.codeEntered !== null;
+  if (
+    gateDatabase === null ||
+    !hasSubject ||
+    verification.verifiedMode !== "OFFLINE"
+  ) {
+    return () => undefined;
+  }
+  const startedAt = globalThis.performance.now();
+  let isWatching = true;
+  let isJudging = false;
+
+  async function judgeAgain(): Promise<void> {
+    if (isJudging) {
+      return;
+    }
+    isJudging = true;
+    try {
+      const nextVerification =
+        verification.scannedToken !== null
+          ? await verifyScannedText(verification.scannedToken, true)
+          : result.codeEntered !== null
+            ? await verifyTypedCode(result.codeEntered, true)
+            : null;
+      if (!isWatching || nextVerification === null) {
+        return;
+      }
+      const passIds = [result.pass?.id, nextVerification.result.pass?.id];
+      const isSettled = passIds.some(
+        (passId) =>
+          passId !== undefined &&
+          (settledPassAt.get(passId) ?? Number.NEGATIVE_INFINITY) >= startedAt,
+      );
+      if (
+        !isSettled &&
+        verdictChange(result.verdict, nextVerification.result.verdict) ===
+          "downgrade"
+      ) {
+        isWatching = false;
+        onDowngrade(nextVerification);
+      }
+    } finally {
+      isJudging = false;
+    }
+  }
+
+  const stopListening = gateDatabase.onChange((changedTables) => {
+    if (
+      isWatching &&
+      changedTables.some((changedTable) =>
+        VERDICT_TABLES.includes(changedTable),
+      )
+    ) {
+      void judgeAgain();
+    }
+  });
+  return () => {
+    isWatching = false;
+    stopListening();
   };
 }
 
@@ -394,6 +558,9 @@ export async function checkInVisitor(
   const eventId = await createId();
   const visitId = await createId();
 
+  // From here the entry is the guard's decision: the open verdict is no
+  // longer re-judged when the cache changes.
+  markVerdictSettled(request.verification);
   let checkIn: CheckInResult;
   try {
     checkIn = await gateDatabase.transaction((transaction) =>
@@ -479,6 +646,7 @@ export async function logDenial(
   const isUnknownTypedCode =
     result.pass === null && result.codeEntered !== null;
   const eventId = await createId();
+  markVerdictSettled(verification);
   try {
     const denial = await gateDatabase.transaction((transaction) =>
       recordDenial(transaction, actor, {

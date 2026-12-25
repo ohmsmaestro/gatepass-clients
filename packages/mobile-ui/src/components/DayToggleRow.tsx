@@ -1,10 +1,14 @@
-import { AppText, useTheme } from "@gatepass/mobile-ui";
 import { Pressable, StyleSheet, View } from "react-native";
-import { copy } from "../../../copy/en";
+import { useTheme } from "../theme/ThemeProvider";
+import { AppText } from "./AppText";
 
 interface DayToggleRowProps {
   /** Names the group for screen readers: "Days". */
   accessibilityLabel: string;
+  /** The seven letters drawn on the buttons, Monday first: "M", "T", … */
+  dayLetters: readonly string[];
+  /** The seven full names read by screen readers, Monday first. */
+  dayNames: readonly string[];
   /** Selected days, 1 (Monday) to 7 (Sunday). */
   daysOfWeek: readonly number[];
   onToggleDay: (dayOfWeek: number) => void;
@@ -12,27 +16,28 @@ interface DayToggleRowProps {
 }
 
 /**
- * The seven day buttons "M T W T F S S" of 24: selected days are dark,
- * each button is read by its full day name.
+ * Seven day buttons "M T W T F S S" (tenant 24): any number can be
+ * selected, selected days are dark, each button is read by its full name.
  */
 export function DayToggleRow({
   accessibilityLabel,
+  dayLetters,
+  dayNames,
   daysOfWeek,
   onToggleDay,
   isDisabled = false,
 }: DayToggleRowProps) {
   const theme = useTheme();
-  const staffCopy = copy.staffAndEventPasses.staff;
   return (
     <View accessibilityLabel={accessibilityLabel} style={styles.row}>
-      {staffCopy.dayLetters.map((dayLetter, position) => {
+      {dayLetters.map((dayLetter, position) => {
         const dayOfWeek = position + 1;
         const isSelected = daysOfWeek.includes(dayOfWeek);
         return (
           <Pressable
-            key={staffCopy.dayNames[position]}
+            key={dayNames[position] ?? dayOfWeek}
             accessibilityRole="checkbox"
-            accessibilityLabel={staffCopy.dayNames[position]}
+            accessibilityLabel={dayNames[position]}
             accessibilityState={{ checked: isSelected, disabled: isDisabled }}
             disabled={isDisabled}
             onPress={() => onToggleDay(dayOfWeek)}
@@ -72,5 +77,10 @@ export function DayToggleRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 6 },
-  day: { flex: 1, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  day: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
 });

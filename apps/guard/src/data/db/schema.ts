@@ -30,6 +30,9 @@ export const DEVICE_ORIGIN_TABLES = [
   "timers",
   "sos_alerts",
   "walk_in_requests",
+  "local_log",
+  "metrics",
+  "analytics_events",
 ] as const;
 
 export type SyncedTableName = (typeof SYNCED_TABLES)[number];

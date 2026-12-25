@@ -31,7 +31,12 @@
     "zustand": "^5.0.0",
     "expo-constants": "*",
     "expo-crypto": "*",
-    "expo-notifications": "*"
+    "expo-notifications": "*",
+    "expo-screen-capture": "*",
+    "react-native-mmkv": "*",
+    "react-native-nitro-modules": "*",
+    "@react-native-community/netinfo": "*",
+    "@tanstack/react-query-persist-client": "*"
   },
   "devDependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",
@@ -49,7 +54,12 @@
     "zustand": "^5.1.1",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
-    "expo-notifications": "~58.1.12"
+    "expo-notifications": "~58.1.12",
+    "expo-screen-capture": "~58.0.6",
+    "react-native-mmkv": "^4.3.2",
+    "react-native-nitro-modules": "^0.37.2",
+    "@react-native-community/netinfo": "12.0.1",
+    "@tanstack/react-query-persist-client": "5.108.9"
   },
   "peerDependenciesMeta": {
     "expo-crypto": {
@@ -59,6 +69,21 @@
       "optional": true
     },
     "expo-constants": {
+      "optional": true
+    },
+    "expo-screen-capture": {
+      "optional": true
+    },
+    "react-native-mmkv": {
+      "optional": true
+    },
+    "react-native-nitro-modules": {
+      "optional": true
+    },
+    "@react-native-community/netinfo": {
+      "optional": true
+    },
+    "@tanstack/react-query-persist-client": {
       "optional": true
     }
   }

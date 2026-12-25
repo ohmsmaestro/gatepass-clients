@@ -43,7 +43,7 @@ function timeOutOnlineVerify(): Promise<never> {
       () =>
         reject(
           new AppError({
-            code: "NETWORK_ERROR",
+            code: "NETWORK_TIMEOUT",
             message: "The request took too long.",
           }),
         ),

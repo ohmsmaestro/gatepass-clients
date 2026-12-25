@@ -16,7 +16,7 @@ import {
   resolveLandlordContext,
 } from "../shared/bootstrap/landlordContext";
 import { usePendingNavigationStore } from "../shared/bootstrap/pendingNavigation";
-import { usePushRegistrar } from "../shared/push/push";
+import { usePushRegistrar } from "@gatepass/mobile-shell/native";
 import { AuthStack } from "./AuthStack";
 import { flowScreens, sheetScreens } from "./FlowScreens";
 import { MainTabs } from "./MainTabs";

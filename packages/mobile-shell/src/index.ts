@@ -13,3 +13,4 @@ export * from "./app-lock/app-lock-store";
 export * from "./app-lock/AppLockGate";
 export * from "./push/push-registration";
 export * from "./fonts/use-gatepass-fonts";
+export * from "./states/use-locked-success-screen";

@@ -14,6 +14,10 @@ import { environment } from "../../app/env";
  * /guard/sessions`. Failed calls throw `AppError` with the contract's code.
  */
 const CLIENT_NAME = "guard-app";
+/** Gate phones are Android only (guard ARCHITECTURE, ADR-01). */
+const CLIENT_PLATFORM = "android";
+// Timeouts of guard ARCHITECTURE section 7: 5 s default, 3 s sign-in,
+// 1.5 s verify, 20 s uploads.
 const DEFAULT_TIMEOUT_MILLISECONDS = 5_000;
 /** Sign-in gives the network three seconds before the phone decides alone. */
 const SIGN_IN_TIMEOUT_MILLISECONDS = 3_000;
@@ -23,10 +27,10 @@ const SYNC_PAGE_LIMIT = 500;
 /** The online double-check must not hold the verdict screen (section 7.4). */
 const VERIFY_TIMEOUT_MILLISECONDS = 1_500;
 /** A batch of 100 events on a slow link. */
-const UPLOAD_TIMEOUT_MILLISECONDS = 15_000;
+const UPLOAD_TIMEOUT_MILLISECONDS = 20_000;
 const SOS_TIMEOUT_MILLISECONDS = 4_000;
 /** A photo of about 80 KB on a slow link. */
-const FILE_UPLOAD_TIMEOUT_MILLISECONDS = 30_000;
+const FILE_UPLOAD_TIMEOUT_MILLISECONDS = 20_000;
 const SHIFT_LOG_PAGE_LIMIT = 100;
 
 interface ApiCredentials {
@@ -39,8 +43,18 @@ const credentials: ApiCredentials = { deviceToken: null, guardToken: null };
 type DeviceRevokedListener = () => void;
 type GuardSessionEndedListener = () => void;
 
+/** What the local log keeps of a failed call: never the message or the body. */
+export interface FailedCall {
+  code: string;
+  status: number | null;
+  /** The platform's `traceId` from the error envelope. */
+  traceId: string | null;
+}
+type FailedCallListener = (failedCall: FailedCall) => void;
+
 let onDeviceRevoked: DeviceRevokedListener | null = null;
 let onGuardSessionEnded: GuardSessionEndedListener | null = null;
+let onFailedCall: FailedCallListener | null = null;
 
 export function setDeviceToken(deviceToken: string | null): void {
   credentials.deviceToken = deviceToken;
@@ -78,6 +92,35 @@ export function setGuardSessionEndedListener(
   onGuardSessionEnded = listener;
 }
 
+/**
+ * Every failed call is reported here with its code, status and `traceId`,
+ * for the local log (SYSTEM_DESIGN sections 15 and 21, GRD-116).
+ */
+export function setFailedCallListener(
+  listener: FailedCallListener | null,
+): void {
+  onFailedCall = listener;
+}
+
+function reportFailedCall(thrownValue: unknown): void {
+  if (thrownValue instanceof AppError) {
+    onFailedCall?.({
+      code: thrownValue.code,
+      status: thrownValue.status ?? null,
+      traceId: thrownValue.traceId ?? null,
+    });
+  }
+}
+
+/** Sent with every call: who is calling, which build, which platform. */
+function defaultHeaders(): Record<string, string> {
+  return {
+    "X-Client": CLIENT_NAME,
+    "X-App-Version": environment.appVersion,
+    "X-App-Platform": CLIENT_PLATFORM,
+  };
+}
+
 function createClient(
   tokenKind: "none" | "device" | "guard",
   requestTimeoutMilliseconds: number,
@@ -91,10 +134,7 @@ function createClient(
         : tokenKind === "guard"
           ? credentials.guardToken
           : null,
-    getDefaultHeaders: () => ({
-      "X-Client": CLIENT_NAME,
-      "X-App-Version": environment.appVersion,
-    }),
+    getDefaultHeaders: defaultHeaders,
     onSessionExpired() {
       if (tokenKind === "guard") {
         onGuardSessionEnded?.();
@@ -140,6 +180,7 @@ async function request<Answer>(
     const { data } = await call();
     return data as Answer;
   } catch (thrownValue) {
+    reportFailedCall(thrownValue);
     if (
       thrownValue instanceof AppError &&
       thrownValue.code === "DEVICE_REVOKED"
@@ -263,10 +304,7 @@ export const guardApi = {
             baseUrl: environment.apiUrl,
             requestTimeoutMilliseconds: DEFAULT_TIMEOUT_MILLISECONDS,
             getAccessToken: () => sessionToken,
-            getDefaultHeaders: () => ({
-              "X-Client": CLIENT_NAME,
-              "X-App-Version": environment.appVersion,
-            }),
+            getDefaultHeaders: defaultHeaders,
           });
     return request<Schema<"GuardHandoverResponse">>(() =>
       client.POST("/guard/shift/handover", {
@@ -299,7 +337,12 @@ export const guardApi = {
       return { data };
     };
     if (isLastAttempt) {
-      return (await send()).data as Schema<"GuardEventBatchResponse">;
+      try {
+        return (await send()).data as Schema<"GuardEventBatchResponse">;
+      } catch (thrownValue) {
+        reportFailedCall(thrownValue);
+        throw thrownValue;
+      }
     }
     return request<Schema<"GuardEventBatchResponse">>(send);
   },
@@ -596,14 +639,16 @@ export const guardApi = {
         });
       }
     } catch (thrownValue) {
-      if (thrownValue instanceof AppError) {
-        throw thrownValue;
-      }
-      throw new AppError({
-        code: "NETWORK_ERROR",
-        message: "The file could not be uploaded.",
-        cause: thrownValue,
-      });
+      const uploadError =
+        thrownValue instanceof AppError
+          ? thrownValue
+          : new AppError({
+              code: "NETWORK_ERROR",
+              message: "The file could not be uploaded.",
+              cause: thrownValue,
+            });
+      reportFailedCall(uploadError);
+      throw uploadError;
     } finally {
       clearTimeout(timeout);
     }

@@ -1,6 +1,7 @@
 import {
   setDeviceRevokedListener,
   setDeviceToken,
+  setFailedCallListener,
   setGuardSessionEndedListener,
   setGuardToken,
 } from "../data/api/guardApi";
@@ -17,6 +18,11 @@ import {
 import { refreshLockout } from "../services/session/lockoutService";
 import { startGateEngine } from "../services/engine/gateEngine";
 import { setGuardTokenProvider } from "../services/sync/syncEngine";
+import {
+  installCrashReporting,
+  reportError,
+} from "../services/telemetry/crashReporter";
+import { logFailedCall } from "../services/telemetry/telemetry";
 import { useDeviceStore } from "../state/deviceStore";
 import { useGuardSessionStore } from "../state/guardSessionStore";
 
@@ -30,6 +36,9 @@ import { useGuardSessionStore } from "../state/guardSessionStore";
  * here; the native foreground service joins it once it exists (GRD-122).
  */
 export async function bootstrap(): Promise<void> {
+  installCrashReporting();
+  // The `traceId` of every failed call goes to the local log (GRD-116).
+  setFailedCallListener(logFailedCall);
   setDeviceRevokedListener(() => {
     void wipeRevokedDevice();
   });
@@ -45,7 +54,14 @@ export async function bootstrap(): Promise<void> {
   }
 
   setDeviceToken(deviceSecrets.deviceToken);
-  await openGateDatabaseWithKey(deviceSecrets.databaseKey);
+  try {
+    await openGateDatabaseWithKey(deviceSecrets.databaseKey);
+  } catch (thrownValue) {
+    // A database that cannot be opened or migrated: reported, then the
+    // error screen (guard ARCHITECTURE section 7).
+    reportError(thrownValue, "bootstrap");
+    throw thrownValue;
+  }
   restoreClock({
     offsetMilliseconds: metaRepository.get("clock_offset_ms") ?? 0,
     wasInDoubt: metaRepository.get("clock_doubt") ?? false,

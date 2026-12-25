@@ -1,5 +1,4 @@
-import { AppText } from "@gatepass/mobile-ui";
-import { useIsOnline } from "../connectivity/connectivity";
+import { OfflineWriteNotice as SharedOfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import { copy } from "../copy/en";
 
 /**
@@ -7,27 +6,13 @@ import { copy } from "../copy/en";
  * section 12): a screen disables its primary button with this and shows
  * `<OfflineWriteNotice />` beside it. Nothing is queued for later.
  */
-export function useWritesDisabledOffline(): boolean {
-  return !useIsOnline();
-}
+export { useWritesDisabledOffline } from "@gatepass/mobile-shell/native";
 
 /**
  * "You’re offline. Connect to continue." above a disabled primary button;
- * nothing while the phone is online.
+ * nothing while the phone is online. The notice itself is shared with the
+ * tenant app; this binds the landlord app's words to it.
  */
 export function OfflineWriteNotice() {
-  const isOnline = useIsOnline();
-  if (isOnline) {
-    return null;
-  }
-  return (
-    <AppText
-      variant="meta"
-      tone="secondary"
-      align="center"
-      accessibilityLiveRegion="polite"
-    >
-      {copy.states.offlineWriteHelper}
-    </AppText>
-  );
+  return <SharedOfflineWriteNotice message={copy.states.offlineWriteHelper} />;
 }

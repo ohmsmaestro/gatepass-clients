@@ -1,6 +1,7 @@
 import { ChevronLeftIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import { setScreenTitle } from "@/utils/functions/document-title";
 
 interface PageHeaderProps {
   title: string;
@@ -29,7 +30,7 @@ const PageHeader = ({
   const headingReference = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    document.title = `Gatepass Estate · ${title}`;
+    setScreenTitle(title);
   }, [title]);
 
   useEffect(() => {

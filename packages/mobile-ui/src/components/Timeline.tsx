@@ -1,5 +1,7 @@
-import { AppText, Card, useTheme } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
+import { useTheme } from "../theme/ThemeProvider";
+import { AppText } from "./AppText";
+import { Card } from "./Card";
 
 /** One event of a timeline. */
 export interface TimelineEvent {

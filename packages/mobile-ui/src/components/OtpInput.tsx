@@ -12,6 +12,14 @@ interface OtpInputProps {
   error?: string;
   isDisabled?: boolean;
   autoFocus?: boolean;
+  /** Read for the whole group: "6-digit code". */
+  groupLabel?: string;
+  /** Read for each box: "Digit 3 of 6". */
+  digitLabel?: (digitNumber: number, length: number) => string;
+}
+
+function defaultDigitLabel(digitNumber: number, length: number): string {
+  return `Digit ${digitNumber} of ${length}`;
 }
 
 /**
@@ -26,6 +34,8 @@ export function OtpInput({
   error,
   isDisabled = false,
   autoFocus = false,
+  groupLabel,
+  digitLabel = defaultDigitLabel,
 }: OtpInputProps) {
   const theme = useTheme();
   const hiddenInput = useRef<ComponentRef<typeof TextInput>>(null);
@@ -45,7 +55,8 @@ export function OtpInput({
   return (
     <View style={styles.wrapper}>
       <Pressable
-        accessibilityLabel={`${length}-digit code, ${value.length} of ${length} entered`}
+        accessible={false}
+        accessibilityLabel={groupLabel ?? `${length}-digit code`}
         disabled={isDisabled}
         onPress={() => hiddenInput.current?.focus()}
         style={styles.boxRow}
@@ -56,6 +67,9 @@ export function OtpInput({
           return (
             <View
               key={boxPosition}
+              accessible
+              accessibilityLabel={digitLabel(boxPosition + 1, length)}
+              accessibilityValue={{ text: value[boxPosition] ?? "" }}
               style={[
                 styles.box,
                 {
@@ -73,6 +87,7 @@ export function OtpInput({
               ]}
             >
               <Text
+                importantForAccessibility="no"
                 style={{
                   color: theme.colors.textPrimary,
                   fontFamily: theme.fonts.numeric.semiBold,

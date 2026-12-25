@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { usePushRegistrar } from "../../../shared/push/push";
+import { usePushRegistrar } from "@gatepass/mobile-shell/native";
 
 /**
  * Whether the phone's own settings refuse notifications for Gatepass

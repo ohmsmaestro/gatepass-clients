@@ -25,6 +25,26 @@ function readPushData(notification: Notifications.Notification): {
   };
 }
 
+/**
+ * Whether a push is for someone else: the phone is signed out, or the
+ * push names a landlord profile (`data.landlordProfileId`) that is not the
+ * one the app acts for. Such a push is neither opened nor shown.
+ */
+function isPushForAnotherAccount(data: NotificationData): boolean {
+  const session = useSessionStore.getState();
+  if (session.status === "signedOut" || session.memberships === null) {
+    return true;
+  }
+  const pushedProfileId = data.landlordProfileId;
+  if (typeof pushedProfileId !== "string" || pushedProfileId.length === 0) {
+    return false;
+  }
+  return (
+    resolveLandlordContext(session.memberships)?.landlordProfileId !==
+    pushedProfileId
+  );
+}
+
 /** The last tap delivered: a cold-start tap is reported twice by the OS layer. */
 let lastDeliveredIdentifier: string | null = null;
 
@@ -36,6 +56,14 @@ function deliverPushTap(response: Notifications.NotificationResponse): void {
   }
   lastDeliveredIdentifier = identifier;
   const { notificationType, data } = readPushData(response.notification);
+  // A cold start is still `booting` here; the target waits for the gate,
+  // which shows sign-in when there is no session.
+  if (
+    useSessionStore.getState().status !== "booting" &&
+    isPushForAnotherAccount(data)
+  ) {
+    return;
+  }
   const typedTarget = targetFromNotification(notificationType, data);
   const linkedTarget =
     typedTarget.route === "Notifications" && typeof data.deepLink === "string"
@@ -83,6 +111,9 @@ export function usePushHandling(): void {
     const receivedSubscription = Notifications.addNotificationReceivedListener(
       (notification) => {
         const { notificationType, data } = readPushData(notification);
+        if (isPushForAnotherAccount(data)) {
+          return;
+        }
         if (notificationType === "NEW_DEVICE_SIGNIN") {
           const deviceLabel =
             typeof data.deviceLabel === "string" ? data.deviceLabel : "";

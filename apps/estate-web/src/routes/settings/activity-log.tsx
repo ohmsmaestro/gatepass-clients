@@ -42,6 +42,10 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { lagosDayKey } from "@/utils/functions/format";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["audit"];
 
 const EVERYONE = "";
 const ALL_AREAS = "";
@@ -96,14 +100,19 @@ const SettingsActivityLog = () => {
     : periodStartDay(period);
   const toDay = isCustomRange && isRangeReady ? customTo : "";
 
-  const auditLogRequest = useFetcher(getAuditLogApi, {
-    search: listState.search,
-    actorId,
-    area,
-    from: fromDay,
-    to: toDay,
-    page: listState.page,
-  });
+  const auditLogRequest = useFetcher(
+    getAuditLogApi,
+    {
+      search: listState.search,
+      actorId,
+      area,
+      from: fromDay,
+      to: toDay,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "audit", tags: LIST_CACHE_TAGS },
+  );
   const teamRequest = useFetcher(getTeamApi, {});
 
   const personOptions = useMemo(
@@ -281,8 +290,11 @@ const SettingsActivityLog = () => {
           <>
             <div
               aria-busy={auditLogRequest.isLoading}
-              className={auditLogRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                auditLogRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={auditLogRequest.isLoading} />
               <ActivityLogTable auditRows={auditLog.items} />
             </div>
             <TableFooter>

@@ -102,6 +102,33 @@ export function deriveSyncUiStatus(input: SyncUiInput): SyncUiStatus {
   };
 }
 
+/** A phone that has not synced for this long is wiped if the platform then refuses it. */
+export const UNSYNCED_WIPE_MILLISECONDS = 5 * 24 * 60 * 60_000;
+const HTTP_UNAUTHORISED = 401;
+const HTTP_FORBIDDEN = 403;
+
+/**
+ * The five-day rule (SYSTEM_DESIGN section 3, GRD-FR-006): after five days
+ * without a successful sync, once the network is back, a cycle that the
+ * platform still refuses to authorise ends in a wipe. No signal alone never
+ * wipes, and neither does a phone that has never synced.
+ */
+export function shouldWipeAfterRefusedSync(input: {
+  /** The last successful cycle; `null` = never. */
+  lastSyncAtMilliseconds: number | null;
+  nowMilliseconds: number;
+  /** HTTP status of the call that failed the cycle; `null` = nothing answered. */
+  failureStatus: number | null;
+}): boolean {
+  return (
+    input.lastSyncAtMilliseconds !== null &&
+    (input.failureStatus === HTTP_UNAUTHORISED ||
+      input.failureStatus === HTTP_FORBIDDEN) &&
+    input.nowMilliseconds - input.lastSyncAtMilliseconds >=
+      UNSYNCED_WIPE_MILLISECONDS
+  );
+}
+
 /** The phone's clock is not believed past this difference from the platform's. */
 export const CLOCK_DOUBT_OFFSET_MILLISECONDS = 5 * 60_000;
 

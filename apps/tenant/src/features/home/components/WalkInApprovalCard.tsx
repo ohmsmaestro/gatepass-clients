@@ -9,17 +9,15 @@ import {
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "../../../copy/en";
-import { useWalkInAnswer } from "../../gate/hooks/useWalkInRequest";
 import {
   type WalkInOutcome,
   ANSWERED_ROW_MILLISECONDS,
   announcedSeconds,
   countdownRingFraction,
-} from "../../gate/model/walkInState";
-import {
   outcomeRowMessage,
+  useWalkInAnswer,
   walkInPurposeWords,
-} from "../../gate/model/walkInWords";
+} from "../../gate";
 import type { WalkInRequest } from "../model/homeView";
 
 interface WalkInApprovalCardProps {

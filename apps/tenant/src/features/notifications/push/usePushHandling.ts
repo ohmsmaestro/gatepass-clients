@@ -9,8 +9,8 @@ import {
   afterWalkInAnswered,
 } from "../../../data/invalidate";
 import { queryKeys } from "../../../data/keys";
-import { usePushRegistrar } from "../../../lib/push";
-import { noteGateAccess } from "../../passes/offline/offlinePassCreation";
+import { usePushRegistrar } from "@gatepass/mobile-shell/native";
+import { noteGateAccess } from "../../passes";
 import { handleNotificationResponse } from "./backgroundHandlers";
 import { useForegroundPushStore } from "./foregroundPush";
 import { setUpPushChannelsAndCategories } from "./pushChannels";

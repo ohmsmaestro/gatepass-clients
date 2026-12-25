@@ -1,10 +1,10 @@
 // 134 · Payout account updated (PayoutChanged.dc.html)
 import { formatDayDateAndTime } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { type KeyValueRow, ResultScreen } from "@gatepass/mobile-ui";
 import { useLandlordDestinations } from "../../../navigation/destinations";
 import { useLandlordRoute } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
-import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Shown after the payout account was replaced; it restates the 24-hour

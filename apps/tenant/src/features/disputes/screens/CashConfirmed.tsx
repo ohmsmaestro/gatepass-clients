@@ -1,8 +1,7 @@
 // 45 · Payment confirmed (CashConfirmed.dc.html)
 import { formatDate, formatNaira } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { type KeyValueRow, ResultScreen } from "@gatepass/mobile-ui";
-import { useEffect } from "react";
-import { BackHandler } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -24,14 +23,7 @@ export function CashConfirmed() {
   const confirmedCopy = copy.disputes.cashConfirmed;
   const rentDue = nextRentDue(useRentAfterConfirmation().data);
 
-  useEffect(() => {
-    navigation.setOptions({ gestureEnabled: false });
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, [navigation]);
+  useLockedSuccessScreen();
 
   const summaryRows: KeyValueRow[] = [
     {

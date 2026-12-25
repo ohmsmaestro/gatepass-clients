@@ -49,6 +49,10 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["guards", "devices"];
 
 const ALL_GATES = "";
 const GUARD_TABS: readonly GuardListTab[] = [
@@ -110,12 +114,17 @@ const Guards = () => {
   const refreshGates = gates.refresh;
   useEffect(() => ensureGates(), [ensureGates]);
 
-  const guardsRequest = useFetcher(getGuardsApi, {
-    tab,
-    gateId,
-    search: listState.search,
-    page: listState.page,
-  });
+  const guardsRequest = useFetcher(
+    getGuardsApi,
+    {
+      tab,
+      gateId,
+      search: listState.search,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "guards", tags: LIST_CACHE_TAGS },
+  );
   const { error } = guardsRequest;
   const isNotServed = error?.status === 404;
   // After a failed request the rows on screen belong to an earlier one.
@@ -369,8 +378,11 @@ const Guards = () => {
           <>
             <div
               aria-busy={guardsRequest.isLoading}
-              className={guardsRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                guardsRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={guardsRequest.isLoading} />
               <GuardsTable guardRows={shownList.items} />
             </div>
             <TableFooter>

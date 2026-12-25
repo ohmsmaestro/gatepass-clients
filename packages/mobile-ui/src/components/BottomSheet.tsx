@@ -1,8 +1,10 @@
 import { accentColors } from "@gatepass/tokens";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import {
+  Animated,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,17 +19,27 @@ interface BottomSheetProps {
   onClose: () => void;
   title?: string;
   children: ReactNode;
-  /** When false, tapping the scrim does not close the sheet. */
+  /**
+   * When false, neither a tap on the scrim nor a downward drag closes the
+   * sheet (an action is running).
+   */
   isDismissible?: boolean;
 }
+
+/** A drag further than this, or faster than the velocity below, closes the sheet. */
+const DISMISS_DRAG_DISTANCE = 96;
+const DISMISS_DRAG_VELOCITY = 0.9;
+/** Vertical movement before a touch on the handle counts as a drag. */
+const DRAG_START_DISTANCE = 4;
 
 /**
  * Bottom sheet shell: 50% scrim, white panel with a 28 pt top radius and a
  * grab handle. Use `BottomSheetPanel` directly inside a transparent-modal
  * route; use `BottomSheet` for a sheet owned by one screen's state.
  *
- * M0 shell on the core `Modal`. Drag-to-dismiss and snap points arrive with
- * the `@gorhom/bottom-sheet` implementation behind the same props.
+ * Closes on a scrim tap, on a downward drag of the handle or title and on
+ * the Android back button. Built on the core `Modal`, `Animated` and
+ * `PanResponder`; no gesture library is needed.
  */
 export function BottomSheet({
   isOpen,
@@ -65,6 +77,44 @@ export function BottomSheetPanel({
 }: BottomSheetPanelProps) {
   const theme = useTheme();
   const safeAreaInsets = useSafeAreaInsets();
+  const dragOffset = useRef(new Animated.Value(0)).current;
+  // The responder is built once; it reads the latest props through this.
+  const latest = useRef({ onClose, isDismissible });
+  latest.current = { onClose, isDismissible };
+
+  const dragResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_touchEvent, gesture) =>
+          latest.current.isDismissible &&
+          gesture.dy > DRAG_START_DISTANCE &&
+          Math.abs(gesture.dy) > Math.abs(gesture.dx),
+        onPanResponderMove(_touchEvent, gesture) {
+          dragOffset.setValue(Math.max(0, gesture.dy));
+        },
+        onPanResponderRelease(_touchEvent, gesture) {
+          if (
+            gesture.dy > DISMISS_DRAG_DISTANCE ||
+            gesture.vy > DISMISS_DRAG_VELOCITY
+          ) {
+            latest.current.onClose();
+          }
+          Animated.spring(dragOffset, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+        onPanResponderTerminate() {
+          Animated.spring(dragOffset, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
+        },
+      }),
+    [dragOffset],
+  );
 
   return (
     <KeyboardAvoidingView
@@ -78,8 +128,9 @@ export function BottomSheetPanel({
         onPress={onClose}
         style={[styles.scrim, { backgroundColor: accentColors.scrim }]}
       />
-      <View
+      <Animated.View
         accessibilityViewIsModal
+        onAccessibilityEscape={isDismissible ? onClose : undefined}
         style={[
           styles.panel,
           {
@@ -88,27 +139,32 @@ export function BottomSheetPanel({
             borderTopRightRadius: theme.radii.sheet,
             paddingHorizontal: theme.spacing.flowMargin,
             paddingBottom: Math.max(safeAreaInsets.bottom, 16),
+            transform: [{ translateY: dragOffset }],
           },
         ]}
       >
-        <View
-          style={[styles.handle, { backgroundColor: theme.colors.border }]}
-        />
-        {title ? (
-          <Text
-            accessibilityRole="header"
-            style={{
-              color: theme.colors.textPrimary,
-              fontFamily: theme.fonts.interface.bold,
-              fontSize: theme.fontSizes.section,
-              marginBottom: 12,
-            }}
-          >
-            {title}
-          </Text>
-        ) : null}
+        {/* The handle and the title are the drag zone; the content below
+            keeps its own scrolling and taps. */}
+        <View {...dragResponder.panHandlers} style={styles.dragZone}>
+          <View
+            style={[styles.handle, { backgroundColor: theme.colors.border }]}
+          />
+          {title ? (
+            <Text
+              accessibilityRole="header"
+              style={{
+                color: theme.colors.textPrimary,
+                fontFamily: theme.fonts.interface.bold,
+                fontSize: theme.fontSizes.section,
+                marginBottom: 12,
+              }}
+            >
+              {title}
+            </Text>
+          ) : null}
+        </View>
         {children}
-      </View>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }
@@ -116,7 +172,8 @@ export function BottomSheetPanel({
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: "flex-end" },
   scrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
-  panel: { paddingTop: 10, maxHeight: "88%" },
+  panel: { maxHeight: "88%" },
+  dragZone: { paddingTop: 10 },
   handle: {
     alignSelf: "center",
     width: 40,

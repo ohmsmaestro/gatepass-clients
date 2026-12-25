@@ -2,9 +2,9 @@ import clientRequest from "./client";
 import { type RequestResult, handleRequest } from "./client/request";
 import { IS_DESIGN_PREVIEW, designPreviewResponse } from "./design-preview";
 import type { FileUploadSlot } from "@/api/interfaces/account";
+import type { FileUploadPurpose } from "@/utils/functions/files";
 
-/** What the console may upload: `EstateFileCreateRequest.purpose`. */
-export type FileUploadPurpose = "IMPORT" | "PROFILE_PHOTO";
+export type { FileUploadPurpose };
 
 export interface FileUpload {
   file: File;
@@ -20,6 +20,7 @@ export interface UploadedFile {
 const NOT_ESTATE_SCOPED = { isEstateScoped: false };
 const PREVIEW_FILE_ID = "00000000-0000-4000-8000-0000001a9f01";
 const FULL_PERCENT = 100;
+const FILE_PUT_TIMEOUT_MILLISECONDS = 120_000;
 
 /** A browser may leave a spreadsheet's type empty: the extension decides. */
 function contentTypeOf(file: File): string {
@@ -64,8 +65,9 @@ async function uploadFileApi({
       NOT_ESTATE_SCOPED,
     ).put(uploadSlot.uploadUrl, file, {
       headers: { "Content-Type": contentType, ...uploadSlot.headers },
-      // A large file on a slow line outlasts the default write timeout.
-      timeout: 5 * 60 * 1000,
+      // A file on a slow line outlasts the default write timeout
+      // (estate SYSTEM_DESIGN 14.2: 120 s for a file PUT).
+      timeout: FILE_PUT_TIMEOUT_MILLISECONDS,
       onUploadProgress: (progressEvent) => {
         if (progressEvent.total) {
           onProgress?.(

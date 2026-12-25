@@ -87,6 +87,7 @@ export function AppText({
   return (
     <Text
       accessibilityRole={isHeading ? "header" : undefined}
+      maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
       style={[
         {
           color,

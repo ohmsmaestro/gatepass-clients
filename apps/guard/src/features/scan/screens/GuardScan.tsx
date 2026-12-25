@@ -26,6 +26,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { environment } from "../../../app/env";
 import type { GuardStackNavigation } from "../../../app/navigation/routes";
 import { useLiveQuery } from "../../../data/db/useLiveQuery";
 import { gateCache } from "../../../data/repositories/gateCacheRepository";
@@ -61,7 +62,9 @@ const SCAN_LINE_MILLISECONDS = 1800;
 /** "Can't read it?" appears after this long with no code read. */
 const NO_DECODE_HINT_MILLISECONDS = 8_000;
 /** The same code is not verified twice within this time. */
-const REPEAT_SCAN_MILLISECONDS = 2_500;
+const REPEAT_SCAN_MILLISECONDS = 3_000;
+/** The camera rests after this long without a code read; a tap wakes it. */
+const CAMERA_IDLE_MILLISECONDS = 30_000;
 const SECONDS_PER_MINUTE = 60;
 
 /**
@@ -82,10 +85,8 @@ export function GuardScan() {
   const batteryWarning = useBatteryStore((battery) => battery.warning);
   const nowMilliseconds = useTrustedNow();
   const { counters, insideCount } = useGateCounts();
-  const validPassCount = useLiveQuery(
-    ["passes"],
-    () => gateCache.validPassCount(nowMilliseconds),
-    [nowMilliseconds],
+  const savedPassCount = useLiveQuery(["passes"], () =>
+    gateCache.countSaved(),
   );
   const mostOverstayed = useLiveQuery(
     ["visits_inside"],
@@ -111,6 +112,9 @@ export function GuardScan() {
   const [hasCameraError, setHasCameraError] = useState(false);
   const [hasNoDecodeHint, setHasNoDecodeHint] = useState(false);
   const [simulatedToken, setSimulatedToken] = useState("");
+  const [isCameraPaused, setIsCameraPaused] = useState(false);
+  /** Goes up with every code read, which restarts the idle timer. */
+  const [decodeCount, setDecodeCount] = useState(0);
   const { access } = useCameraAccess();
   const isBusy = useRef(false);
   const lastScan = useRef({ text: "", atMilliseconds: 0 });
@@ -134,6 +138,7 @@ export function GuardScan() {
       }
       isBusy.current = true;
       lastScan.current = { text, atMilliseconds: wallNow };
+      setDecodeCount((currentCount) => currentCount + 1);
       setIsVerifying(true);
       const verification = await verifyScannedText(text);
       setIsVerifying(false);
@@ -169,11 +174,25 @@ export function GuardScan() {
     if (!isFocused) {
       setIsTorchOn(false);
       setHasNoDecodeHint(false);
+      setIsCameraPaused(false);
     }
   }, [isFocused]);
 
-  const isScanning =
+  const canScan =
     mode === "scan" && isFocused && access === "granted" && !hasCameraError;
+  const isScanning = canScan && !isCameraPaused;
+  // Battery (GRD-NFR-008): the camera stops after 30 s without a code read
+  // and starts again when the guard taps the viewfinder.
+  useEffect(() => {
+    if (!isScanning) {
+      return;
+    }
+    const idleTimer = setTimeout(() => {
+      setIsCameraPaused(true);
+      setIsTorchOn(false);
+    }, CAMERA_IDLE_MILLISECONDS);
+    return () => clearTimeout(idleTimer);
+  }, [isScanning, decodeCount]);
   useEffect(() => {
     if (!isScanning) {
       return;
@@ -424,6 +443,22 @@ export function GuardScan() {
                 ) : null}
               </View>
             )}
+            {canScan && isCameraPaused ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={copy.scan.cameraPaused}
+                onPress={() => setIsCameraPaused(false)}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.viewfinderMessage,
+                  { backgroundColor: guardDarkColors.background.card },
+                ]}
+              >
+                <AppText variant="bodySmall" weight="semiBold" align="center">
+                  {copy.scan.cameraPaused}
+                </AppText>
+              </Pressable>
+            ) : null}
             {(["topLeft", "topRight", "bottomLeft", "bottomRight"] as const).map(
               (corner) => (
                 <View
@@ -443,14 +478,14 @@ export function GuardScan() {
               ? copy.scan.cameraError
               : access !== "granted"
                 ? copy.scan.cameraPermissionHelp
-                : hasNoDecodeHint
+                : hasNoDecodeHint && !isCameraPaused
                   ? copy.scan.cannotRead
                   : copy.scan.pointAtQr}
           </AppText>
           <AppText variant="meta" tone="secondary" align="center">
-            {copy.scan.worksOffline(validPassCount)}
+            {copy.scan.worksOffline(savedPassCount)}
           </AppText>
-          {access === "granted" && !hasCameraError ? (
+          {isScanning ? (
             <Pressable
               accessibilityRole="switch"
               accessibilityLabel={
@@ -479,7 +514,7 @@ export function GuardScan() {
               />
             </Pressable>
           ) : null}
-          {__DEV__ ? (
+          {environment.simulateScan ? (
             <View style={styles.simulate}>
               <TextInput
                 accessibilityLabel={copy.scan.simulateScanPlaceholder}
@@ -489,6 +524,7 @@ export function GuardScan() {
                 placeholderTextColor={guardDarkColors.text.tertiary}
                 autoCapitalize="none"
                 autoCorrect={false}
+                maxFontSizeMultiplier={guardDarkSizes.maximumFontSizeMultiplier}
                 style={[
                   styles.simulateField,
                   {

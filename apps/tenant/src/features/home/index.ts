@@ -9,6 +9,9 @@ import { NoHome } from "./screens/NoHome";
 import { UnitSwitcherSheet } from "./screens/UnitSwitcherSheet";
 
 /** Route name → screen, for the routes this feature has built. */
+export { decideWalkIn } from "./api/homeApi";
+export { useHome } from "./hooks/useHome";
+
 export const homeScreens = {
   Home: HomeTab,
   UnitSwitcherSheet,

@@ -22,7 +22,9 @@ const App = () => {
     }
   }, [isAuthenticated]);
 
-  if (status === "booting") {
+  // Switching estate takes the whole console down behind the loader, so
+  // no page, stream or cached answer of the estate before it survives.
+  if (status === "booting" || status === "switchingEstate") {
     return <CircleLoader />;
   }
 

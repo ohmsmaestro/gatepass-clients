@@ -1,5 +1,9 @@
 import type { GatepassApiClient } from "@gatepass/api-client";
-import { type SecureStorageKey, secureStorage } from "@gatepass/mobile-shell";
+import type { SecureStorageKey } from "@gatepass/mobile-shell";
+import {
+  encryptedStore,
+  readMovingFromSecureStorage,
+} from "@gatepass/mobile-shell/native";
 import * as Crypto from "expo-crypto";
 import { create } from "zustand";
 import { copy } from "../../../copy/en";
@@ -36,9 +40,10 @@ import { buildPassToken } from "./passToken";
  * one stays as a red row until the user removes it.
  *
  * Storage: the queue, the reserved codes and the claims are kept in the
- * Keychain / Keystore (`secureStorage`), one queue item per slot, because
- * the app has no encrypted key-value store yet. They are erased with the
- * rest of the secure store on sign-out.
+ * encrypted MMKV `offline` store (ADR-02), one queue item per slot; the
+ * key of the store stays in the Keychain / Keystore. What an earlier
+ * build kept in the Keychain / Keystore itself is moved over on first
+ * read. The store is deleted with the rest of the wipe on sign-out.
  *
  * Not built: the background task that uploads while the app is closed,
  * and the sign-out warning for passes that have not synced (66).
@@ -49,6 +54,10 @@ export const IS_OFFLINE_PASS_CREATION_AVAILABLE = true;
 export const MAXIMUM_WAITING_PASSES = 10;
 /** A phone may sign a pass of at most this long. */
 export const LONGEST_OFFLINE_PASS_HOURS = 24;
+
+/** Queue slots and the signing context live here. */
+const offlineStore = encryptedStore("offline");
+const CONTEXT_KEY = "offlinePassContext" satisfies SecureStorageKey;
 
 const MILLISECONDS_PER_SECOND = 1000;
 const LONGEST_OFFLINE_PASS_MILLISECONDS =
@@ -182,12 +191,12 @@ async function persistQueue(
     QUEUE_SLOTS.map((slot, slotPosition) => {
       const item = items[slotPosition];
       if (item === undefined) {
-        return secureStorage.remove(slot);
+        return offlineStore.remove(slot);
       }
       // An upload in flight is a waiting pass to the next app start.
       const storedItem: OfflinePassQueueItem =
         item.state === "UPLOADING" ? { ...item, state: "WAITING" } : item;
-      return secureStorage.write(slot, JSON.stringify(storedItem));
+      return offlineStore.write(slot, JSON.stringify(storedItem));
     }),
   );
 }
@@ -196,9 +205,9 @@ async function persistContext(
   context: OfflinePassContext | null,
 ): Promise<void> {
   if (context === null) {
-    await secureStorage.remove("offlinePassContext");
+    await offlineStore.remove(CONTEXT_KEY);
   } else {
-    await secureStorage.write("offlinePassContext", JSON.stringify(context));
+    await offlineStore.write(CONTEXT_KEY, JSON.stringify(context));
   }
 }
 
@@ -216,8 +225,10 @@ export async function loadOfflinePasses(): Promise<void> {
     return;
   }
   const [storedContext, ...storedItems] = await Promise.all([
-    secureStorage.read("offlinePassContext"),
-    ...QUEUE_SLOTS.map((slot) => secureStorage.read(slot)),
+    readMovingFromSecureStorage(offlineStore, CONTEXT_KEY, CONTEXT_KEY),
+    ...QUEUE_SLOTS.map((slot) =>
+      readMovingFromSecureStorage(offlineStore, slot, slot),
+    ),
   ]);
   const items = storedItems.map(parseStored).filter(isQueueItem);
   const context = parseStored(storedContext ?? null);

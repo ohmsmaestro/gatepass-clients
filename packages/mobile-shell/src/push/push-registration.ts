@@ -1,10 +1,11 @@
 /**
- * Push registration (stub).
+ * Push registration.
  *
- * The real registrar asks for permission with `expo-notifications`, reads
- * the FCM / APNs device token and registers it with the platform. This
- * stub fixes the interface so sign-in and settings code can be written
- * against it now.
+ * The registrar asks for permission, reads the FCM / APNs device token and
+ * registers it with the platform. The implementation on
+ * `expo-notifications` is `createExpoPushRegistrar`
+ * (`@gatepass/mobile-shell/native`); the stub below stands in where the
+ * native module is absent.
  */
 
 export type PushPermissionStatus = "granted" | "denied" | "undetermined";
@@ -20,7 +21,10 @@ export interface PushRegistrar {
   requestPermission(): Promise<PushPermissionStatus>;
   /** Obtains the device token and registers it with the platform. */
   register(): Promise<PushRegistrationResult>;
-  /** Removes this device's token on sign-out. */
+  /**
+   * Removes this device's registration with the OS and clears the tray;
+   * called before sign-out and account deletion.
+   */
   unregister(): Promise<void>;
 }
 

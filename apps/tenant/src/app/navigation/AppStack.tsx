@@ -3,7 +3,7 @@ import { useToast } from "@gatepass/mobile-ui";
 import type { ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { type ComponentType, useEffect } from "react";
 import { View } from "react-native";
 import {
   useDevicePassKeyRegistration,
@@ -16,6 +16,7 @@ import { usePendingNavigationStore } from "../../state/pendingNavigation";
 import { useSignedInFoundation } from "../useSignedInFoundation";
 import { MainTabs } from "./MainTabs";
 import { replayHeldLinkNow, setLinkServices } from "./deepLinks";
+import { type TenantPermission, RequirePermission } from "./guards";
 import { navigationRef } from "./navigationRef";
 import { screenComponentFor } from "./screen-components";
 
@@ -48,6 +49,59 @@ const NO_SWIPE_BACK_ROUTES: ReadonlySet<string> = new Set([
   "PaymentSuccess",
   "CashConfirmed",
 ]);
+
+/**
+ * Routes a household member may not open (TEN-203, PRD section 13):
+ * tenancy terms, paying rent and disputes belong to the primary tenant;
+ * electricity to the tenant and to members with "Buys power". The tab
+ * screens 31, 34 and 40 and the receipt (41) draw their own member
+ * variants, so they carry no guard. A link or a push that lands on a
+ * guarded route sends the member Home with "You don’t have access".
+ */
+const ROUTE_PERMISSIONS: Readonly<Record<string, TenantPermission>> = {
+  AgreementViewer: "OWNER",
+  TermsChange: "OWNER",
+  TermsAccepted: "OWNER",
+  PayRent: "OWNER",
+  PaymentAuth: "OWNER",
+  TransferPending: "OWNER",
+  UssdPending: "OWNER",
+  PaymentSuccess: "OWNER",
+  PaymentFailed: "OWNER",
+  Dispute: "OWNER",
+  DisputeSent: "OWNER",
+  ConfirmCash: "OWNER",
+  CashConfirmed: "OWNER",
+  Power: "BUY_POWER",
+  PowerPurchase: "BUY_POWER",
+  AddMeter: "BUY_POWER",
+  MeterSwitcherSheet: "BUY_POWER",
+};
+
+const guardedComponents = new Map<string, ComponentType>();
+
+/** The screen of a route, behind `RequirePermission` when the route needs one. */
+function guardedScreenComponentFor(routeName: string): ComponentType {
+  const permission = ROUTE_PERMISSIONS[routeName];
+  if (permission === undefined) {
+    return screenComponentFor(routeName);
+  }
+  const knownComponent = guardedComponents.get(routeName);
+  if (knownComponent !== undefined) {
+    return knownComponent;
+  }
+  const ScreenComponent = screenComponentFor(routeName);
+  function GuardedScreen() {
+    return (
+      <RequirePermission permission={permission as TenantPermission}>
+        <ScreenComponent />
+      </RequirePermission>
+    );
+  }
+  GuardedScreen.displayName = `RequirePermission(${routeName})`;
+  guardedComponents.set(routeName, GuardedScreen);
+  return GuardedScreen;
+}
 
 /** Signed-in app: MainTabs, every pushed screen and the transparent-modal group. */
 export function AppStack() {
@@ -100,7 +154,7 @@ export function AppStack() {
             <Stack.Screen
               key={screen.name}
               name={screen.name}
-              component={screenComponentFor(screen.name)}
+              component={guardedScreenComponentFor(screen.name)}
               options={{
                 gestureEnabled: !NO_SWIPE_BACK_ROUTES.has(screen.name),
               }}
@@ -117,7 +171,7 @@ export function AppStack() {
             <Stack.Screen
               key={screen.name}
               name={screen.name}
-              component={screenComponentFor(screen.name)}
+              component={guardedScreenComponentFor(screen.name)}
             />
           ))}
         </Stack.Group>

@@ -1,15 +1,14 @@
-import { ChevronUpDownIcon } from "@heroicons/react/24/outline";
 import classNames from "classnames";
 import { Link, useLocation } from "react-router-dom";
 import LogoMark from "@/assets/icons/logo-mark";
 import { useNavigationLinks } from "@/components/hooks/use-navigation-links";
 import { useOverlay } from "@/components/hooks/use-overlay";
-import { Avatar } from "@/components/ui/avatar";
 import { CountBadge } from "@/components/ui/count-badge";
 import { LogoutMenu } from "@/components/ui/logout-menu";
 import AuthContext from "@/context/auth-context";
 import LiveCountsContext from "@/context/live-counts-context";
 import { roleLabel } from "@/utils/functions/status";
+import EstateSwitcher from "./estate-switcher";
 import {
   type NavigationLink,
   groupNavigationLinks,
@@ -75,7 +74,6 @@ const SidebarContent = () => {
     (navigationLink) => navigationLink.group === null,
   );
   const fullName = user ? `${user.firstName} ${user.lastName}` : "";
-  const estateName = membership?.name ?? "";
 
   return (
     <div className="flex h-full flex-col">
@@ -87,26 +85,7 @@ const SidebarContent = () => {
       </div>
 
       <div className="px-3">
-        <Link
-          to="/settings/estate"
-          className="flex h-11 items-center gap-2 rounded-md border border-line bg-white px-2 hover:bg-paper-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-        >
-          <Avatar name={estateName} variant="tile" dimension="sm" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-base font-semibold leading-tight text-content">
-              {estateName}
-            </span>
-            {membership?.locality ? (
-              <span className="block truncate text-tiny leading-tight text-content-secondary">
-                {membership.locality}
-              </span>
-            ) : null}
-          </span>
-          <ChevronUpDownIcon
-            className="h-4 w-4 shrink-0 text-content-muted"
-            aria-hidden="true"
-          />
-        </Link>
+        <EstateSwitcher />
       </div>
 
       <nav

@@ -29,7 +29,11 @@ import {
   selectReadyRequests,
   signEventBatch,
 } from "../../domain/events/gateEvents";
-import { planPull, retryDelayMilliseconds } from "../../domain/sync/syncPolicy";
+import {
+  planPull,
+  retryDelayMilliseconds,
+  shouldWipeAfterRefusedSync,
+} from "../../domain/sync/syncPolicy";
 import {
   type HeartbeatLockout,
   buildHeartbeat,
@@ -48,6 +52,7 @@ import { base64ToBytes } from "../crypto/encoding";
 import { uploadPendingMedia } from "../media/mediaService";
 import { readPushToken } from "../notifications/pushToken";
 import { readBattery } from "../telemetry/deviceTelemetry";
+import { recordMetric, trackEvent, writeLog } from "../telemetry/telemetry";
 import {
   type GuardDirectoryApplier,
   applySyncChange,
@@ -104,6 +109,16 @@ let ensureGuardToken: () => Promise<boolean> = async () => hasGuardToken();
 
 export function setGuardTokenProvider(provider: () => Promise<boolean>): void {
   ensureGuardToken = provider;
+}
+
+/**
+ * Set by the gate engine: wipes the phone when the five-day rule applies
+ * (the platform refuses a phone that has not synced for five days).
+ */
+let onSyncRefusedAfterLongSilence: (() => void) | null = null;
+
+export function setLongSilenceWipeHandler(handler: (() => void) | null): void {
+  onSyncRefusedAfterLongSilence = handler;
 }
 
 let cycleInProgress: Promise<SyncCycleResult> | null = null;
@@ -469,7 +484,7 @@ async function sendHeartbeat(): Promise<boolean> {
     batteryLevel: battery.level,
     isCharging: battery.isCharging,
     pendingEvents: gateCache.pendingCount(),
-    cachedPassCount: gateCache.validPassCount(trustedNow()),
+    cachedPassCount: gateCache.countSaved(),
     cursor: metaRepository.get("sync_cursor"),
     deviceNowMilliseconds: Date.now(),
     guardId: session?.guardId ?? null,
@@ -502,6 +517,28 @@ async function sendHeartbeat(): Promise<boolean> {
   }
 }
 
+/**
+ * The last step of the five-day rule. The failed cycle may have been
+ * refused for the guard's session rather than for the phone, so the phone
+ * token is tried on its own; only a refusal of that wipes the phone.
+ */
+async function wipeIfDeviceIsRefused(): Promise<void> {
+  try {
+    await guardApi.listGuards();
+  } catch (thrownValue) {
+    const status = thrownValue instanceof AppError ? thrownValue.status : null;
+    if (status === 401 || status === 403) {
+      writeLog({
+        level: "error",
+        component: "sync",
+        code: "sync.wipe_after_silence",
+        status,
+      });
+      onSyncRefusedAfterLongSilence?.();
+    }
+  }
+}
+
 /** Listeners told after every cycle that reached the platform. */
 const afterSyncListeners = new Set<() => void>();
 
@@ -520,6 +557,10 @@ async function runCycle(): Promise<SyncCycleResult> {
   }
   const deviceStore = useDeviceStore.getState();
   deviceStore.update({ isSyncing: true });
+  const cycleStartedAt = globalThis.performance.now();
+  // Read before the cycle: what counts is how long the phone had been
+  // silent when the platform refused it.
+  const previousSyncAt = metaRepository.get("last_sync_at");
   try {
     await uploadEvents();
     await drainRequests();
@@ -542,6 +583,10 @@ async function runCycle(): Promise<SyncCycleResult> {
     }
     failureCount = 0;
     nextAutomaticAttemptAt = 0;
+    const cycleMilliseconds = globalThis.performance.now() - cycleStartedAt;
+    recordMetric("sync_cycle_ms", cycleMilliseconds);
+    recordMetric("outbox_depth", gateCache.pendingCount());
+    trackEvent("sync_completed", { ms: Math.round(cycleMilliseconds) });
     deviceStore.update({
       isSyncing: false,
       connectivity: "online",
@@ -571,6 +616,25 @@ async function runCycle(): Promise<SyncCycleResult> {
       connectivity: isOffline ? "offline" : "online",
       isClockInDoubt: isClockInDoubt(),
     });
+    const failureCode =
+      thrownValue instanceof AppError ? thrownValue.code : "UNKNOWN_ERROR";
+    if (!isOffline) {
+      // No signal is the ordinary state of a gate; only a refusal is logged.
+      recordMetric("sync_failures", 1);
+      writeLog({ level: "warning", component: "sync", code: "sync.failed" });
+      trackEvent("sync_failed", { error: failureCode });
+    }
+    if (
+      shouldWipeAfterRefusedSync({
+        lastSyncAtMilliseconds:
+          previousSyncAt === null ? null : Date.parse(previousSyncAt),
+        nowMilliseconds: trustedNow(),
+        failureStatus:
+          thrownValue instanceof AppError ? (thrownValue.status ?? null) : null,
+      })
+    ) {
+      void wipeIfDeviceIsRefused();
+    }
     return isOffline ? "offline" : "failed";
   }
 }

@@ -7,8 +7,7 @@ import {
   formatTime,
 } from "@gatepass/core";
 import type { StatusTone } from "@gatepass/tokens";
-import type { ReceiptCardRow } from "../../../shared/components/ReceiptCard";
-import type { TimelineEvent } from "../../../shared/components/Timeline";
+import type { PaymentReceiptRow, TimelineEvent } from "@gatepass/mobile-ui";
 import { copy } from "../../../shared/copy/en";
 
 export type Receipt = Schema<"LandlordReceipt">;
@@ -21,7 +20,7 @@ export interface ReceiptPresentation {
   amountKobo: number;
   /** "From Ifeoma Nwosu". */
   payerLine: string;
-  rows: ReceiptCardRow[];
+  rows: PaymentReceiptRow[];
   /** Newest first. */
   timeline: TimelineEvent[];
   /** The dispute to open from "Report", when one is open. */
@@ -76,7 +75,7 @@ export function presentReceipt(
   now: Date = new Date(),
 ): ReceiptPresentation {
   const isSettled = receipt.settlement.status === "PAID_OUT";
-  const rows: ReceiptCardRow[] = [
+  const rows: PaymentReceiptRow[] = [
     {
       label: copy.s129.reference,
       value: receipt.reference,

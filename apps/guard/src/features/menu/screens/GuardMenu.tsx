@@ -6,6 +6,8 @@ import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { GuardStackNavigation } from "../../../app/navigation/routes";
+import { useLiveQuery } from "../../../data/db/useLiveQuery";
+import { guardRepository } from "../../../data/repositories/guardRepository";
 import { copy } from "../../../i18n/en";
 import {
   useSyncStatus,
@@ -25,6 +27,7 @@ import { templateNameOf } from "../model/shiftRoster";
 
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
+const MILLISECONDS_PER_DAY = 24 * MINUTES_PER_HOUR * MILLISECONDS_PER_MINUTE;
 
 /** The guard, the shift so far, and the ways out of the scanner. */
 export function GuardMenu() {
@@ -46,6 +49,22 @@ export function GuardMenu() {
           (Date.parse(session.rosteredEnd) - nowMilliseconds) /
             MILLISECONDS_PER_MINUTE,
         );
+  // "Last changed 3 weeks ago", from the cached `pin_set_at` (GRD-173).
+  const pinSetAt = useLiveQuery(
+    ["guards"],
+    () =>
+      session === null ? null : guardRepository.pinSetAt(session.guardId),
+    [session?.guardId],
+  );
+  const pinSetAtMilliseconds =
+    pinSetAt === null ? Number.NaN : Date.parse(pinSetAt);
+  const pinChangedLine = Number.isNaN(pinSetAtMilliseconds)
+    ? copy.menu.changePinDetail
+    : copy.menu.pinLastChanged(
+        Math.floor(
+          (nowMilliseconds - pinSetAtMilliseconds) / MILLISECONDS_PER_DAY,
+        ),
+      );
   const syncTime =
     syncStatus.lastSyncAtMilliseconds === null
       ? null
@@ -162,7 +181,7 @@ export function GuardMenu() {
             <Icon name="lock" size={20} color={iconRowToneColor("grey")} />
           }
           title={copy.menu.changePin}
-          subtitle={copy.menu.changePinDetail}
+          subtitle={pinChangedLine}
           onPress={() => navigation.navigate("GuardChangePin")}
         />
         <IconRow

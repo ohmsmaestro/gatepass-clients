@@ -1,6 +1,6 @@
 import { signOut, useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { unregisterPush } from "../../notifications/push/pushRegistration";
+import { unregisterPush } from "../../notifications";
 
 /**
  * Signs out and erases the session. `forgetAccount` is the lock screen's

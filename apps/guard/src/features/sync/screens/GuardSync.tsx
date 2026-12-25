@@ -45,8 +45,8 @@ export function GuardSync() {
   const nowMilliseconds = useTrustedNow();
   const [isRequesting, setIsRequesting] = useState(false);
   const validPassCount = useLiveQuery(
-    ["passes"],
-    () => gateCache.validPassCount(nowMilliseconds),
+    ["passes", "units"],
+    () => gateCache.countValid(nowMilliseconds),
     [nowMilliseconds],
   );
   const waitingLines = useLiveQuery(["outbox_events", "outbox_requests"], () =>

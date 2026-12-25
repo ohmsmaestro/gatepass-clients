@@ -6,6 +6,7 @@ import {
 import type { ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect } from "react";
+import { StyleSheet, View } from "react-native";
 import { guardRouteRegistry } from "../../navigation/route-registry";
 import { useDeviceStore } from "../../state/deviceStore";
 import { useGuardSessionStore } from "../../state/guardSessionStore";
@@ -21,6 +22,7 @@ import { screenComponentFor } from "./screen-components";
 import { SetupStack } from "./SetupStack";
 import { ShiftStack } from "./ShiftStack";
 import { SignInStack } from "./SignInStack";
+import { useIdleReturnToScanner } from "./useIdleReturn";
 import { useActiveSosAlertId, useIncomingSosRouting } from "./useSosRouting";
 
 const Stack = createNativeStackNavigator<ParamListBase>();
@@ -86,36 +88,51 @@ export function RootNavigator() {
 function SessionNavigator() {
   const appState = useGuardAppState();
   useIncomingSosRouting();
+  const noteTouch = useIdleReturnToScanner(appState === "onShift");
   if (appState === null) {
     return null;
   }
   const target = guardAppStateTargets[appState];
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false, animation: "fade" }}>
-      {target.stack === "SetupStack" ? (
-        <Stack.Screen name="SetupStack" component={SetupStack} />
-      ) : null}
-      {target.stack === "SignInStack" ? (
-        <Stack.Screen
-          name="SignInStack"
-          component={SignInStack}
-          // Only read when the stack mounts: inside it the screens move
-          // between sign-in, lock and briefing themselves.
-          initialParams={{ initialRouteName: target.initialRoute }}
-        />
-      ) : null}
-      {target.stack === "ShiftStack" ? (
-        <Stack.Screen
-          name="ShiftStack"
-          component={ShiftStack}
-          // Only read when the stack mounts: 93 over 74 for an open alert.
-          initialParams={{ initialRouteName: target.initialRoute }}
-        />
-      ) : null}
-      {globalModalElements()}
-    </Stack.Navigator>
+    // Sees every touch on its way down, to know the guard is there; it
+    // never takes one.
+    <View
+      style={styles.fill}
+      onStartShouldSetResponderCapture={() => {
+        noteTouch();
+        return false;
+      }}
+    >
+      <Stack.Navigator
+        screenOptions={{ headerShown: false, animation: "fade" }}
+      >
+        {target.stack === "SetupStack" ? (
+          <Stack.Screen name="SetupStack" component={SetupStack} />
+        ) : null}
+        {target.stack === "SignInStack" ? (
+          <Stack.Screen
+            name="SignInStack"
+            component={SignInStack}
+            // Only read when the stack mounts: inside it the screens move
+            // between sign-in, lock and briefing themselves.
+            initialParams={{ initialRouteName: target.initialRoute }}
+          />
+        ) : null}
+        {target.stack === "ShiftStack" ? (
+          <Stack.Screen
+            name="ShiftStack"
+            component={ShiftStack}
+            // Only read when the stack mounts: 93 over 74 for an open alert.
+            initialParams={{ initialRouteName: target.initialRoute }}
+          />
+        ) : null}
+        {globalModalElements()}
+      </Stack.Navigator>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });
 
 function DesignPreviewNavigator() {
   const appState = useGuardAppState();

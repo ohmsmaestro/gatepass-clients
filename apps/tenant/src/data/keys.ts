@@ -4,6 +4,8 @@
  * tenancy id is part of every tenancy-scoped key, so switching homes never
  * shows another home's data. Keys never hold a gate code or a pass token.
  */
+import type { QueryKey } from "@tanstack/react-query";
+
 export type PassListTab = "ACTIVE" | "UPCOMING" | "PAST";
 
 export const queryKeys = {
@@ -174,3 +176,57 @@ export const staleTimes = {
   privacyExport: 5 * 60_000,
   appConfig: 60 * 60_000,
 } as const;
+
+/**
+ * The tenancy-scoped keys that are written to the persisted cache
+ * (SYSTEM_DESIGN section 10, column "Persisted"), by the segment after the
+ * tenancy id. Everything else stays in memory: live or short-lived answers
+ * (arrivals, walk-in requests, payments under way, quotes), money that
+ * must be fresh (rent options, wallet), and file URLs, which expire.
+ */
+const PERSISTED_TENANCY_SEGMENTS: ReadonlySet<string> = new Set([
+  "home",
+  "estate",
+  "pass-options",
+  "passes",
+  "pass",
+  "visits",
+  "notifications",
+  "tenancy",
+  "bills",
+  "payment-history",
+  "receipt",
+  "meters",
+  "power-purchases",
+  "power-purchase",
+  "household",
+  "help",
+  "support",
+]);
+
+/** Session-level keys that are persisted: `me` and the list of homes. */
+const PERSISTED_SESSION_SEGMENTS: ReadonlySet<string> = new Set([
+  "me",
+  "tenancies",
+]);
+
+/**
+ * The allow-list of the persisted query cache (TEN-105). Legal documents
+ * are public and kept; nothing else outside the session is.
+ */
+export function shouldPersistQueryKey(queryKey: QueryKey): boolean {
+  const [scope, segment, tenancyId, tenancySegment] = queryKey;
+  if (scope === "public") {
+    return segment === "legal";
+  }
+  if (scope !== "session" || typeof segment !== "string") {
+    return false;
+  }
+  if (segment === "tenancy" && typeof tenancyId === "string") {
+    return (
+      typeof tenancySegment === "string" &&
+      PERSISTED_TENANCY_SEGMENTS.has(tenancySegment)
+    );
+  }
+  return PERSISTED_SESSION_SEGMENTS.has(segment);
+}

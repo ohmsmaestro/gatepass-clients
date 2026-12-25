@@ -1,10 +1,12 @@
-import { Suspense, useCallback, useRef, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { useEmergencyTitle } from "@/components/hooks/use-emergency-title";
 import GlobalSearch from "@/components/shell/global-search";
 import NotificationsPanel from "@/components/shell/notifications-panel";
 import SessionExpiredDialog from "@/components/shell/session-expired-dialog";
 import SignOutDialog from "@/components/shell/sign-out-dialog";
 import { PageLoader } from "@/components/ui/page-loader";
+import { track } from "@/utils/functions/track";
 import Header from "./header";
 import MinWidthNotice from "./min-width-notice";
 import MobileNavigation from "./mobile-navigation";
@@ -29,6 +31,22 @@ const Root = () => {
   );
 
   const mainReference = useRef<HTMLElement>(null);
+
+  useEmergencyTitle();
+
+  // `page_viewed` on every route change and overlay change (`?panel=`,
+  // `?modal=`, `?drawer=`); only the overlay's name is sent, never an id.
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    const searchParameters = new URLSearchParams(search);
+    track("page_viewed", {
+      overlay:
+        searchParameters.get("panel") ??
+        searchParameters.get("modal") ??
+        searchParameters.get("drawer") ??
+        undefined,
+    });
+  }, [pathname, search]);
 
   return (
     <>

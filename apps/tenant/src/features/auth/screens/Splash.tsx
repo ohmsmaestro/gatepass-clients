@@ -13,12 +13,14 @@ const MINIMUM_VISIBLE_MILLISECONDS = 600;
 /**
  * Shown from cold start until the session is restored. It routes without a
  * tap: the root navigator swaps to sign-in, onboarding or the main app (under
- * the lock screen) when the session status leaves `booting`. A tap only
- * skips the minimum display time.
+ * the lock screen) when the session status leaves `booting`. A tap
+ * ("Continue") forces the same routing at once: it skips the minimum
+ * display time and stops waiting for the platform, so a returning user
+ * goes on with the session kept on the phone.
  */
 export function Splash() {
   const apiClient = useApiClient();
-  const skipMinimumWait = useRef<(() => void) | null>(null);
+  const continueNow = useRef<(() => void) | null>(null);
   const hasStarted = useRef(false);
 
   useEffect(() => {
@@ -26,18 +28,28 @@ export function Splash() {
       return;
     }
     hasStarted.current = true;
-    const minimumVisible = new Promise<void>((resolve) => {
-      skipMinimumWait.current = resolve;
-      setTimeout(resolve, MINIMUM_VISIBLE_MILLISECONDS);
+    const continueRequested = new Promise<void>((resolve) => {
+      continueNow.current = resolve;
     });
-    void bootstrap(apiClient, tenantNeedsOnboarding, minimumVisible);
+    const minimumVisible = Promise.race([
+      continueRequested,
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, MINIMUM_VISIBLE_MILLISECONDS);
+      }),
+    ]);
+    void bootstrap(
+      apiClient,
+      tenantNeedsOnboarding,
+      minimumVisible,
+      continueRequested,
+    );
   }, [apiClient]);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={copy.splash.continueLabel}
-      onPress={() => skipMinimumWait.current?.()}
+      onPress={() => continueNow.current?.()}
       style={styles.fill}
     >
       <SplashArt />

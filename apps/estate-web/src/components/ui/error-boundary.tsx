@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reportThrownError } from "@/utils/functions/error-tracking";
 import PageError from "./page-error";
 
 interface ErrorBoundaryProps {
@@ -24,6 +25,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 
   componentDidCatch(error: unknown, errorInformation: ErrorInfo) {
+    reportThrownError(error, "boundary");
     if (import.meta.env.DEV) {
       console.error("The console failed to draw", error, errorInformation);
     }

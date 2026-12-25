@@ -3,11 +3,13 @@ import {
   AppText,
   Button,
   HeaderBar,
+  PaymentReceiptCard,
   Screen,
   SkeletonBlock,
   SkeletonGroup,
   SkeletonKeyValueCard,
   SkeletonListCard,
+  Timeline,
   useTheme,
   useToast,
 } from "@gatepass/mobile-ui";
@@ -28,8 +30,6 @@ import { useLandlordRoute } from "../../../navigation/types";
 import { useCan } from "../../../shared/access/can";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { environment } from "../../../shared/bootstrap/env";
-import { ReceiptCard } from "../../../shared/components/ReceiptCard";
-import { Timeline } from "../../../shared/components/Timeline";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
@@ -143,7 +143,7 @@ export function ReceiptScreen() {
               dataUpdatedAt={receiptQuery.dataUpdatedAt}
               onRetryPress={refresh}
             />
-            <ReceiptCard
+            <PaymentReceiptCard
               label={presentation.label}
               pill={presentation.pill}
               amountKobo={presentation.amountKobo}

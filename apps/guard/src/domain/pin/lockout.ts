@@ -4,8 +4,8 @@
  * Three tries per phone, not per guard. The lock lasts `60 s × 2^level`,
  * capped at 15 minutes; the level rises with each lock and resets on a
  * correct PIN. The deadline is kept twice, on the monotonic clock and on the
- * wall clock, so that changing the phone's time can lengthen a lock but
- * never shorten it.
+ * wall clock, with the clocks as they were when it was last persisted, so
+ * that changing the phone's time can lengthen a lock but never shorten it.
  */
 export const MAXIMUM_PIN_TRIES = 3;
 const BASE_LOCK_SECONDS = 60;
@@ -145,9 +145,15 @@ export interface ResolvedLockout {
 /**
  * Works out how much of a lock is left now, and the state to persist.
  *
- * Same boot: the monotonic deadline decides. After a reboot the monotonic
- * clock has restarted, so the wall deadline decides; if the wall clock has
- * moved back since it was last persisted, the whole lock starts again.
+ * Same run of the monotonic clock: the monotonic deadline decides, so a
+ * changed wall clock does nothing. After a restart or a reboot the
+ * monotonic clock has started again and only the wall clock could say how
+ * long the phone was off — and the wall clock can be set forward by hand.
+ * So the time the app was not running is not counted: the lock resumes
+ * with what was left when it was last persisted, and starts again in full
+ * when the wall clock has moved back since then. Tampering can lengthen a
+ * lock, never shorten it (GRD-135); the cost is bounded by the lock itself,
+ * 15 minutes at most.
  */
 export function resolveLockout(
   lockoutState: LockoutState,
@@ -158,18 +164,22 @@ export function resolveLockout(
     return { lockoutState, remainingMilliseconds: 0 };
   }
 
-  const isSameBoot =
+  const fullLockMilliseconds =
+    activeLock.durationSeconds * MILLISECONDS_PER_SECOND;
+  const isSameRun =
     clock.elapsedMilliseconds >= activeLock.persistedElapsedMilliseconds;
   let remainingMilliseconds: number;
-  if (isSameBoot) {
+  if (isSameRun) {
     remainingMilliseconds =
       activeLock.untilElapsedMilliseconds - clock.elapsedMilliseconds;
   } else if (clock.wallMilliseconds < activeLock.persistedWallMilliseconds) {
-    remainingMilliseconds =
-      activeLock.durationSeconds * MILLISECONDS_PER_SECOND;
+    remainingMilliseconds = fullLockMilliseconds;
   } else {
-    remainingMilliseconds =
-      activeLock.untilWallMilliseconds - clock.wallMilliseconds;
+    remainingMilliseconds = Math.min(
+      activeLock.untilElapsedMilliseconds -
+        activeLock.persistedElapsedMilliseconds,
+      fullLockMilliseconds,
+    );
   }
 
   if (remainingMilliseconds <= 0) {

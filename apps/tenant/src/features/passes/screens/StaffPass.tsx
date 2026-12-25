@@ -7,12 +7,14 @@ import {
   parseDayKey,
 } from "@gatepass/core";
 import { useSubmissionKey } from "@gatepass/mobile-shell";
+import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import {
   AppText,
   Banner,
   Button,
   ChipGroup,
   ConfirmSheet,
+  DayToggleRow,
   ErrorState,
   Footnote,
   HeaderBar,
@@ -44,8 +46,7 @@ import { useIsOnline } from "../../../lib/connectivity";
 import { toAppError } from "../../../lib/errors";
 import type { PhotoSource } from "../../../lib/upload";
 // The hook file, not the feature index (an import cycle through the screens).
-import { useTenancy } from "../../tenancy/hooks/useTenancy";
-import { DayToggleRow } from "../components/DayToggleRow";
+import { useTenancy } from "../../tenancy";
 import {
   StaffPhotoTile,
   staffPhotoProblemMessage,
@@ -193,6 +194,8 @@ function ScheduleCard({
       </AppText>
       <DayToggleRow
         accessibilityLabel={staffCopy.daysLabel}
+        dayLetters={staffCopy.dayLetters}
+        dayNames={staffCopy.dayNames}
         daysOfWeek={values.daysOfWeek}
         onToggleDay={(dayOfWeek) =>
           onChangeValues({
@@ -756,11 +759,7 @@ function CreateStaffPass({ initialName, initialNote }: CreateStaffPassProps) {
     <Screen
       footer={
         <View style={styles.footer}>
-          {!isOnline ? (
-            <AppText variant="meta" tone="secondary" align="center">
-              {copy.common.needsInternet}
-            </AppText>
-          ) : null}
+          <OfflineWriteNotice message={copy.common.needsInternet} />
           <Button
             label={staffCopy.create}
             isLoading={createPass.isPending}

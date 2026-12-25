@@ -1,5 +1,6 @@
 // 50 · Personal details (EditProfile.dc.html)
 import { useSessionStore } from "@gatepass/mobile-shell";
+import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import {
   AppText,
   Banner,
@@ -166,11 +167,7 @@ export function EditProfile() {
     <Screen
       footer={
         <View style={styles.footer}>
-          {!isOnline ? (
-            <AppText variant="meta" tone="secondary" align="center">
-              {copy.common.needsInternet}
-            </AppText>
-          ) : null}
+          <OfflineWriteNotice message={copy.common.needsInternet} />
           <Button
             label={editCopy.saveChanges}
             isLoading={updateProfile.isPending}

@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import type { GuardStackNavigation } from "../../../app/navigation/routes";
 import { goToSignIn } from "../../../app/navigation/transitions";
+import { useLiveQuery } from "../../../data/db/useLiveQuery";
 import { gateCache } from "../../../data/repositories/gateCacheRepository";
 import { handoverRepository } from "../../../data/repositories/handoverRepository";
 import { copy } from "../../../i18n/en";
@@ -24,6 +25,10 @@ import {
   beginShift,
   signOutGuard,
 } from "../../../services/session/guardSession";
+import {
+  useSyncStatus,
+  useTrustedNow,
+} from "../../../services/sync/useSyncStatus";
 import { useDeviceStore } from "../../../state/deviceStore";
 import { useGuardSessionStore } from "../../../state/guardSessionStore";
 import { Eyebrow } from "../../../ui/Eyebrow";
@@ -63,14 +68,19 @@ export function GuardShiftStart() {
   const session = useGuardSessionStore((store) => store.session);
   const estate = useDeviceStore((device) => device.estate);
   const deviceGate = useDeviceStore((device) => device.gate);
-  const lastSyncAt = useDeviceStore((device) => device.lastSyncAt);
+  const syncStatus = useSyncStatus();
+  const nowMilliseconds = useTrustedNow();
+  const cachedValidPassCount = useLiveQuery(
+    ["passes", "units"],
+    () => gateCache.countValid(nowMilliseconds),
+    [nowMilliseconds],
+  );
   const briefingQuery = useShiftBriefing(session?.guardId ?? null);
   const [isBeginning, setIsBeginning] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
 
   const briefing = briefingQuery.data ?? null;
   const isLoading = briefingQuery.isPending && session !== null;
-  const isOffline = !isLoading && briefing === null;
 
   const cachedHandover = useMemo(
     () => (deviceGate ? handoverRepository.latestForGate(deviceGate.id) : null),
@@ -181,11 +191,14 @@ export function GuardShiftStart() {
       handover.visitorsInside > 0 ||
       handover.incidents > 0);
 
-  const syncedAt = briefing?.cache.lastSyncAt ?? lastSyncAt;
-  const syncedTime = syncedAt ? formatTime(syncedAt) : null;
-  const validPassCount = briefing?.cache.validPasses ?? null;
-  const isPassListReady =
-    briefing !== null && briefing.cache.lastSyncAt !== null;
+  // The same status as the chips on 70, 74, 88 and 95 (GRD-172); the count
+  // is the platform's when it answered, else the phone's own.
+  const syncedTime =
+    syncStatus.lastSyncAtMilliseconds === null
+      ? null
+      : formatTime(syncStatus.lastSyncAtMilliseconds);
+  const validPassCount = briefing?.cache.validPasses ?? cachedValidPassCount;
+  const isPassListReady = syncStatus.kind === "synced";
 
   return (
     <Screen contentStyle={styles.content}>
@@ -427,9 +440,9 @@ export function GuardShiftStart() {
                   label={
                     isPassListReady
                       ? copy.shiftStart.ready
-                      : isOffline
-                        ? copy.shiftStart.offline
-                        : copy.shiftStart.syncing
+                      : syncStatus.kind === "syncing"
+                        ? copy.shiftStart.syncing
+                        : copy.shiftStart.offline
                   }
                 />
               }

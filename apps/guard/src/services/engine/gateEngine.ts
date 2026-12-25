@@ -1,6 +1,7 @@
 import { Image } from "react-native";
 import { gateDesk } from "../../data/repositories/gateDeskRepository";
 import { copy } from "../../i18n/en";
+import { startClockWatch, stopClockWatch } from "../clock/clockWatch";
 import { trustedNow } from "../clock/trustedClock";
 import { prepareLocalNotifications } from "../notifications/localNotifications";
 import { startPushMessages, stopPushMessages } from "../realtime/pushMessages";
@@ -11,11 +12,17 @@ import {
 } from "../realtime/realtimeService";
 import { checkForClosedShift } from "../session/forcedSignOut";
 import { resumeSos } from "../sos/sosService";
-import { onSynced, startSyncEngine, stopSyncEngine } from "../sync/syncEngine";
+import {
+  onSynced,
+  setLongSilenceWipeHandler,
+  startSyncEngine,
+  stopSyncEngine,
+} from "../sync/syncEngine";
 import {
   startBatteryWatch,
   stopBatteryWatch,
 } from "../telemetry/deviceTelemetry";
+import { applyUpdateIfAllowed } from "../updates/otaUpdates";
 import {
   rebuildVisitTimers,
   startVisitTimers,
@@ -50,16 +57,21 @@ function prefetchStaffPhotos(): void {
 /** Safe to call again. `onDeviceRevoked` runs when realtime or push says so. */
 export function startGateEngine(onDeviceRevoked: () => void): void {
   setDeviceRevokedHandler(onDeviceRevoked);
+  // Five days without a sync and the platform still refuses the phone.
+  setLongSilenceWipeHandler(onDeviceRevoked);
   void prepareLocalNotifications({
     alarms: copy.timers.channelName,
     emergency: copy.sosIncoming.channelName,
   });
   startBatteryWatch();
+  startClockWatch();
   startVisitTimers();
   unsubscribeFromSync ??= onSynced(() => {
     void rebuildVisitTimers();
     prefetchStaffPhotos();
     void checkForClosedShift();
+    // Between shifts, or at night on a phone left alone (ADR-13).
+    void applyUpdateIfAllowed();
   });
   resumeSos();
   startSyncEngine();
@@ -71,6 +83,7 @@ export function stopGateEngine(): void {
   stopRealtime();
   stopPushMessages();
   stopVisitTimers();
+  stopClockWatch();
   stopBatteryWatch();
   unsubscribeFromSync?.();
   unsubscribeFromSync = null;

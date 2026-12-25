@@ -1,5 +1,6 @@
 // 102 · Landlord password reset (LandlordResetDone.dc.html)
 import { formatDayDateAndTime, formatRelativeDayAndTime } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
 import { useState } from "react";
 import {
@@ -7,7 +8,6 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { copy } from "../../../shared/copy/en";
-import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 const PAYOUT_HOLD_MILLISECONDS = 24 * 60 * 60 * 1000;
 

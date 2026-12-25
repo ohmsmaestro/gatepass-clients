@@ -7,14 +7,30 @@ import {
   openLiveFeedApi,
 } from "@/api/live-feed";
 import { getNavigationCountsApi } from "@/api/overview";
+import { track } from "@/utils/functions/track";
 import AuthContext from "./auth-context";
+import CacheContext from "./cache-context";
 
 /**
  * `off`: no stream (design preview, a role that may not read it, or a
  * platform that does not serve it). `live`: connected, or down for less
  * than five seconds. `reconnecting`: down for longer; pages say so.
+ * `offline`: the browser has no network; the stream waits for it.
  */
-export type RealtimeConnection = "off" | "live" | "reconnecting";
+export type RealtimeConnection = "off" | "live" | "reconnecting" | "offline";
+
+/**
+ * What may have changed while the stream was down: invalidated in the
+ * cache after every reconnect (estate SYSTEM_DESIGN section 8, EST-016).
+ */
+const RESYNC_TAGS = [
+  "gate",
+  "incidents",
+  "devices",
+  "counts",
+  "overview",
+  "notifications",
+];
 
 export type LiveEventListener = (liveFeedEvent: LiveFeedEvent) => void;
 
@@ -22,7 +38,12 @@ export type LiveEventListener = (liveFeedEvent: LiveFeedEvent) => void;
 const RETRY_DELAYS_SECONDS = [1, 2, 5, 10, 30];
 /** A random share of the wait is added so tabs do not retry in step. */
 const RETRY_JITTER_SHARE = 0.3;
-/** The server's heartbeat is every 20 s; two missed means a dead stream. */
+/**
+ * The server's heartbeat on this stream is every 20 s
+ * (`gatepass.realtime.heartbeat-interval`); two missed means a dead
+ * stream. The 25 s of EST-016 was written for the 10 s STOMP heartbeat
+ * and would drop a healthy stream on one late heartbeat here.
+ */
 const STALL_MILLISECONDS = 45_000;
 /** How long a drop stays unmentioned (estate PRD 6.4). */
 const RECONNECTING_NOTICE_MILLISECONDS = 5_000;
@@ -49,6 +70,7 @@ function retryDelayMilliseconds(attemptNumber: number): number {
  */
 function useRealtimeState() {
   const { membership } = AuthContext.useContainer();
+  const { invalidate } = CacheContext.useContainer();
   const activeEstateId = membership?.estateId;
   const [connection, setConnection] = useState<RealtimeConnection>("off");
   const eventListeners = useRef(new Set<LiveEventListener>());
@@ -87,7 +109,8 @@ function useRealtimeState() {
       window.clearTimeout(stallTimer);
       if (noticeTimer === undefined) {
         noticeTimer = window.setTimeout(() => {
-          if (!isClosed) {
+          // While the browser is offline the state is `offline`.
+          if (!isClosed && navigator.onLine) {
             setConnection("reconnecting");
           }
         }, RECONNECTING_NOTICE_MILLISECONDS);
@@ -154,6 +177,7 @@ function useRealtimeState() {
           setConnection("live");
           watchForStall();
           if (hasBeenOpen) {
+            invalidate(...RESYNC_TAGS);
             for (const notifyResync of resyncListeners.current) {
               notifyResync();
             }
@@ -184,11 +208,18 @@ function useRealtimeState() {
       }
       attemptNumber = 0;
       window.clearTimeout(retryTimer);
+      // Back online but not connected yet: the stream has been down a while.
+      setConnection((currentConnection) =>
+        currentConnection === "offline" ? "reconnecting" : currentConnection,
+      );
       void connect();
     }
 
     function handleOffline() {
       abortController?.abort();
+      window.clearTimeout(noticeTimer);
+      noticeTimer = undefined;
+      setConnection("offline");
     }
 
     window.addEventListener("online", reconnectNow);
@@ -202,7 +233,11 @@ function useRealtimeState() {
       window.removeEventListener("online", reconnectNow);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [activeEstateId]);
+  }, [activeEstateId, invalidate]);
+
+  useEffect(() => {
+    track("realtime_state_changed", { state: connection, transport: "sse" });
+  }, [connection]);
 
   /** Hears every event of the stream until the returned function is called. */
   const subscribe = useCallback((listener: LiveEventListener) => {

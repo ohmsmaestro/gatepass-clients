@@ -9,11 +9,10 @@ import {
   Screen,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useOnboardingProgress } from "../../../app/onboardingProgress";
 import { copy } from "../../../copy/en";
-import { usePushRegistrar } from "../../../lib/push";
+import { usePushPermissionRequest } from "@gatepass/mobile-shell/native";
 
 const SAMPLE_NOTIFICATIONS: readonly {
   icon: IconName;
@@ -38,22 +37,13 @@ const SAMPLE_NOTIFICATIONS: readonly {
  */
 export function NotifPermission() {
   const theme = useTheme();
-  const pushRegistrar = usePushRegistrar();
+  const { isAsking, requestPushPermission } = usePushPermissionRequest();
   const { continueOnboarding } = useOnboardingProgress();
-  const [isAsking, setIsAsking] = useState(false);
 
   async function handleAllowPress() {
-    setIsAsking(true);
-    try {
-      const permissionStatus = await pushRegistrar.requestPermission();
-      if (permissionStatus === "granted") {
-        // Registered in the background; a failure is retried on next launch.
-        void pushRegistrar.register();
-      }
-    } catch {
-      // A failed prompt must not block set-up.
-    }
-    setIsAsking(false);
+    // The token is registered in the background when permission is given;
+    // a failed prompt must not block set-up.
+    await requestPushPermission();
     continueOnboarding();
   }
 

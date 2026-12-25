@@ -1,3 +1,4 @@
+import { analytics } from "../../../shared/analytics/analytics";
 import type { Schema } from "@gatepass/api-client";
 import type { IconName } from "@gatepass/mobile-ui";
 
@@ -40,25 +41,24 @@ export function needsYouPresentation(
 
 /**
  * Says that the platform sent a "Needs you" kind this version does not
- * know (TICKETS LND-145). There is no analytics or crash reporter in this
- * build (LND-116), so this is the one place to connect it later; until
- * then it only warns in a development build.
+ * know (TICKETS LND-145): one analytics event per kind, by its name
+ * only, and a warning in a development build.
  */
 export function reportUnknownNeedsYouKinds(
   items: readonly NeedsYouItem[],
 ): void {
-  if (!__DEV__) {
-    return;
-  }
   const unknownKinds = new Set(
     items
       .filter((item) => needsYouPresentation(item) === null)
       .map((item): string => item.type),
   );
   for (const unknownKind of unknownKinds) {
-    console.warn(
-      `Dashboard: "Needs you" kind "${unknownKind}" is not known to this version and was skipped.`,
-    );
+    analytics.track("lnd_needs_you_unknown_kind", { type: unknownKind });
+    if (__DEV__) {
+      console.warn(
+        `Dashboard: "Needs you" kind "${unknownKind}" is not known to this version and was skipped.`,
+      );
+    }
   }
 }
 

@@ -15,6 +15,7 @@ import {
   checkInVisitor,
   doubleCheckOnline,
   logDenial,
+  watchOpenVerdict,
 } from "../../../services/gate/gateService";
 import { useDeviceStore } from "../../../state/deviceStore";
 
@@ -26,7 +27,8 @@ interface VerdictRoute {
 
 /**
  * What every verdict screen starts from: the verdict it was opened with,
- * the way back to the scanner, the screen kept awake, and the online
+ * the way back to the scanner, the screen kept awake, the re-check when the
+ * cache changes under an open verdict, and the online
  * double-check of section 7.4, which replaces the screen once when the
  * platform answers Allow for something this phone could not confirm.
  *
@@ -73,6 +75,20 @@ export function useVerdict() {
     return () => {
       isCurrent = false;
     };
+  }, [verification, navigation]);
+
+  // A cache change while the verdict is open: a pass revoked before
+  // "Check in" flips the screen to its Deny (SYSTEM_DESIGN section 9).
+  useEffect(() => {
+    if (verification === null) {
+      return undefined;
+    }
+    return watchOpenVerdict(verification, (worseVerification) => {
+      isSuperseded.current = true;
+      navigation.replace(worseVerification.result.screen, {
+        verification: worseVerification,
+      });
+    });
   }, [verification, navigation]);
 
   /** Opens another verdict screen in place of this one with the same verdict. */

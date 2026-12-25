@@ -39,8 +39,11 @@ import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { TextButton, TextLink } from "@/components/ui/text-link";
 import LiveCountsContext from "@/context/live-counts-context";
+import { track } from "@/utils/functions/track";
 import {
   NOTIFICATION_TABS,
+  isNotificationInTab,
+  notificationFromEvent,
   notificationGroupsOf,
   notificationPath,
   notificationTimeText,
@@ -50,11 +53,14 @@ const PANEL_VALUE = "notifications";
 const PREFERENCES_PATH = "/settings/notifications";
 const SKELETON_ROWS = 6;
 
-/**
- * The live feed has no event for a new notification; `counts.updated` is
- * sent whenever the unread count moves, so it stands in for one.
- */
+/** A badge count moved: the inbox may have changed too, so it is re-read. */
 const INBOX_EVENTS: readonly LiveFeedEventType[] = ["counts.updated"];
+/** The member's own inbox grew: the event carries the new row. */
+const NEW_NOTIFICATION_EVENTS: readonly LiveFeedEventType[] = [
+  "notification.created",
+];
+/** Cache tag of the inbox (estate SYSTEM_DESIGN section 11). */
+const INBOX_TAGS: readonly string[] = ["notifications"];
 
 type TileIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -140,7 +146,9 @@ const NotificationRow = ({
  * opening a row are shown at once and undone if the platform refuses
  * them. A row leads to the page its notification names and closes the
  * panel. While the platform has no inbox (404) the panel says so instead
- * of failing.
+ * of failing. While the panel is open a new notification
+ * (`notification.created` on the live feed) is put on top of the list as
+ * it arrives.
  */
 const NotificationsPanel = () => {
   const navigate = useNavigate();
@@ -154,6 +162,10 @@ const NotificationsPanel = () => {
     ConsoleNotification[]
   >([]);
   const [laterCursor, setLaterCursor] = useState<string | null | undefined>();
+  /** Rows that arrived on the live feed since the first page was read. */
+  const [liveNotifications, setLiveNotifications] = useState<
+    ConsoleNotification[]
+  >([]);
   /** Rows shown as read before the platform has confirmed it. */
   const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
   const [isAllRead, setIsAllRead] = useState(false);
@@ -162,6 +174,7 @@ const NotificationsPanel = () => {
     getFirstPageApi,
     { category: isOpen ? category : "" },
     ["category"],
+    { tags: INBOX_TAGS },
   );
   const laterPageRequest = useRequest(getNotificationsApi);
   const markAllRequest = useRequest(markAllNotificationsReadApi);
@@ -172,6 +185,7 @@ const NotificationsPanel = () => {
   // A fresh first page replaces everything read after the one before it.
   useEffect(() => {
     setLaterNotifications([]);
+    setLiveNotifications([]);
     setLaterCursor(undefined);
     setReadIds(new Set());
     setIsAllRead(false);
@@ -186,10 +200,62 @@ const NotificationsPanel = () => {
   useTopic(INBOX_EVENTS, rereadWhenOpen);
   useResync(rereadWhenOpen);
 
-  const notifications = useMemo(
-    () => (error ? [] : [...(firstPage?.items ?? []), ...laterNotifications]),
-    [error, firstPage, laterNotifications],
-  );
+  useTopic(NEW_NOTIFICATION_EVENTS, (liveFeedEvent) => {
+    if (!isOpen || isNotServed || error || !firstPage) {
+      return;
+    }
+    const newNotification = notificationFromEvent(liveFeedEvent.data);
+    if (!newNotification) {
+      // A payload that cannot be read is answered by reading the inbox.
+      rereadWhenOpen();
+      return;
+    }
+    if (!isNotificationInTab(newNotification, category)) {
+      return;
+    }
+    setLiveNotifications((currentNotifications) =>
+      currentNotifications.some(
+        (notification) => notification.id === newNotification.id,
+      )
+        ? currentNotifications
+        : [newNotification, ...currentNotifications],
+    );
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      track("notifications_opened");
+    }
+  }, [isOpen]);
+
+  const notifications = useMemo(() => {
+    if (error) {
+      return [];
+    }
+    const pageNotifications = [
+      ...(firstPage?.items ?? []),
+      ...laterNotifications,
+    ];
+    const pageIds = new Set(
+      pageNotifications.map((notification) => notification.id),
+    );
+    // Newest first: what arrived live sits above what was read as a page.
+    return [
+      ...liveNotifications.filter(
+        (notification) => !pageIds.has(notification.id),
+      ),
+      ...pageNotifications,
+    ];
+  }, [error, firstPage, laterNotifications, liveNotifications]);
+  /** Unread rows that arrived live and are not in the page's own count. */
+  const liveUnreadCount = useMemo(() => {
+    const pageIds = new Set(
+      (firstPage?.items ?? []).map((notification) => notification.id),
+    );
+    return liveNotifications.filter(
+      (notification) => !notification.readAt && !pageIds.has(notification.id),
+    ).length;
+  }, [firstPage, liveNotifications]);
   const notificationGroups = useMemo(
     () => notificationGroupsOf(notifications),
     [notifications],
@@ -209,7 +275,7 @@ const NotificationsPanel = () => {
       ? unreadNotifications
       : isAllRead
         ? 0
-        : Math.max(firstPage.unread - locallyReadCount, 0);
+        : Math.max(firstPage.unread + liveUnreadCount - locallyReadCount, 0);
   const unreadByCategory = firstPage?.unreadByCategory;
 
   const tabs = NOTIFICATION_TABS.map((notificationTab) => {
@@ -241,6 +307,7 @@ const NotificationsPanel = () => {
       );
       return;
     }
+    track("notifications_marked_read", { category });
     refreshLiveCounts();
   }
 
@@ -263,6 +330,10 @@ const NotificationsPanel = () => {
 
   function openNotification(notification: ConsoleNotification) {
     void markRead(notification);
+    track("notification_opened", {
+      category: notification.category,
+      type: notification.type,
+    });
     const path = notificationPath(notification);
     if (path) {
       // The new address has no `panel`, so the drawer closes with it.
@@ -317,6 +388,7 @@ const NotificationsPanel = () => {
     if (notifications.length === 0) {
       return (
         <EmptyState
+          icon={BellIcon}
           title="You’re all caught up"
           description={
             category === "ALL"

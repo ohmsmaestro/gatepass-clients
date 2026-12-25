@@ -184,7 +184,7 @@ function handleConnected(): void {
  */
 export function startRealtime(): void {
   const deviceId = metaRepository.get("device_id");
-  const url = realtimeUrl(environment.apiUrl);
+  const url = environment.wsUrl ?? realtimeUrl(environment.apiUrl);
   if (
     connection !== null ||
     deviceId === null ||

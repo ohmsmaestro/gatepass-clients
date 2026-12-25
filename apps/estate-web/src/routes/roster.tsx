@@ -72,6 +72,7 @@ import {
   weekRangeLabel,
   weekStartOf,
 } from "@/utils/functions/roster";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
 
 type RosterView = "WEEK" | "MONTH";
 
@@ -479,8 +480,11 @@ const Roster = () => {
           <>
             <div
               aria-busy={rosterRequest.isLoading}
-              className={rosterRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                rosterRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={rosterRequest.isLoading} />
               <RosterGrid
                 rosterRows={rosterRows}
                 weekDays={weekDays}

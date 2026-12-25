@@ -1,15 +1,11 @@
-import {
-  AppText,
-  MoneyText,
-  StatusPill,
-  ThemeProvider,
-  useTheme,
-} from "@gatepass/mobile-ui";
-import type { StatusTone } from "@gatepass/tokens";
 import { StyleSheet, View } from "react-native";
+import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
+import { AppText } from "./AppText";
+import { MoneyText } from "./MoneyText";
+import { StatusPill, type StatusPillTone } from "./StatusPill";
 
 /** One label / value row under the dark top of a receipt card. */
-export interface ReceiptCardRow {
+export interface PaymentReceiptRow {
   label: string;
   value: string;
   /** Draws the value in Space Grotesk: references and money. */
@@ -18,28 +14,29 @@ export interface ReceiptCardRow {
   isSelectable?: boolean;
 }
 
-interface ReceiptCardProps {
+interface PaymentReceiptCardProps {
   /** What was paid for: "Rent · 2027 · Flat 2". */
   label: string;
   /** Settlement state: "✓ Settled" in lime, "Settles 16 Dec" in amber. */
-  pill: { label: string; tone: StatusTone | "lime" };
+  pill: { label: string; tone: StatusPillTone };
   amountKobo: number;
   /** "From Ifeoma Nwosu". */
   payerLine: string;
-  rows: readonly ReceiptCardRow[];
+  rows: readonly PaymentReceiptRow[];
 }
 
 /**
- * The receipt of one payment (129): a night-green top with what was paid,
- * its state, the amount and the payer, over white label / value rows.
+ * The receipt of one payment received (landlord 129): a night-green top
+ * with what was paid, its state, the amount and the payer, over white
+ * label / value rows. The tenant's own receipts (38, 41) are `ReceiptCard`.
  */
-export function ReceiptCard({
+export function PaymentReceiptCard({
   label,
   pill,
   amountKobo,
   payerLine,
   rows,
-}: ReceiptCardProps) {
+}: PaymentReceiptCardProps) {
   const theme = useTheme();
   return (
     <View
@@ -53,7 +50,7 @@ export function ReceiptCard({
       ]}
     >
       <ThemeProvider scheme="brand">
-        <ReceiptCardTop
+        <PaymentReceiptTop
           label={label}
           pill={pill}
           amountKobo={amountKobo}
@@ -100,15 +97,15 @@ export function ReceiptCard({
   );
 }
 
-type ReceiptCardTopProps = Omit<ReceiptCardProps, "rows">;
+type PaymentReceiptTopProps = Omit<PaymentReceiptCardProps, "rows">;
 
 /** Drawn in the `brand` scheme, so its text is light on night green. */
-function ReceiptCardTop({
+function PaymentReceiptTop({
   label,
   pill,
   amountKobo,
   payerLine,
-}: ReceiptCardTopProps) {
+}: PaymentReceiptTopProps) {
   const theme = useTheme();
   return (
     <View

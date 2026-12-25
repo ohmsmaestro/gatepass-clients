@@ -1,6 +1,12 @@
 const KOBO_PER_NAIRA = 100;
 const NAIRA_SIGN = "₦";
 const MINUS_SIGN = "−";
+const PLUS_SIGN = "+";
+
+interface FormatNairaOptions {
+  /** Money coming in is written with a plus: `+₦1,800,000`. Zero has no sign. */
+  signed?: boolean;
+}
 
 function groupThousands(wholeNumber: number): string {
   return String(wholeNumber).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -9,17 +15,23 @@ function groupThousands(wholeNumber: number): string {
 /**
  * Formats integer kobo as naira: `180000000` → `₦1,800,000`.
  * Kobo are shown only when they are not zero: `150050` → `₦1,500.50`.
+ * A negative amount carries a minus (`−₦75,000`); with `{ signed: true }`
+ * a positive one carries a plus (`+₦1,800,000`).
  * Grouping is done by hand so the output is identical on Hermes, V8 and
  * JavaScriptCore.
  */
-export function formatNaira(amountKobo: number): string {
+export function formatNaira(
+  amountKobo: number,
+  { signed = false }: FormatNairaOptions = {},
+): string {
   if (!Number.isFinite(amountKobo)) {
     return `${NAIRA_SIGN}0`;
   }
   const roundedKobo = Math.round(Math.abs(amountKobo));
   const wholeNaira = Math.floor(roundedKobo / KOBO_PER_NAIRA);
   const remainingKobo = roundedKobo % KOBO_PER_NAIRA;
-  const sign = amountKobo < 0 && roundedKobo > 0 ? MINUS_SIGN : "";
+  const positiveSign = signed && roundedKobo > 0 ? PLUS_SIGN : "";
+  const sign = amountKobo < 0 && roundedKobo > 0 ? MINUS_SIGN : positiveSign;
   const koboText =
     remainingKobo === 0 ? "" : `.${String(remainingKobo).padStart(2, "0")}`;
   return `${sign}${NAIRA_SIGN}${groupThousands(wholeNaira)}${koboText}`;

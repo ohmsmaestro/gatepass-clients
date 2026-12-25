@@ -38,3 +38,16 @@ export async function readDeviceInfo(): Promise<DeviceInfo> {
     appVersion: Constants.expoConfig?.version ?? UNKNOWN_APP_VERSION,
   };
 }
+
+/**
+ * The headers that tell the platform which build and which install is
+ * calling: `X-App-Version`, `X-App-Platform` and `X-Install-Id`. Pass the
+ * function to `ApiProvider` as (part of) `getAdditionalHeaders`.
+ */
+export async function readClientHeaders(): Promise<Record<string, string>> {
+  return {
+    "X-App-Version": Constants.expoConfig?.version ?? UNKNOWN_APP_VERSION,
+    "X-App-Platform": Platform.OS === "ios" ? "IOS" : "ANDROID",
+    "X-Install-Id": await readInstallId(),
+  };
+}

@@ -10,6 +10,7 @@ import {
   useAppLockStore,
 } from "../app-lock/app-lock-store";
 import { useDevicePreferencesStore } from "../storage/device-preferences";
+import { secureStorage } from "../storage/secure-storage";
 import {
   type SessionAccount,
   type SessionStatus,
@@ -92,12 +93,66 @@ export function createSessionRefresher({
   };
 }
 
-/** Clears the session, the lock state and nothing on the platform. */
+/**
+ * Clears the session, the lock state and nothing on the platform.
+ *
+ * `revokeLater` is for a sign-out without internet: the refresh token is
+ * set aside (Keychain / Keystore) so `sendPendingSessionRevocation` can
+ * end the platform's copy of the session on the next start with a
+ * connection. Everything else is wiped at once.
+ */
 export async function endSessionLocally(options?: {
   notice?: "sessionExpired";
+  revokeLater?: boolean;
 }): Promise<void> {
+  const refreshTokenToRevoke = options?.revokeLater
+    ? await useSessionStore.getState().readRefreshToken()
+    : null;
   useAppLockStore.getState().send({ type: "sessionEnded" });
   await useSessionStore.getState().endSession(options);
+  if (refreshTokenToRevoke !== null) {
+    await secureStorage
+      .write("pendingSessionRevocation", refreshTokenToRevoke)
+      .catch(() => undefined);
+  }
+}
+
+/**
+ * Ends, on the platform, a session that was signed out without internet:
+ * exchanges the refresh token that was set aside for an access token and
+ * calls `POST /auth/logout` with it, which also drops the push token.
+ * The token is forgotten once the platform answered, whatever it said (a
+ * rejected token means the session is already over). A transport failure
+ * keeps it for the next try. Call at start-up and on reconnect.
+ */
+export async function sendPendingSessionRevocation({
+  baseUrl,
+  clientName,
+}: Pick<SessionRefresherOptions, "baseUrl" | "clientName">): Promise<void> {
+  const refreshToken = await secureStorage.read("pendingSessionRevocation");
+  if (refreshToken === null) {
+    return;
+  }
+  const revocationClient = createGatepassApiClient({
+    baseUrl,
+    getDefaultHeaders: () => ({ "X-Client": clientName }),
+  });
+  try {
+    const { data: tokenPair } = await revocationClient.POST(
+      "/auth/token/refresh",
+      { body: { refreshToken } },
+    );
+    if (tokenPair) {
+      await revocationClient.POST("/auth/logout", {
+        headers: { Authorization: `Bearer ${tokenPair.accessToken}` },
+      });
+    }
+  } catch (thrownValue) {
+    if (thrownValue instanceof AppError && thrownValue.isNetworkError) {
+      return;
+    }
+  }
+  await secureStorage.remove("pendingSessionRevocation");
 }
 
 function rejectAfter(timeoutMilliseconds: number): Promise<never> {
@@ -106,7 +161,7 @@ function rejectAfter(timeoutMilliseconds: number): Promise<never> {
       () =>
         reject(
           new AppError({
-            code: "NETWORK_ERROR",
+            code: "NETWORK_TIMEOUT",
             message: "The request took too long.",
           }),
         ),
@@ -147,6 +202,13 @@ interface RestoreSessionOptions {
    * not changed before that, so the splash never flashes by.
    */
   minimumVisible?: Promise<void>;
+  /**
+   * Resolves when the user taps the splash screen ("Continue"): start-up
+   * stops waiting for the platform and carries on with the stored account,
+   * as it would after the five seconds. Without a stored account there is
+   * nothing to continue with, so the wait goes on.
+   */
+  continueRequested?: Promise<void>;
 }
 
 /**
@@ -162,6 +224,7 @@ export async function restoreSession({
   refreshAccessToken,
   needsOnboarding,
   minimumVisible,
+  continueRequested,
 }: RestoreSessionOptions): Promise<SessionStatus> {
   const session = useSessionStore.getState();
   await useDevicePreferencesStore.getState().hydrate();
@@ -188,6 +251,9 @@ export async function restoreSession({
         return currentAccount ?? storedAccount;
       })(),
       rejectAfter(RESTORE_TIMEOUT_MILLISECONDS),
+      ...(continueRequested !== undefined && storedAccount !== null
+        ? [continueRequested.then(() => storedAccount)]
+        : []),
     ]);
   } catch {
     // Offline, slow or a server fault: carry on with the stored account.

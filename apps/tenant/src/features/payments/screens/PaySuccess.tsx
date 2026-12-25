@@ -1,5 +1,6 @@
 // 38 · Rent paid receipt (PaySuccess.dc.html)
 import { formatDate, formatNaira, formatTime } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import {
   AppText,
   Banner,
@@ -19,7 +20,7 @@ import {
 import { QrCode } from "@gatepass/mobile-ui/qr";
 import { coreColors } from "@gatepass/tokens";
 import { useEffect } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -51,13 +52,7 @@ export function PaySuccess() {
   const receipt = receiptQuery.data;
   const receiptActions = useReceiptActions(receipt);
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, []);
+  useLockedSuccessScreen();
 
   const status = intent?.status;
   useEffect(() => {

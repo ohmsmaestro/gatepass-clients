@@ -1,4 +1,8 @@
-import { secureStorage, useSessionStore } from "@gatepass/mobile-shell";
+import { useSessionStore } from "@gatepass/mobile-shell";
+import {
+  encryptedStore,
+  readMovingFromSecureStorage,
+} from "@gatepass/mobile-shell/native";
 import { create } from "zustand";
 
 /** How a payment is made (`TenantCreatePaymentRequest.method`). */
@@ -100,10 +104,13 @@ function readStoredState(storedText: string | null): StoredMoneyState {
  * "Payment in progress" banner on Home and Bills reopens the right screen.
  * Also the last payment method and the waitlist note.
  *
- * Kept in the Keychain / Keystore with the account's other small values
- * (the architecture places them in the encrypted MMKV `session` store,
- * which the app does not have yet); erased on sign-out with the rest.
+ * Kept in the encrypted MMKV `session` store (ADR-02); what an earlier
+ * build kept in the Keychain / Keystore is moved over on first read.
+ * Deleted on sign-out with the rest of the wipe.
  */
+const sessionStore = encryptedStore("session");
+const MONEY_STATE_KEY = "tenantMoneyState";
+
 export const useMoneyStateStore = create<MoneyState>()((setState, getState) => {
   function persist(changes: Partial<StoredMoneyState>): void {
     setState(changes);
@@ -115,8 +122,8 @@ export const useMoneyStateStore = create<MoneyState>()((setState, getState) => {
       lastUssdBank: currentState.lastUssdBank,
       hasJoinedWaitlist: currentState.hasJoinedWaitlist,
     };
-    void secureStorage
-      .write("tenantMoneyState", JSON.stringify(storedState))
+    void sessionStore
+      .write(MONEY_STATE_KEY, JSON.stringify(storedState))
       .catch(() => undefined);
   }
 
@@ -135,7 +142,11 @@ export const useMoneyStateStore = create<MoneyState>()((setState, getState) => {
       }
       let storedText: string | null = null;
       try {
-        storedText = await secureStorage.read("tenantMoneyState");
+        storedText = await readMovingFromSecureStorage(
+          sessionStore,
+          MONEY_STATE_KEY,
+          MONEY_STATE_KEY,
+        );
       } catch {
         // Unreadable storage: start with nothing pending.
       }
@@ -176,7 +187,7 @@ export const useMoneyStateStore = create<MoneyState>()((setState, getState) => {
   };
 });
 
-// Sign-out erases the stored copy (secure storage `clear`); the copy in
+// Sign-out deletes the stored copy (the storage wipe); the copy in
 // memory goes with it, so the next account starts clean.
 useSessionStore.subscribe((session) => {
   if (session.status === "signedOut" && useMoneyStateStore.getState().isHydrated) {

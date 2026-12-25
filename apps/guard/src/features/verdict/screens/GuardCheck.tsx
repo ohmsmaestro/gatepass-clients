@@ -3,7 +3,6 @@ import { firstNameOf, formatGateCode, formatTime } from "@gatepass/core";
 import { Icon } from "@gatepass/mobile-ui";
 import { guardDarkColors } from "@gatepass/tokens";
 import { useEffect, useRef, useState } from "react";
-import { guardApi, hasGuardToken } from "../../../data/api/guardApi";
 import type { VerificationResult } from "../../../domain/verifier/verifier";
 import { copy } from "../../../i18n/en";
 import { hostCallOf } from "../model/callContext";
@@ -23,6 +22,7 @@ import {
   VerdictScreen,
   VisitorCard,
 } from "../../../ui/verdict/VerdictLayout";
+import { askHostToAllowEarly, canAskHostOnline } from "../hooks/useAskHost";
 import {
   useCheckIn,
   useDenialLog,
@@ -165,7 +165,7 @@ export function GuardCheck() {
     pass !== null &&
     pass.isCached &&
     isOnline &&
-    hasGuardToken();
+    canAskHostOnline();
   /** The guard may let the visitor in here on their own judgment. */
   const canLetInHere =
     pass !== null &&
@@ -176,9 +176,7 @@ export function GuardCheck() {
       return;
     }
     setAskState("asking");
-    try {
-      await guardApi.askHost(passId, "ALLOW_EARLY");
-    } catch {
+    if (!(await askHostToAllowEarly(passId))) {
       // The ask did not reach the platform: the guard calls instead.
       setAskState("noAnswer");
     }

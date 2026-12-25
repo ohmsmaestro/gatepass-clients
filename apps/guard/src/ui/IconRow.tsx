@@ -13,13 +13,16 @@ interface IconRowProps {
   subtitle?: string;
   /** A pill at the right edge. */
   trailing?: ReactNode;
-  /** Makes the row a button and draws a chevron. */
+  /** Makes the row a button and draws a chevron; without it the row cannot be tapped. */
   onPress?: () => void;
+  /** Draws the row at half opacity: something that is over or not available. */
+  isDimmed?: boolean;
   /** Draws a hairline above the row: every row of a list but the first. */
   hasDivider?: boolean;
 }
 
 const ICON_TILE_EDGE = 40;
+const DIMMED_OPACITY = 0.5;
 
 const TONE_COLORS: Record<IconRowTone, { background: string; icon: string }> = {
   green: {
@@ -47,7 +50,9 @@ export function iconRowToneColor(tone: IconRowTone): string {
 
 /**
  * Icon tile, title, subtitle and an optional pill or chevron: the list-card
- * row of 67 (lookup result), 73 (handover, pass list) and the menus.
+ * row of 67 (lookup result), 73 (handover, pass list) and the menus. The
+ * variants are a pill (`trailing`), a chevron (`onPress`), dimmed
+ * (`isDimmed`) and non-tappable (no `onPress`).
  */
 export function IconRow({
   icon,
@@ -56,6 +61,7 @@ export function IconRow({
   subtitle,
   trailing,
   onPress,
+  isDimmed = false,
   hasDivider = false,
 }: IconRowProps) {
   const theme = useTheme();
@@ -95,6 +101,7 @@ export function IconRow({
   const rowStyle = [
     styles.row,
     { minHeight: guardDarkSizes.minimumHit },
+    isDimmed ? { opacity: DIMMED_OPACITY } : null,
     hasDivider
       ? { borderTopWidth: 1, borderTopColor: guardDarkColors.border.subtle }
       : null,

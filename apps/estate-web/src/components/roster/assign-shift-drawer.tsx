@@ -53,6 +53,7 @@ import {
   gatePhonePhrase,
   slotSummary,
 } from "@/utils/functions/roster";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
 
 const FORM_ID = "assign-shift-form";
 const MINUTES_PER_DAY = 24 * 60;
@@ -447,8 +448,11 @@ const AssignShiftDrawer = ({
           ) : (
             <div
               aria-busy={candidatesRequest.isLoading}
-              className={candidatesRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                candidatesRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={candidatesRequest.isLoading} />
               <RadioCardGroup
                 label="Who’s free"
                 value={formik.values.guardId}

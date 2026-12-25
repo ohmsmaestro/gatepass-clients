@@ -1,18 +1,39 @@
-import { type StatusTone, coreColors } from "@gatepass/tokens";
+import { type StatusTone, accentColors, coreColors } from "@gatepass/tokens";
 import { StyleSheet, Text, View } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 
 interface StatusPillProps {
   /**
    * `allow` green, `check` amber, `deny` red, `neutral` grey; `lime` is the
-   * "Checked in" chip drawn on dark pass cards.
+   * "Checked in" chip drawn on dark pass cards; `purple` marks staff and
+   * caretaker roles and `navy` is the blue-grey chip of walk-ins.
    */
-  tone: StatusTone | "lime";
+  tone: StatusPillTone;
   /** Always shown: colour is never the only signal. */
   label: string;
   /** `solid` is the filled verdict colour with white text. */
   variant?: "tinted" | "solid";
 }
+
+export type StatusPillTone = StatusTone | "lime" | "purple" | "navy";
+
+const ACCENT_TONE_COLORS = {
+  lime: {
+    solid: coreColors.lime,
+    background: coreColors.lime,
+    text: coreColors.nightGreen,
+  },
+  purple: {
+    solid: accentColors.purple.text,
+    background: accentColors.purple.background,
+    text: accentColors.purple.text,
+  },
+  navy: {
+    solid: accentColors.navy.text,
+    background: accentColors.navy.background,
+    text: accentColors.navy.text,
+  },
+} as const;
 
 export function StatusPill({
   tone,
@@ -21,12 +42,8 @@ export function StatusPill({
 }: StatusPillProps) {
   const theme = useTheme();
   const toneColors =
-    tone === "lime"
-      ? {
-          solid: coreColors.lime,
-          background: coreColors.lime,
-          text: coreColors.nightGreen,
-        }
+    tone === "lime" || tone === "purple" || tone === "navy"
+      ? ACCENT_TONE_COLORS[tone]
       : theme.colors.status[tone];
   const solidTextColor =
     tone === "lime" ? coreColors.nightGreen : theme.colors.surface;

@@ -1,7 +1,11 @@
+import type { QueryKey } from "@tanstack/react-query";
+
 /**
  * TanStack Query key factory. Every query key is built here so
- * invalidation groups can address them by prefix. Keys never hold an
- * identity number or a full account number.
+ * invalidation groups can address them by prefix. Everything that belongs
+ * to a landlord profile is keyed `['lnd', profileId, …]`, so a context
+ * switch never mixes data. Keys never hold an identity number or a full
+ * account number.
  */
 export const queryKeys = {
   session: ["session"] as const,
@@ -13,8 +17,7 @@ export const queryKeys = {
   /** Public invite preview by code (103). Not tied to a session. */
   publicInvite: (inviteCode: string) =>
     ["public", "invites", inviteCode] as const,
-  landlord: (landlordProfileId: string) =>
-    [...queryKeys.session, "landlord", landlordProfileId] as const,
+  landlord: (landlordProfileId: string) => ["lnd", landlordProfileId] as const,
   onboarding: (landlordProfileId: string) =>
     [...queryKeys.landlord(landlordProfileId), "onboarding"] as const,
   account: (landlordProfileId: string) =>
@@ -134,3 +137,46 @@ export const queryKeys = {
   file: (landlordProfileId: string, fileId: string) =>
     [...queryKeys.landlord(landlordProfileId), "file", fileId] as const,
 } as const;
+
+/**
+ * The profile-scoped keys that are written to the persisted cache
+ * (SYSTEM_DESIGN section 10, column "Persisted"), by the segment after the
+ * profile id. Kept out: the assigned-unit and picker lists, disputes
+ * (evidence), file links (they expire) and anything outside a profile
+ * except the public legal documents. Bank data in the persisted answers
+ * is masked by the platform.
+ */
+const PERSISTED_PROFILE_SEGMENTS: ReadonlySet<string> = new Set([
+  "onboarding",
+  "dashboard",
+  "properties",
+  "property",
+  "unit",
+  "tenancy",
+  "tenant-invites",
+  "reminder-settings",
+  "reminder-log",
+  "ledger",
+  "receipt",
+  "payout-account",
+  "banks",
+  "settlements",
+  "caretakers",
+  "account",
+  "notifications",
+  "notification-preferences",
+  "help",
+]);
+
+/** The allow-list of the persisted query cache (LND-111). */
+export function shouldPersistQueryKey(queryKey: QueryKey): boolean {
+  const [scope, profileIdOrSegment, profileSegment] = queryKey;
+  if (scope === "public") {
+    return profileIdOrSegment === "legal";
+  }
+  return (
+    scope === "lnd" &&
+    typeof profileSegment === "string" &&
+    PERSISTED_PROFILE_SEGMENTS.has(profileSegment)
+  );
+}

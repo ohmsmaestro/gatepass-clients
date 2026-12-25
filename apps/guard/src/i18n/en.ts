@@ -5,6 +5,12 @@
  * for states the design does not draw come from docs/02-guard-app/TICKETS.md.
  * Strings marked "not in the design or tickets" were written for this build
  * and need a copy review.
+ *
+ * This typed object is the string resource of the app (GRD-109): keys are
+ * checked at compile time and strings with a number or a name in them are
+ * functions, which a JSON file cannot hold. The Pidgin locale (`pcm.ts`) is
+ * typed against it. Lint (`apps/guard/eslint.rules.mjs`) fails a literal in
+ * JSX, so copy can only come from here.
  */
 
 function plural(count: number, singular: string, pluralForm: string): string {
@@ -394,13 +400,15 @@ export const copy = {
     worksOffline: (passCount: number) =>
       `Works offline · ${plural(passCount, "pass", "passes")} saved on this phone`,
     simulateScan: "Simulate a scan",
-    /** Development only. */
+    /** Only in builds with `SIMULATE_SCAN` on. */
     simulateScanPlaceholder: "Paste a GP1 token",
     cameraPermission: "Allow the camera to scan passes",
     openSettings: "Open settings",
     cameraPermissionHelp: "You can still type the 6-digit code.",
     cannotRead: "Can’t read it? Type the 6-digit code.",
     cameraError: "Camera isn’t working. Type the code.",
+    /** Not in the design: the viewfinder after 30 s without a scan. */
+    cameraPaused: "Camera paused to save battery. Tap to scan.",
     torchOn: "Turn the light on",
     torchOff: "Turn the light off",
     /** Not in the design: a QR that is not a Gatepass code. */
@@ -1233,8 +1241,30 @@ export const copy = {
     syncing: "Syncing…",
     you: "You",
     changePin: "Change shift PIN",
-    /** Not in the design: when the PIN was last changed is not on the phone. */
+    /** Not in the design: shown until the guard list has synced `pin_set_at`. */
     changePinDetail: "Pick a new 4-digit PIN",
+    /**
+     * "Last changed 3 weeks ago". Only the weeks form is drawn; the other
+     * ages follow its wording.
+     */
+    pinLastChanged: (daysAgo: number) => {
+      if (daysAgo <= 0) {
+        return "Last changed today";
+      }
+      if (daysAgo === 1) {
+        return "Last changed yesterday";
+      }
+      if (daysAgo < 14) {
+        return `Last changed ${daysAgo} days ago`;
+      }
+      if (daysAgo < 60) {
+        return `Last changed ${Math.floor(daysAgo / 7)} weeks ago`;
+      }
+      if (daysAgo < 730) {
+        return `Last changed ${Math.floor(daysAgo / 30)} months ago`;
+      }
+      return `Last changed ${Math.floor(daysAgo / 365)} years ago`;
+    },
     callOffice: "Call estate office",
     emergency: "Emergency alert",
     emergencyDetail: "Alerts all guards and the estate office",

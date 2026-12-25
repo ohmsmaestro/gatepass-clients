@@ -9,6 +9,25 @@ import { useDeviceStore } from "../../state/deviceStore";
 import { trustedNow } from "../clock/trustedClock";
 
 const REFRESH_MILLISECONDS = 15_000;
+/** A cycle shorter than this never shows "Syncing…" (SYSTEM_DESIGN section 6.5). */
+const SYNCING_SHOWN_AFTER_MILLISECONDS = 1_000;
+
+/** True once `isRunning` has stayed true for a second; false at once when it ends. */
+function useLongRunning(isRunning: boolean): boolean {
+  const [isLongRunning, setIsLongRunning] = useState(false);
+  useEffect(() => {
+    if (!isRunning) {
+      setIsLongRunning(false);
+      return undefined;
+    }
+    const timer = setTimeout(
+      () => setIsLongRunning(true),
+      SYNCING_SHOWN_AFTER_MILLISECONDS,
+    );
+    return () => clearTimeout(timer);
+  }, [isRunning]);
+  return isRunning && isLongRunning;
+}
 
 /** Trusted now, re-read on an interval so "2 minutes ago" rules stay true. */
 export function useTrustedNow(refreshMilliseconds = REFRESH_MILLISECONDS) {
@@ -32,10 +51,13 @@ export function usePendingUploadCount(): number {
 
 /**
  * The sync status the chips, pills and strips show (SYSTEM_DESIGN section
- * 6.5): one derivation for 74, 75–80, 88, 94, 95 and 98.
+ * 6.5): one derivation for 70, 73, 74, 75–80, 88, 94, 95 and 98, so every
+ * screen says the same thing at the same moment.
  */
 export function useSyncStatus(): SyncUiStatus {
-  const isSyncing = useDeviceStore((device) => device.isSyncing);
+  const isSyncing = useLongRunning(
+    useDeviceStore((device) => device.isSyncing),
+  );
   const connectivity = useDeviceStore((device) => device.connectivity);
   const lastSyncAt = useDeviceStore((device) => device.lastSyncAt);
   const isClockInDoubt = useDeviceStore((device) => device.isClockInDoubt);

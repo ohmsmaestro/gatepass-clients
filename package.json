@@ -12,7 +12,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate:api": "pnpm --filter @gatepass/api-client generate",
-    "check:routes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-route-counts.mjs"
+    "check:routes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-route-counts.mjs",
+    "check:contract": "node scripts/check-contract.mjs",
+    "check:secrets": "node scripts/check-committed-secrets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -23,5 +25,79 @@
     "turbo": "^2.11.17",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0"
+  },
+  "pnpm": {
+    "packageExtensions": {
+      "@react-navigation/bottom-tabs": {
+        "peerDependencies": {
+          "@types/react": "*"
+        },
+        "peerDependenciesMeta": {
+          "@types/react": {
+            "optional": true
+          }
+        }
+      },
+      "@react-navigation/core": {
+        "peerDependencies": {
+          "@types/react": "*"
+        },
+        "peerDependenciesMeta": {
+          "@types/react": {
+            "optional": true
+          }
+        }
+      },
+      "@react-navigation/elements": {
+        "peerDependencies": {
+          "@types/react": "*"
+        },
+        "peerDependenciesMeta": {
+          "@types/react": {
+            "optional": true
+          }
+        }
+      },
+      "@react-navigation/native-stack": {
+        "peerDependencies": {
+          "@types/react": "*"
+        },
+        "peerDependenciesMeta": {
+          "@types/react": {
+            "optional": true
+          }
+        }
+      },
+      "react-native-safe-area-context": {
+        "peerDependencies": {
+          "@types/react": "*"
+        },
+        "peerDependenciesMeta": {
+          "@types/react": {
+            "optional": true
+          }
+        }
+      },
+      "react-native-screens": {
+        "peerDependencies": {
+          "@types/react": "*"
+        },
+        "peerDependenciesMeta": {
+          "@types/react": {
+            "optional": true
+          }
+        }
+      },
+      "react-native-svg": {
+        "peerDependencies": {
+          "@types/react": "*"
+        },
+        "peerDependenciesMeta": {
+          "@types/react": {
+            "optional": true
+          }
+        }
+      }
+    }
   }
 }

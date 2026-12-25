@@ -1,8 +1,7 @@
 // 33 · Terms accepted (TermsAccepted.dc.html)
 import { formatDate, formatNaira } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { type KeyValueRow, ResultScreen } from "@gatepass/mobile-ui";
-import { useEffect } from "react";
-import { BackHandler } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -30,13 +29,7 @@ export function TermsAccepted() {
   const landlordName = route.params?.landlordName ?? tenancy?.landlord.name;
   const rentYear = effectiveFrom?.slice(0, 4);
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, []);
+  useLockedSuccessScreen();
 
   function viewTenancy() {
     // The tenancy card lives in the Me tab; the result leaves the stack.

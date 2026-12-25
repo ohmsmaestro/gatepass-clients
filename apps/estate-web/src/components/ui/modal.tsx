@@ -5,14 +5,14 @@ import { Fragment, type ReactNode } from "react";
 import IconButton from "./icon-button";
 
 export type ModalDimensions =
-  "md" | "lg" | "lg500" | "lg540" | "xl" | "xl580" | "2xl" | "screen";
+  "sm" | "md" | "lg" | "lg500" | "lg540" | "xl" | "xl580" | "2xl" | "screen";
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
   description?: string;
-  /** Design widths: md 460 · lg 480 · lg500 500 · lg540 540 · xl 560 · xl580 580 · 2xl 600 · screen. */
+  /** Design widths: sm 440 · md 460 · lg 480 · lg500 500 · lg540 540 · xl 560 · xl580 580 · 2xl 600 · screen. */
   dimensions?: ModalDimensions;
   showCloseIcon?: boolean;
   /** When false, Escape and a click outside do not close the modal. */
@@ -29,6 +29,9 @@ interface ModalProps {
 }
 
 const DIMENSION_CLASSES: Record<ModalDimensions, string> = {
+  // The narrowest width of the 440–600 range (EST-009); no artboard
+  // draws a modal this narrow: 163 · Sign-out confirm measures 460.
+  sm: "max-w-[440px]",
   md: "max-w-[460px]",
   lg: "max-w-[480px]",
   // 204 · Settings — Change password.

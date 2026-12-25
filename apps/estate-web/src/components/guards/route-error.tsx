@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { useRouteError } from "react-router-dom";
 import PageError from "@/components/ui/page-error";
+import { reportThrownError } from "@/utils/functions/error-tracking";
 
 interface RouteErrorProps {
   /** Set on a router's top route, where no shell is left around the page. */
@@ -12,6 +14,9 @@ interface RouteErrorProps {
  */
 const RouteError = ({ isFullPage = false }: RouteErrorProps) => {
   const routeError = useRouteError();
+  useEffect(() => {
+    reportThrownError(routeError, "boundary");
+  }, [routeError]);
   return <PageError error={routeError} isFullPage={isFullPage} />;
 };
 

@@ -31,6 +31,7 @@ import {
   readErrorText,
   triesLeftSentence,
 } from "@/utils/functions/api-error";
+import { serverNow } from "@/utils/functions/dates";
 import { SIGN_IN_PATH } from "@/utils/functions/navigation";
 
 /**
@@ -46,7 +47,7 @@ const CODE_ERROR_ID = "code-error";
 function resendTimeFrom(resendAtText: string | null | undefined): number {
   const resendAt = resendAtText ? Date.parse(resendAtText) : NaN;
   return Number.isNaN(resendAt)
-    ? Date.now() + RESEND_INTERVAL_MILLISECONDS
+    ? serverNow() + RESEND_INTERVAL_MILLISECONDS
     : resendAt;
 }
 
@@ -68,8 +69,14 @@ interface ConfirmDeviceFormProps {
 const ConfirmDeviceForm = ({ challenge }: ConfirmDeviceFormProps) => {
   useDocumentTitle("Confirm it’s you");
   const navigate = useNavigate();
-  const { login } = AuthContext.useContainer();
+  const { login, beginSecondStep, endSecondStep } = AuthContext.useContainer();
   const verifyRequest = useRequest(verifyOtpApi);
+
+  // The session is in its second step for as long as this page is open.
+  useEffect(() => {
+    beginSecondStep();
+    return endSecondStep;
+  }, [beginSecondStep, endSecondStep]);
   const resendRequest = useRequest(resendOtpApi);
 
   const [resendAt, setResendAt] = useState<number | null>(() =>
@@ -162,7 +169,7 @@ const ConfirmDeviceForm = ({ challenge }: ConfirmDeviceFormProps) => {
     setResendAt(resendTimeFrom(resendResponse.resendAt));
     setCodeError(null);
     if (channel === "VOICE") {
-      setCallingUntil(Date.now() + CALLING_NOTICE_MILLISECONDS);
+      setCallingUntil(serverNow() + CALLING_NOTICE_MILLISECONDS);
       return;
     }
     void formik.setFieldValue("code", "");

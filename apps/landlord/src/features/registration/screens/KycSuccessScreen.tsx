@@ -1,4 +1,5 @@
 // 108 · Identity verified (KycSuccess.dc.html)
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
 import {
   useLandlordNavigation,
@@ -7,7 +8,6 @@ import {
 import { useOnboardingProgress } from "../../../shared/bootstrap/onboardingProgress";
 import { useVerifiedIdentityStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
-import { useLockedSuccessScreen } from "../../../shared/states/useLockedSuccessScreen";
 
 /**
  * Entered with `replace` after the identity check; there is no way back to

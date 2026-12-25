@@ -4,7 +4,7 @@ import {
   useSessionStore,
 } from "@gatepass/mobile-shell";
 import { useCallback } from "react";
-import { usePushRegistrar } from "../lib/push";
+import { usePushRegistrar } from "@gatepass/mobile-shell/native";
 import { useTenantNavigation } from "./navigation/routes";
 import {
   type OnboardingStepRoute,

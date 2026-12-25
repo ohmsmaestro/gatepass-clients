@@ -3,10 +3,9 @@ import { useEffect } from "react";
 import { BackHandler } from "react-native";
 
 /**
- * A success screen is left only by its own buttons (ARCHITECTURE section
- * 4, "Back behaviour"): the swipe-back gesture is switched off and the
- * Android back button does nothing, so the form underneath is never
- * revisited.
+ * A success screen is left only by its own buttons: the swipe-back gesture
+ * is switched off and the Android back button does nothing while the
+ * screen is focused, so the form underneath is never revisited.
  */
 export function useLockedSuccessScreen(): void {
   const navigation = useNavigation();

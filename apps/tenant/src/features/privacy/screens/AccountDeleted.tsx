@@ -1,8 +1,7 @@
 // 63 · Account deleted (AccountDeleted.dc.html)
 import { formatNaira } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
-import { useEffect } from "react";
-import { BackHandler } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -29,13 +28,7 @@ export function AccountDeleted() {
   const refundAccountLabel =
     result?.refundAccountLabel ?? route.params?.refundAccountLabel;
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, []);
+  useLockedSuccessScreen();
 
   function goBackToStart() {
     if (result !== null) {

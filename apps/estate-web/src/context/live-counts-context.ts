@@ -3,6 +3,7 @@ import { createContainer } from "unstated-next";
 import type { NavigationCounts } from "@/api/interfaces/overview";
 import { getNavigationCountsApi } from "@/api/overview";
 import AuthContext from "./auth-context";
+import CacheContext from "./cache-context";
 import RealtimeContext from "./realtime-context";
 
 /** The emergency alert open on the estate now, for the banner (EST-FR-021). */
@@ -48,7 +49,10 @@ const COUNT_HINT_EVENTS: readonly string[] = [
   "sos.raised",
   "roster.gap",
   "landlord.joined",
+  // The member's own inbox grew: the unread count on the bell moves.
+  "notification.created",
 ];
+const COUNT_TAGS = ["counts"] as const;
 /** Hints that arrive together are answered by one read. */
 const HINT_SETTLE_MILLISECONDS = 400;
 
@@ -70,12 +74,14 @@ function liveCountsFrom(
  * `GET /estate/nav-counts` when the console opens and again whenever the
  * tab is shown. The realtime connection keeps them current in between:
  * `counts.updated` and every incident, roster or landlord event ask for a
- * fresh read, and so does every reconnect. Until the counts arrive, or
+ * fresh read, and so do `notification.created`, every reconnect and an
+ * `invalidate("counts")` on the cache. Until the counts arrive, or
  * when they cannot be read, every count is zero and the badges stay hidden.
  */
 function useLiveCountsState(): LiveCountsState {
   const { membership } = AuthContext.useContainer();
   const { subscribe, subscribeToResync } = RealtimeContext.useContainer();
+  const { subscribe: subscribeToTags } = CacheContext.useContainer();
   const activeEstateId = membership?.estateId;
   const hintTimer = useRef<number>();
   const [liveCounts, setLiveCounts] = useState<LiveCountsSnapshot>(NO_COUNTS);
@@ -124,6 +130,11 @@ function useLiveCountsState(): LiveCountsState {
       unsubscribeFromResync();
     };
   }, [subscribe, subscribeToResync, loadLiveCounts]);
+
+  useEffect(
+    () => subscribeToTags(COUNT_TAGS, () => void loadLiveCounts()),
+    [subscribeToTags, loadLiveCounts],
+  );
 
   const refreshLiveCounts = useCallback(() => {
     void loadLiveCounts();

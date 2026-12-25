@@ -20,7 +20,14 @@ export interface DeviceCrypto extends Ed25519Verifier {
   /** Detached signature over the UTF-8 bytes of `message`. */
   sign(message: string, privateKey: Uint8Array): Uint8Array;
   randomBytes(byteCount: number): Uint8Array;
+  /**
+   * A 128-bit BLAKE2b hash of `text` in hexadecimal: how telemetry names a
+   * guard without carrying the guard's id (PRD section 9).
+   */
+  fingerprint(text: string): string;
 }
+
+const FINGERPRINT_BYTES = 16;
 
 let deviceCryptoInProgress: Promise<DeviceCrypto> | null = null;
 
@@ -41,6 +48,8 @@ export function loadDeviceCrypto(): Promise<DeviceCrypto> {
       verify: (signature, message, publicKey) =>
         sodium.crypto_sign_verify_detached(signature, message, publicKey),
       randomBytes: (byteCount) => sodium.randombytes_buf(byteCount),
+      fingerprint: (text) =>
+        sodium.crypto_generichash(FINGERPRINT_BYTES, text, null, "hex"),
     };
     return deviceCrypto;
   })();

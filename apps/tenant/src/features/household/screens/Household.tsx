@@ -1,5 +1,6 @@
 // 58 · Household members (Household.dc.html)
 import { useSessionStore } from "@gatepass/mobile-shell";
+import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import {
   AppText,
   Button,
@@ -100,11 +101,9 @@ export function Household() {
                   disabled={!isOnline}
                   onPress={() => setFormOpen(true)}
                 />
-                {!isOnline ? (
-                  <AppText variant="meta" tone="secondary" align="center">
-                    {copy.household.list.needsInternet}
-                  </AppText>
-                ) : null}
+                <OfflineWriteNotice
+                  message={copy.household.list.needsInternet}
+                />
               </View>
             )}
           </>

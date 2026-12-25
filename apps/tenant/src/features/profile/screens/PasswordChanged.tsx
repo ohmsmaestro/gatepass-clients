@@ -1,9 +1,10 @@
 // 54 · Password updated (PasswordChanged.dc.html)
 import { formatRelativeDayAndTime } from "@gatepass/core";
-import { useSessionStore } from "@gatepass/mobile-shell";
+import {
+  useSessionStore,
+  useLockedSuccessScreen,
+} from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
-import { useEffect } from "react";
-import { BackHandler } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -23,13 +24,7 @@ export function PasswordChanged() {
   const signedOutCount = route.params?.signedOutCount;
   const changedAt = route.params?.changedAt ?? new Date().toISOString();
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, []);
+  useLockedSuccessScreen();
 
   const resultCopy = copy.security.passwordChanged;
   const smsSentence = phoneMasked

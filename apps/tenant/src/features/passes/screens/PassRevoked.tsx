@@ -1,5 +1,6 @@
 // 23 · Pass revoked (PassRevoked.dc.html)
 import { formatGateCode, formatRelativeDayAndTime } from "@gatepass/core";
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import {
   Button,
   type KeyValueRow,
@@ -7,8 +8,6 @@ import {
   useCountdown,
   useToast,
 } from "@gatepass/mobile-ui";
-import { useEffect } from "react";
-import { BackHandler } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -66,13 +65,7 @@ export function PassRevoked() {
     });
   }
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, []);
+  useLockedSuccessScreen();
 
   // The platform retires the code on revoke; it comes with the route.
   const gateCode =

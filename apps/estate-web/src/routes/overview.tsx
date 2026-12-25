@@ -34,6 +34,9 @@ import {
 } from "@/utils/functions/conflict";
 import { formatLongDay, formatLongWeekday } from "@/utils/functions/format";
 
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["overview"];
+
 const OVERVIEW_RANGES: readonly OverviewRange[] = ["TODAY", "D7", "D30"];
 const LIST_DEFAULTS = { range: "TODAY" as OverviewRange };
 
@@ -74,7 +77,9 @@ const OverviewPage = () => {
   });
   const { range } = listState.filters;
 
-  const overviewRequest = useFetcher(getOverviewApi, { range });
+  const overviewRequest = useFetcher(getOverviewApi, { range }, [], {
+    tags: LIST_CACHE_TAGS,
+  });
   const { error } = overviewRequest;
   const refreshOverview = overviewRequest.makeRequest;
 

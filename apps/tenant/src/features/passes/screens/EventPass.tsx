@@ -5,6 +5,7 @@ import {
   lagosDayKey,
 } from "@gatepass/core";
 import { useSubmissionKey } from "@gatepass/mobile-shell";
+import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import {
   AppText,
   Banner,
@@ -183,11 +184,7 @@ export function EventPass() {
     <Screen
       footer={
         <View style={styles.footer}>
-          {!isOnline ? (
-            <AppText variant="meta" tone="secondary" align="center">
-              {copy.common.needsInternet}
-            </AppText>
-          ) : null}
+          <OfflineWriteNotice message={copy.common.needsInternet} />
           <Button
             label={eventCopy.create}
             isLoading={isBusy}

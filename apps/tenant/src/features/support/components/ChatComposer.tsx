@@ -1,5 +1,6 @@
 import { coreColors } from "@gatepass/tokens";
-import { AppText, Icon, IconButton, useTheme } from "@gatepass/mobile-ui";
+import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
+import { Icon, IconButton, useTheme } from "@gatepass/mobile-ui";
 import { Image, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { copy } from "../../../copy/en";
 import type { PickedPhoto } from "../../../lib/upload";
@@ -102,11 +103,7 @@ export function ChatComposer({
           <Icon name="upload" size={20} color={coreColors.white} />
         </Pressable>
       </View>
-      {isOffline ? (
-        <AppText variant="meta" tone="secondary" align="center">
-          {copy.common.needsInternet}
-        </AppText>
-      ) : null}
+      <OfflineWriteNotice message={copy.common.needsInternet} />
     </View>
   );
 }

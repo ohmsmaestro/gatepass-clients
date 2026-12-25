@@ -37,6 +37,10 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["residents"];
 
 const ALL_STREETS = "";
 const RESIDENT_TABS: readonly ResidentListTab[] = [
@@ -93,12 +97,17 @@ const Residents = () => {
   const ensureStreets = streets.ensure;
   useEffect(() => ensureStreets(), [ensureStreets]);
 
-  const residentsRequest = useFetcher(getResidentsApi, {
-    tab,
-    streetId,
-    search: listState.search,
-    page: listState.page,
-  });
+  const residentsRequest = useFetcher(
+    getResidentsApi,
+    {
+      tab,
+      streetId,
+      search: listState.search,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "residents", tags: LIST_CACHE_TAGS },
+  );
   const { error } = residentsRequest;
   const residentList = residentsRequest.response;
   const tabCounts = residentList?.tabCounts;
@@ -256,8 +265,11 @@ const Residents = () => {
           <>
             <div
               aria-busy={residentsRequest.isLoading}
-              className={residentsRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                residentsRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={residentsRequest.isLoading} />
               <ResidentsTable residentRows={shownList.items} />
             </div>
             <TableFooter>

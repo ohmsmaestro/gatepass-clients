@@ -1,0 +1,163 @@
+# Pull-request and main-branch checks for the Gatepass clients.
+#
+# The project is build-only: there are no test, Storybook or Maestro steps.
+# What runs: install, typecheck, lint, the route-coverage check, the
+# committed-secrets check, the console build, a JavaScript bundle of each
+# mobile app, and the contract-diff check of the generated API types.
+#
+# Nothing here builds native binaries or publishes: EAS Build and EAS Update
+# are run by hand (or by a later release workflow) with the profiles and
+# channels in each app's eas.json.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22.18"
+  # Expo and Turborepo ask nothing and report nothing in CI.
+  EXPO_NO_TELEMETRY: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  checks:
+    name: Typecheck, lint and repository checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version comes from "packageManager" in package.json (pnpm 9.15.9).
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Committed secrets
+        run: pnpm check:secrets
+
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Route coverage (design screens 01–207)
+        run: pnpm check:routes
+
+  console-build:
+    name: Estate console build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Public build settings only; every VITE_ value ships to the browser.
+      - name: Build
+        run: pnpm --filter estate-web build
+        env:
+          VITE_API_URL: ${{ vars.CONSOLE_API_URL || 'https://api.staging.gatepass.ng/api/v1' }}
+          VITE_APP_VERSION: ${{ github.sha }}
+          VITE_APP_ENV: ci
+          VITE_DESIGN_PREVIEW: "false"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: estate-web-dist
+          path: apps/estate-web/dist
+          retention-days: 7
+
+  mobile-bundles:
+    name: ${{ matrix.app }} JavaScript bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [tenant, landlord, guard]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Proves that Metro can bundle the app. No native build, no publish.
+      - name: Bundle for Android
+        working-directory: apps/${{ matrix.app }}
+        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/export-${{ matrix.app }}"
+        env:
+          APP_VARIANT: preview
+
+  contract:
+    name: API contract diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # The contract lives in the platform repository. Set the repository
+      # variable GATEPASS_API_REPOSITORY (owner/name) and, when it is
+      # private, the secret GATEPASS_API_READ_TOKEN. GATEPASS_API_REF pins
+      # the contract version the clients are built against (default: main).
+      - name: Check out the platform contract
+        if: ${{ vars.GATEPASS_API_REPOSITORY != '' }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.GATEPASS_API_REPOSITORY }}
+          ref: ${{ vars.GATEPASS_API_REF || 'main' }}
+          token: ${{ secrets.GATEPASS_API_READ_TOKEN || github.token }}
+          path: gatepass-api
+          sparse-checkout: api-contract/openapi
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        if: ${{ vars.GATEPASS_API_REPOSITORY != '' }}
+      - uses: actions/setup-node@v4
+        if: ${{ vars.GATEPASS_API_REPOSITORY != '' }}
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        if: ${{ vars.GATEPASS_API_REPOSITORY != '' }}
+        run: pnpm install --frozen-lockfile
+
+      # Regenerates the API types from the contract into a temporary file
+      # and fails when they differ from packages/api-client/src/generated.
+      - name: Generated API types match the contract
+        if: ${{ vars.GATEPASS_API_REPOSITORY != '' }}
+        run: pnpm check:contract
+        env:
+          GATEPASS_CONTRACT: ${{ github.workspace }}/gatepass-api/api-contract/openapi/gatepass-v1.yaml
+
+      - name: Contract check is not configured
+        if: ${{ vars.GATEPASS_API_REPOSITORY == '' }}
+        run: |
+          echo "::warning title=Contract diff skipped::Set the repository variable GATEPASS_API_REPOSITORY (owner/name of the platform repository) to turn this check on."

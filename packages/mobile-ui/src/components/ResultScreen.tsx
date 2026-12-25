@@ -28,9 +28,10 @@ interface ResultScreenProps {
   /**
    * Colour of the icon circle: `accent` is the scheme's own (default);
    * `deny` is the red-tinted circle of a cancelled result on paper and
-   * `check` the amber one.
+   * `check` the amber one; `neutral` is the grey circle of a result that
+   * is neither good nor bad news (tenant 63).
    */
-  tone?: "accent" | "deny" | "check";
+  tone?: "accent" | "deny" | "check" | "neutral";
   heading: string;
   body?: string;
   /** White summary card of label / value rows under the body. */
@@ -83,7 +84,10 @@ function ResultContent({
       ? { background: theme.colors.accent, icon: theme.colors.background }
       : {
           background: theme.colors.status[tone].background,
-          icon: theme.colors.status[tone].solid,
+          icon:
+            tone === "neutral"
+              ? theme.colors.status.neutral.text
+              : theme.colors.status[tone].solid,
         };
   const badgeScale = useRef(new Animated.Value(0.6)).current;
 

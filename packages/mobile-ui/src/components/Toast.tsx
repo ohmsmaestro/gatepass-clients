@@ -8,18 +8,31 @@ import {
   useRef,
   useState,
 } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { accentColors, statusColors } from "@gatepass/tokens";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 
-interface ToastMessage {
+/**
+ * `neutral` is the plain dark toast; `success` leads with a green tick;
+ * `error` leads with a red mark and may carry an action ("Try again").
+ */
+export type ToastTone = "neutral" | "success" | "error";
+
+export interface ToastOptions {
+  tone?: ToastTone;
+  /** A button at the end of the toast: "Try again". */
+  action?: { label: string; onPress: () => void };
+}
+
+interface ToastMessage extends ToastOptions {
   /** Changes with every toast, so the same words can be shown twice. */
   sequence: number;
   text: string;
 }
 
-type ShowToast = (text: string) => void;
+export type ShowToast = (text: string, options?: ToastOptions) => void;
 
 const ToastContext = createContext<ShowToast | null>(null);
 
@@ -44,9 +57,9 @@ export function ToastProvider({ children }: ToastProviderProps) {
   const opacity = useRef(new Animated.Value(0)).current;
   const sequenceCounter = useRef(0);
 
-  const showToast = useCallback<ShowToast>((text) => {
+  const showToast = useCallback<ShowToast>((text, options) => {
     sequenceCounter.current += 1;
-    setMessage({ sequence: sequenceCounter.current, text });
+    setMessage({ sequence: sequenceCounter.current, text, ...options });
   }, []);
 
   useEffect(() => {
@@ -83,7 +96,8 @@ export function ToastProvider({ children }: ToastProviderProps) {
       {children}
       {message ? (
         <View
-          pointerEvents="none"
+          // Only a toast with an action takes touches; the rest pass through.
+          pointerEvents={message.action ? "box-none" : "none"}
           style={[
             styles.layer,
             { bottom: safeAreaInsets.bottom + BOTTOM_OFFSET },
@@ -102,14 +116,46 @@ export function ToastProvider({ children }: ToastProviderProps) {
               },
             ]}
           >
+            {message.tone === "success" || message.tone === "error" ? (
+              <View
+                style={[
+                  styles.toneDot,
+                  {
+                    backgroundColor:
+                      message.tone === "success"
+                        ? statusColors.allow.solid
+                        : accentColors.unreadDot,
+                  },
+                ]}
+              />
+            ) : null}
             <AppText
               variant="bodySmall"
               weight="semiBold"
-              align="center"
-              style={{ color: theme.colors.surface }}
+              align={message.action || message.tone ? "left" : "center"}
+              style={[styles.text, { color: theme.colors.surface }]}
             >
               {message.text}
             </AppText>
+            {message.action ? (
+              <Pressable
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => {
+                  const { onPress } = message.action ?? {};
+                  setMessage(null);
+                  onPress?.();
+                }}
+              >
+                <AppText
+                  variant="bodySmall"
+                  weight="bold"
+                  style={{ color: theme.colors.surface }}
+                >
+                  {message.action.label}
+                </AppText>
+              </Pressable>
+            ) : null}
           </Animated.View>
         </View>
       ) : null}
@@ -133,5 +179,14 @@ const styles = StyleSheet.create({
     right: 20,
     alignItems: "center",
   },
-  toast: { paddingHorizontal: 16, paddingVertical: 12, maxWidth: 420 },
+  toast: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    maxWidth: 420,
+  },
+  toneDot: { width: 8, height: 8, borderRadius: 4 },
+  text: { flexShrink: 1 },
 });

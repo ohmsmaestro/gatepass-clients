@@ -21,6 +21,7 @@ import {
   SUPPORT_PHONE_HREF,
   SUPPORT_PHONE_LABEL,
 } from "@/utils/functions/support";
+import { serverNow } from "@/utils/functions/dates";
 
 /** "send it again" rests for a minute after each use. */
 const SEND_AGAIN_INTERVAL_MILLISECONDS = 60_000;
@@ -59,7 +60,7 @@ const ForgotPasswordSentMessage = ({
       );
       return;
     }
-    setSendAgainAt(Date.now() + SEND_AGAIN_INTERVAL_MILLISECONDS);
+    setSendAgainAt(serverNow() + SEND_AGAIN_INTERVAL_MILLISECONDS);
     NotifySuccess("Sent again");
   }
 

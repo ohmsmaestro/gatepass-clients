@@ -3,8 +3,15 @@ import {
   AppLockGate,
   DESIGN_ROUTE_INDEX_ROUTE_NAME,
   DesignRouteProvider,
+  sendPendingSessionRevocation,
   useGatepassFonts,
 } from "@gatepass/mobile-shell";
+import {
+  PushPermissionPrompt,
+  readClientHeaders,
+  useIsOnline,
+  useQueryCachePersistence,
+} from "@gatepass/mobile-shell/native";
 import {
   Button,
   ThemeProvider,
@@ -16,6 +23,8 @@ import {
   NavigationContainer,
   type Theme as NavigationTheme,
 } from "@react-navigation/native";
+import { useQueryClient } from "@tanstack/react-query";
+import Constants from "expo-constants";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo } from "react";
@@ -30,12 +39,19 @@ import { navigationRef } from "./navigation/navigationRef";
 import { RootNavigator } from "./navigation/RootNavigator";
 import { landlordRouteRegistry } from "./navigation/route-registry";
 import { useAccessDeniedRecovery } from "./shared/access/useAccessDeniedRecovery";
-import { landlordProfileHeaders } from "./shared/api/landlordProfile";
+import {
+  initializeAnalytics,
+  trackScreenView,
+} from "./shared/analytics/analytics";
+import { shouldPersistQueryKey } from "./shared/api/keys";
+import {
+  landlordProfileHeaders,
+  useLandlordProfileId,
+} from "./shared/api/landlordProfile";
 import { environment } from "./shared/bootstrap/env";
 import { CLIENT_NAME, refreshAccessToken } from "./shared/bootstrap/session";
 import { useConnectivityWiring } from "./shared/connectivity/connectivity";
 import { copy } from "./shared/copy/en";
-import { PushPermissionPrompt } from "./shared/push/PushPermissionPrompt";
 import { usePushHandling } from "./shared/push/usePushHandling";
 import { StepUpProvider } from "./shared/stepUp/StepUpProvider";
 
@@ -67,7 +83,7 @@ export function LandlordApp() {
           baseUrl={environment.apiUrl}
           clientName={CLIENT_NAME}
           refreshAccessToken={refreshAccessToken}
-          getAdditionalHeaders={landlordProfileHeaders}
+          getAdditionalHeaders={requestHeaders}
         >
           <DesignRouteProvider registry={landlordRouteRegistry}>
             {/* The lock is drawn above the navigator, so the screen
@@ -93,15 +109,61 @@ export function LandlordApp() {
 }
 
 /**
+ * Every request names the landlord profile it acts for
+ * (`X-Landlord-Profile-Id`) and the build and install that send it
+ * (`X-App-Version`, `X-App-Platform`, `X-Install-Id`). The API client adds
+ * `X-Request-Id` itself (LND-108).
+ */
+async function requestHeaders(): Promise<Record<string, string>> {
+  return { ...(await readClientHeaders()), ...landlordProfileHeaders() };
+}
+
+/** A persisted answer may be shown for 24 hours (SYSTEM_DESIGN section 10). */
+const PERSISTED_CACHE_MAXIMUM_AGE_MILLISECONDS = 24 * 60 * 60 * 1000;
+const RUNNING_APP_VERSION = Constants.expoConfig?.version ?? "0.0.0";
+
+/**
  * Work that runs for the whole life of the app and draws nothing but the
- * notification pre-prompt: connectivity, push handling and the re-gate
- * after an `ACCESS_DENIED`.
+ * notification pre-prompt: connectivity, the persisted query cache (per
+ * user and landlord profile), push handling, the re-gate after an
+ * `ACCESS_DENIED` and the revocation of a session that was signed out
+ * without internet.
  */
 function AppServices() {
-  useConnectivityWiring();
+  const queryClient = useQueryClient();
+  const isOnline = useIsOnline();
+  const landlordProfileId = useLandlordProfileId();
+  useConnectivityWiring(queryClient);
+  useQueryCachePersistence({
+    appVersion: RUNNING_APP_VERSION,
+    maximumAgeMilliseconds: PERSISTED_CACHE_MAXIMUM_AGE_MILLISECONDS,
+    shouldPersistQueryKey,
+    scope: landlordProfileId,
+  });
   usePushHandling();
   useAccessDeniedRecovery();
-  return <PushPermissionPrompt />;
+
+  useEffect(() => {
+    initializeAnalytics();
+  }, []);
+
+  useEffect(() => {
+    if (isOnline) {
+      void sendPendingSessionRevocation({
+        baseUrl: environment.apiUrl,
+        clientName: CLIENT_NAME,
+      }).catch(() => undefined);
+    }
+  }, [isOnline]);
+
+  return (
+    <PushPermissionPrompt
+      title={copy.push.prePromptTitle}
+      body={copy.push.prePromptBody}
+      allowLabel={copy.push.prePromptAllow}
+      laterLabel={copy.common.notNow}
+    />
+  );
 }
 
 function ThemedNavigation() {
@@ -127,12 +189,19 @@ function ThemedNavigation() {
       ref={navigationRef}
       theme={navigationTheme}
       linking={linking}
+      onReady={reportCurrentRoute}
+      onStateChange={reportCurrentRoute}
     >
       <StatusBar style="dark" />
       <RootNavigator />
       {environment.designPreview ? <DesignRoutesButton /> : null}
     </NavigationContainer>
   );
+}
+
+/** A screen view per route change (route name only, no parameters). */
+function reportCurrentRoute(): void {
+  trackScreenView(navigationRef.getCurrentRoute()?.name);
 }
 
 /** Development only: opens the list of every route from any screen. */

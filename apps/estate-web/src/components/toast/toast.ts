@@ -1,6 +1,8 @@
 import { type MouseEvent, createElement, useState } from "react";
 import { toast, type ToastOptions } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import type { ApiError } from "@/api/client/request";
+import { reportShownError } from "@/utils/functions/error-tracking";
 
 const DEFAULT_DURATION_MILLISECONDS = 5000;
 
@@ -21,10 +23,26 @@ function toastOptions(durationMilliseconds: number): ToastOptions {
   };
 }
 
+/** What an error toast is reporting, for the error report (`error_shown`). */
+type ToastErrorSource = Pick<ApiError, "code" | "traceId" | "status">;
+
+/**
+ * The error toast. An empty message shows nothing: that is the answer of
+ * a request that was cancelled or refused as a double submit, which has
+ * nothing to tell the user. Pass the `ApiError` as the third argument so
+ * the report carries its code and trace id.
+ */
 export const NotifyError = (
   message: string,
   durationMilliseconds = DEFAULT_DURATION_MILLISECONDS,
-) => toast.error(message, toastOptions(durationMilliseconds));
+  error?: ToastErrorSource,
+) => {
+  if (message === "") {
+    return undefined;
+  }
+  reportShownError(error, "toast");
+  return toast.error(message, toastOptions(durationMilliseconds));
+};
 
 export const NotifySuccess = (
   message: string,

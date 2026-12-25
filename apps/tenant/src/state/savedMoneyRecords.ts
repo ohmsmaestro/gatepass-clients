@@ -1,9 +1,9 @@
 import type { Schema } from "@gatepass/api-client";
+import { type SecureStorageKey, useSessionStore } from "@gatepass/mobile-shell";
 import {
-  type SecureStorageKey,
-  secureStorage,
-  useSessionStore,
-} from "@gatepass/mobile-shell";
+  encryptedStore,
+  readMovingFromSecureStorage,
+} from "@gatepass/mobile-shell/native";
 import { create } from "zustand";
 
 type Receipt = Schema<"TenantReceipt">;
@@ -33,7 +33,10 @@ const RECEIPT_SLOTS = [
   "savedReceiptSlot5",
 ] as const satisfies readonly SecureStorageKey[];
 
-/** One Keychain value holds the tokens; five stay well under its 2 KB. */
+const POWER_TOKENS_KEY = "savedPowerTokens" satisfies SecureStorageKey;
+const sessionStore = encryptedStore("session");
+
+/** The newest delivered tokens kept for reading offline. */
 const MAXIMUM_SAVED_TOKENS = 5;
 
 interface SavedMoneyRecordsState {
@@ -62,10 +65,10 @@ function parseStored<Stored>(storedText: string | null): Stored | null {
  * "Your receipts and tokens" (30 · No internet): receipts the user has
  * opened and electricity tokens that were delivered stay readable offline.
  *
- * The system design keeps them in the persisted query cache (encrypted
- * MMKV), which the app does not have yet; until it does they live in the
- * Keychain / Keystore, a receipt per slot, and are erased on sign-out.
- * Nothing here is ever logged.
+ * Kept in the encrypted MMKV `session` store (ADR-02), a receipt per slot,
+ * beside the persisted query cache; what an earlier build kept in the
+ * Keychain / Keystore is moved over on first read. Deleted on sign-out
+ * with the rest of the wipe. Nothing here is ever logged.
  */
 export const useSavedMoneyRecordsStore = create<SavedMoneyRecordsState>()(
   (setState, getState) => ({
@@ -79,7 +82,9 @@ export const useSavedMoneyRecordsStore = create<SavedMoneyRecordsState>()(
       }
       try {
         const slotTexts = await Promise.all(
-          RECEIPT_SLOTS.map((slotKey) => secureStorage.read(slotKey)),
+          RECEIPT_SLOTS.map((slotKey) =>
+            readMovingFromSecureStorage(sessionStore, slotKey, slotKey),
+          ),
         );
         const receipts = slotTexts
           .map((slotText) => parseStored<SavedReceipt>(slotText))
@@ -87,7 +92,11 @@ export const useSavedMoneyRecordsStore = create<SavedMoneyRecordsState>()(
           .sort((first, second) => second.savedAt - first.savedAt);
         const powerTokens =
           parseStored<SavedPowerToken[]>(
-            await secureStorage.read("savedPowerTokens"),
+            await readMovingFromSecureStorage(
+              sessionStore,
+              POWER_TOKENS_KEY,
+              POWER_TOKENS_KEY,
+            ),
           ) ?? [];
         setState({ receipts, powerTokens, isHydrated: true });
       } catch {
@@ -112,8 +121,8 @@ export const useSavedMoneyRecordsStore = create<SavedMoneyRecordsState>()(
         RECEIPT_SLOTS.map((slotKey, slotPosition) => {
           const slotReceipt = receipts[slotPosition];
           return slotReceipt === undefined
-            ? secureStorage.remove(slotKey)
-            : secureStorage.write(slotKey, JSON.stringify(slotReceipt));
+            ? sessionStore.remove(slotKey)
+            : sessionStore.write(slotKey, JSON.stringify(slotReceipt));
         }),
       ).catch(() => undefined);
     },
@@ -129,8 +138,8 @@ export const useSavedMoneyRecordsStore = create<SavedMoneyRecordsState>()(
         ),
       ].slice(0, MAXIMUM_SAVED_TOKENS);
       setState({ powerTokens });
-      void secureStorage
-        .write("savedPowerTokens", JSON.stringify(powerTokens))
+      void sessionStore
+        .write(POWER_TOKENS_KEY, JSON.stringify(powerTokens))
         .catch(() => undefined);
     },
   }),

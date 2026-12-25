@@ -12,6 +12,13 @@ export {
   useWalkInAnswer,
   useWalkInRequest,
 } from "./hooks/useWalkInRequest";
+export {
+  type WalkInOutcome,
+  ANSWERED_ROW_MILLISECONDS,
+  announcedSeconds,
+  countdownRingFraction,
+} from "./model/walkInState";
+export { outcomeRowMessage, walkInPurposeWords } from "./model/walkInWords";
 export { useVisits } from "./hooks/useVisits";
 
 /** Route name → screen, for the routes this feature has built. */

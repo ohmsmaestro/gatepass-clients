@@ -2,11 +2,13 @@ import * as SecureStore from "expo-secure-store";
 
 /**
  * Typed wrapper over the Keychain (iOS) and Keystore (Android).
- * Only small values live here: refresh token, device id, the PIN verifier
- * and counters, the last `/auth/me` snapshot, the device preferences and
- * the tenant app's pass-signing key, offline pass queue, payment pointers
- * and the receipts and tokens saved for reading offline.
- * Everything else belongs in the query cache or a persisted store.
+ * Only secrets and small values live here: refresh token, device id, the
+ * PIN verifier and counters, the last `/auth/me` snapshot, the device
+ * preferences, the tenant app's pass-signing key and the key that
+ * encrypts the MMKV stores (ADR-02). The offline pass queue, the payment
+ * pointers and the receipts and tokens saved for reading offline live in
+ * encrypted MMKV (`encrypted-storage.ts`); their keys below are read once
+ * more to move what an earlier build stored here, then removed.
  */
 export const SECURE_STORAGE_KEYS = {
   refreshToken: "gatepass.refreshToken",
@@ -58,6 +60,14 @@ export const SECURE_STORAGE_KEYS = {
   cacheEncryptionKey: "gatepass.cacheEncryptionKey",
   sessionSnapshot: "gatepass.sessionSnapshot",
   devicePreferences: "gatepass.devicePreferences",
+  /** The notification pre-prompt was answered once on this install. */
+  pushPrePromptAnswered: "gatepass.pushPrePromptAnswered",
+  /**
+   * The refresh token of a session that was signed out without internet.
+   * The platform is told on the next start with a connection
+   * (`sendPendingSessionRevocation`), then the value is removed.
+   */
+  pendingSessionRevocation: "gatepass.pendingSessionRevocation",
 } as const;
 
 export type SecureStorageKey = keyof typeof SECURE_STORAGE_KEYS;
@@ -70,7 +80,35 @@ export type SecureStorageKey = keyof typeof SECURE_STORAGE_KEYS;
 const DEVICE_SCOPED_KEYS: ReadonlySet<SecureStorageKey> = new Set([
   "deviceId",
   "devicePreferences",
+  "pushPrePromptAnswered",
+  "pendingSessionRevocation",
 ]);
+
+type StorageWipeHandler = () => void | Promise<void>;
+
+const storageWipeHandlers = new Set<StorageWipeHandler>();
+
+/**
+ * Registers work that belongs to a wipe of the account's data on this
+ * phone: the encrypted MMKV stores delete their files here. Handlers run
+ * before the secrets are removed. Returns the function that unregisters.
+ */
+export function addStorageWipeHandler(handler: StorageWipeHandler): () => void {
+  storageWipeHandlers.add(handler);
+  return () => storageWipeHandlers.delete(handler);
+}
+
+async function runStorageWipeHandlers(): Promise<void> {
+  await Promise.all(
+    [...storageWipeHandlers].map(async (handler) => {
+      try {
+        await handler();
+      } catch {
+        // One store failing to clear must not keep the secrets on the phone.
+      }
+    }),
+  );
+}
 
 export interface SecureStorage {
   read(key: SecureStorageKey): Promise<string | null>;
@@ -102,6 +140,7 @@ export const secureStorage: SecureStorage = {
     return SecureStore.deleteItemAsync(SECURE_STORAGE_KEYS[key], STORE_OPTIONS);
   },
   async clear() {
+    await runStorageWipeHandlers();
     const storageKeys = Object.keys(SECURE_STORAGE_KEYS) as SecureStorageKey[];
     await Promise.all(
       storageKeys

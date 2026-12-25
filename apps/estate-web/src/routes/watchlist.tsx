@@ -38,6 +38,10 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["watchlist"];
 
 const WATCHLIST_TABS: readonly WatchlistTab[] = ["ACTIVE", "EXPIRED"];
 const LIST_DEFAULTS = { tab: "ACTIVE" as WatchlistTab };
@@ -70,11 +74,16 @@ const Watchlist = () => {
   /** The entry in the remove confirm; in memory, so a reload has none. */
   const [removedEntry, setRemovedEntry] = useState<WatchlistEntry | null>(null);
 
-  const watchlistRequest = useFetcher(getWatchlistApi, {
-    tab,
-    search: listState.search,
-    page: listState.page,
-  });
+  const watchlistRequest = useFetcher(
+    getWatchlistApi,
+    {
+      tab,
+      search: listState.search,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "watchlist", tags: LIST_CACHE_TAGS },
+  );
   const { error } = watchlistRequest;
   const isNotServed = error?.status === 404;
   // After a failed request the rows on screen belong to an earlier one.
@@ -192,8 +201,11 @@ const Watchlist = () => {
           <>
             <div
               aria-busy={watchlistRequest.isLoading}
-              className={watchlistRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                watchlistRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={watchlistRequest.isLoading} />
               <WatchlistTable
                 watchlistEntries={shownList.items}
                 onRemove={tab === "ACTIVE" ? setRemovedEntry : undefined}

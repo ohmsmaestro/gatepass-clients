@@ -4,8 +4,13 @@ import {
   DESIGN_ROUTE_INDEX_ROUTE_NAME,
   DesignRouteProvider,
   useGatepassFonts,
+  sendPendingSessionRevocation,
   useSessionStore,
 } from "@gatepass/mobile-shell";
+import {
+  readClientHeaders,
+  useQueryCachePersistence,
+} from "@gatepass/mobile-shell/native";
 import {
   Button,
   ThemeProvider,
@@ -17,6 +22,7 @@ import {
   NavigationContainer,
   type Theme as NavigationTheme,
 } from "@react-navigation/native";
+import { useQueryClient } from "@tanstack/react-query";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo } from "react";
@@ -31,8 +37,10 @@ import { RootErrorBoundary } from "../components/RootErrorBoundary";
 import { StepUpPinSheet } from "../components/StepUpPinSheet";
 import { copy } from "../copy/en";
 import { AppLock, SplashArt } from "../features/auth";
-import { appVersionHeaders } from "../lib/appVersion";
-import { useConnectivityWiring } from "../lib/connectivity";
+import { shouldPersistQueryKey } from "../data/keys";
+import { initializeAnalytics, trackScreenView } from "../lib/analytics";
+import { RUNNING_APP_VERSION } from "../lib/appVersion";
+import { useConnectivityWiring, useIsOnline } from "../lib/connectivity";
 import { noteServerDate, restoreServerClockOffset } from "../lib/serverClock";
 import { tenantRouteRegistry } from "../navigation/route-registry";
 import { environment } from "./env";
@@ -54,8 +62,6 @@ void restoreServerClockOffset().catch(() => undefined);
 export function TenantApp() {
   const { areFontsReady, error: fontError } = useGatepassFonts();
   const canRender = areFontsReady || fontError !== null;
-  // Connection and foreground state feed the queries from the first frame.
-  useConnectivityWiring();
 
   useEffect(() => {
     if (canRender) {
@@ -104,23 +110,53 @@ export function TenantApp() {
 
 /**
  * Every request names the home it is about (`X-Tenancy-Id`) and the build
- * that sends it (`X-App-Version`, `X-App-Platform`).
+ * and install that send it (`X-App-Version`, `X-App-Platform`,
+ * `X-Install-Id`). The API client adds `X-Request-Id` itself.
  */
-function requestHeaders(): Record<string, string> {
+async function requestHeaders(): Promise<Record<string, string>> {
   const { activeTenancyId } = useSessionStore.getState();
   return {
-    ...appVersionHeaders(),
+    ...(await readClientHeaders()),
     ...(activeTenancyId ? { "X-Tenancy-Id": activeTenancyId } : {}),
   };
 }
 
+/** A persisted answer may be shown for 30 days (SYSTEM_DESIGN section 8). */
+const PERSISTED_CACHE_MAXIMUM_AGE_MILLISECONDS = 30 * 24 * 60 * 60 * 1000;
+
 /**
- * What runs for the whole app, signed in or not: the global error
- * handler with the supported-version check, and the watch that notices
- * the active home leaving the account.
+ * What runs for the whole app, signed in or not: connectivity (NetInfo
+ * plus the two-failed-requests heuristic), the persisted query cache, the
+ * global error handler with the supported-version check, the watch that
+ * notices the active home leaving the account, and the revocation of a
+ * session that was signed out without internet.
  */
 function SessionFoundation() {
+  const queryClient = useQueryClient();
+  const isOnline = useIsOnline();
+  // Connection and foreground state feed the queries from the first frame.
+  useConnectivityWiring(queryClient);
+  useQueryCachePersistence({
+    appVersion: RUNNING_APP_VERSION,
+    maximumAgeMilliseconds: PERSISTED_CACHE_MAXIMUM_AGE_MILLISECONDS,
+    shouldPersistQueryKey,
+  });
   useHomeAccessWatch();
+
+  useEffect(() => {
+    initializeAnalytics();
+  }, []);
+
+  useEffect(() => {
+    // At start and on every reconnect (TEN-212).
+    if (isOnline) {
+      void sendPendingSessionRevocation({
+        baseUrl: environment.apiUrl,
+        clientName: CLIENT_NAME,
+      }).catch(() => undefined);
+    }
+  }, [isOnline]);
+
   return <GlobalErrorHandling />;
 }
 
@@ -147,12 +183,19 @@ function ThemedNavigation() {
       ref={navigationRef}
       theme={navigationTheme}
       linking={linking}
+      onReady={reportCurrentRoute}
+      onStateChange={reportCurrentRoute}
     >
       <StatusBar style="dark" />
       <RootNavigator />
       {environment.designPreview ? <DesignRoutesButton /> : null}
     </NavigationContainer>
   );
+}
+
+/** A screen view per route change (route name only, no parameters). */
+function reportCurrentRoute(): void {
+  trackScreenView(navigationRef.getCurrentRoute()?.name);
 }
 
 /** Development only: opens the list of every route from any screen. */

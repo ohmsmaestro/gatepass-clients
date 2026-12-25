@@ -9,6 +9,7 @@ import {
   formatDayAndMonth,
   lagosDayKey,
 } from "@/utils/functions/format";
+import { smsCostEstimateKobo, smsSegmentCount } from "@/utils/functions/sms";
 
 /** The role chips of "Send to", in the order the design draws them. */
 export const AUDIENCE_ROLES: readonly AudienceRole[] = [
@@ -38,21 +39,11 @@ export function audienceRoleCount(
   return audienceRole === "LANDLORDS" ? audiences.landlords : audiences.guards;
 }
 
-/** Characters one text message holds, and each part of a longer one. */
-const SINGLE_SMS_CHARACTERS = 160;
-const SMS_PART_CHARACTERS = 153;
 const KOBO_PER_TEN_NAIRA = 1000;
 /** Estimates from ₦100 up are rounded to the nearest ₦10. */
 const ROUNDED_FROM_KOBO = 10_000;
 
-/** Text messages a message of this length is sent as; at least one. */
-export function smsSegmentCount(messageText: string): number {
-  const characterCount = messageText.trim().length;
-  if (characterCount <= SINGLE_SMS_CHARACTERS) {
-    return 1;
-  }
-  return Math.ceil(characterCount / SMS_PART_CHARACTERS);
-}
+export { smsSegmentCount };
 
 /**
  * The SMS estimate of the composer: recipients × text messages × the
@@ -64,8 +55,11 @@ export function smsEstimateText(
   messageText: string,
   smsUnitCostKobo: number,
 ): string {
-  const estimateKobo =
-    recipientCount * smsSegmentCount(messageText) * smsUnitCostKobo;
+  const estimateKobo = smsCostEstimateKobo(
+    recipientCount,
+    messageText,
+    smsUnitCostKobo,
+  );
   // A small estimate is shown as it is: rounding ₦4 to the nearest ₦10 says ₦0.
   const roundedKobo =
     estimateKobo < ROUNDED_FROM_KOBO

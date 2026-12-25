@@ -1,11 +1,12 @@
 import type { Schema } from "@gatepass/api-client";
-import type {
-  CachedPass,
-  PassTombstone,
-  PassType,
-  StoredSigningKey,
-  TombstoneReason,
-  VerifierLookups,
+import {
+  type CachedPass,
+  type PassTombstone,
+  type PassType,
+  type StoredSigningKey,
+  type TombstoneReason,
+  type VerifierLookups,
+  isWithinStaffSchedule,
 } from "../../domain/verifier/verifier";
 import type { VisitCategory } from "../../domain/visits/visitRules";
 import {
@@ -15,6 +16,12 @@ import {
 } from "../../domain/watchlist/watchlist";
 import type { SqlRow } from "../db/database";
 import type { GateReader } from "../db/gateReader";
+
+/**
+ * Estates are in Nigeria (Africa/Lagos, UTC+1, no daylight saving); a
+ * caller with another estate's offset passes it in.
+ */
+const ESTATE_UTC_OFFSET_MINUTES = 60;
 
 /**
  * The read side of the gate cache: passes, tombstones, keys, units, the
@@ -467,6 +474,59 @@ export function createGateCache(reader: GateReader) {
     },
   };
 
+  /**
+   * "214 valid passes": passes usable right now (SYSTEM_DESIGN section
+   * 4.3) — not retired, active, inside their window, the house not paused
+   * and, for staff, allowed now by the schedule.
+   */
+  function countValid(
+    nowMilliseconds: number,
+    utcOffsetMinutes = ESTATE_UTC_OFFSET_MINUTES,
+  ): number {
+    const unscheduledCount =
+      reader.first<{ passes: number }>(
+        `SELECT COUNT(*) AS passes FROM passes
+         LEFT JOIN units ON units.id = passes.unit_id
+         WHERE passes.retired = 0 AND passes.status = 'ACTIVE'
+           AND passes.valid_from <= ? AND passes.valid_until >= ?
+           AND COALESCE(units.access_paused, 0) = 0
+           AND (passes.schedule_day_mask IS NULL
+             OR passes.arrive_from_min IS NULL
+             OR passes.leave_by_min IS NULL)`,
+        [nowMilliseconds, nowMilliseconds],
+      )?.passes ?? 0;
+    const scheduledRows = reader.all<{
+      schedule_day_mask: number;
+      arrive_from_min: number;
+      leave_by_min: number;
+    }>(
+      `SELECT passes.schedule_day_mask, passes.arrive_from_min,
+         passes.leave_by_min
+       FROM passes
+       LEFT JOIN units ON units.id = passes.unit_id
+       WHERE passes.retired = 0 AND passes.status = 'ACTIVE'
+         AND passes.valid_from <= ? AND passes.valid_until >= ?
+         AND COALESCE(units.access_paused, 0) = 0
+         AND passes.schedule_day_mask IS NOT NULL
+         AND passes.arrive_from_min IS NOT NULL
+         AND passes.leave_by_min IS NOT NULL`,
+      [nowMilliseconds, nowMilliseconds],
+    );
+    const scheduledCount = scheduledRows.filter((scheduleRow) =>
+      isWithinStaffSchedule(
+        {
+          roleLabel: null,
+          dayMask: scheduleRow.schedule_day_mask,
+          arriveFromMinutes: scheduleRow.arrive_from_min,
+          leaveByMinutes: scheduleRow.leave_by_min,
+        },
+        nowMilliseconds,
+        utcOffsetMinutes,
+      ),
+    ).length;
+    return unscheduledCount + scheduledCount;
+  }
+
   return {
     lookups,
     unit,
@@ -482,16 +542,22 @@ export function createGateCache(reader: GateReader) {
         .map(toWatchlistEntry);
     },
 
-    /** "312 passes saved on this phone": passes that can still be used. */
-    validPassCount(nowMilliseconds: number): number {
+    /**
+     * "312 passes saved on this phone" and the heartbeat's
+     * `cachedPassCount`: every pass record that is not retired
+     * (SYSTEM_DESIGN section 4.3).
+     */
+    countSaved(): number {
       return (
         reader.first<{ passes: number }>(
-          `SELECT COUNT(*) AS passes FROM passes
-           WHERE retired = 0 AND valid_until >= ?`,
-          [nowMilliseconds],
+          "SELECT COUNT(*) AS passes FROM passes WHERE retired = 0",
         )?.passes ?? 0
       );
     },
+
+    countValid,
+    /** The name the gate screens grew up with; the same count as `countValid`. */
+    validPassCount: countValid,
 
     eventGuests(passId: string): EventGuest[] {
       return reader

@@ -33,7 +33,7 @@ import { RecentGuestChips } from "../components/RecentGuestChips";
 import { useOwnerFirstName } from "../hooks/usePassHome";
 import { useCreatePass, useUpdatePass } from "../hooks/usePassMutations";
 import { usePass, usePassOptions } from "../hooks/usePasses";
-import { pickContactName } from "../model/contactPicker";
+import { pickContactName } from "../../../lib/contactPicker";
 import { passErrorMessage } from "../model/passErrors";
 import {
   type CreatePassRequest,

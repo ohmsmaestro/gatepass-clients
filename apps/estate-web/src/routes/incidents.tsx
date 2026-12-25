@@ -54,6 +54,10 @@ import {
   emergencyBannerText,
   subscribeToIncidentChanges,
 } from "@/utils/functions/incidents";
+import { RefetchHairline } from "@/components/ui/refetch-hairline";
+
+/** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
+const LIST_CACHE_TAGS: readonly string[] = ["incidents"];
 
 const ALL_TYPES = "";
 const INCIDENT_TABS: readonly IncidentListTab[] = [
@@ -130,13 +134,18 @@ const Incidents = () => {
   });
   const { tab, category, range } = listState.filters;
 
-  const incidentsRequest = useFetcher(getIncidentsApi, {
-    tab,
-    category,
-    range,
-    search: listState.search,
-    page: listState.page,
-  });
+  const incidentsRequest = useFetcher(
+    getIncidentsApi,
+    {
+      tab,
+      category,
+      range,
+      search: listState.search,
+      page: listState.page,
+    },
+    [],
+    { cacheKey: "incidents", tags: LIST_CACHE_TAGS },
+  );
   const { error } = incidentsRequest;
   const isNotServed = error?.status === 404;
   // After a failed request the rows on screen belong to an earlier one.
@@ -304,8 +313,11 @@ const Incidents = () => {
           <>
             <div
               aria-busy={incidentsRequest.isLoading}
-              className={incidentsRequest.isLoading ? "opacity-60" : undefined}
+              className={
+                incidentsRequest.isLoading ? "relative opacity-60" : undefined
+              }
             >
+              <RefetchHairline isActive={incidentsRequest.isLoading} />
               <IncidentsTable
                 incidentRows={shownList.items}
                 highlightedIncidentId={activeEmergency?.incidentId ?? null}

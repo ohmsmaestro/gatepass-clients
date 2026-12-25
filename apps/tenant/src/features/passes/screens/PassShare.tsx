@@ -1,4 +1,5 @@
 // 20 · Pass ready to share (PassShare.dc.html)
+import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import {
   AppText,
   Banner,
@@ -375,11 +376,7 @@ function ShareBody({ pass, queuedPass }: ShareBodyProps) {
               onPress={revoke}
             />
           </View>
-          {!isOnline ? (
-            <AppText variant="meta" tone="secondary" align="center">
-              {copy.passes.share.needsInternet}
-            </AppText>
-          ) : null}
+          <OfflineWriteNotice message={copy.passes.share.needsInternet} />
         </>
       ) : (
         <Banner tone="neutral" message={copy.passes.share.notShareable} />

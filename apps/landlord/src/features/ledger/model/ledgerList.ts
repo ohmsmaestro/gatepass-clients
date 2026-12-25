@@ -196,7 +196,7 @@ export function presentLedgerEntry(
     ? formatNaira(-Math.abs(entry.amountKobo))
     : entry.status === "OWING"
       ? formatNaira(entry.amountKobo)
-      : `+${formatNaira(entry.amountKobo)}`;
+      : formatNaira(entry.amountKobo, { signed: true });
 
   return {
     iconKind,

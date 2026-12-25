@@ -1,7 +1,6 @@
 // 51 · Details saved (ProfileSaved.dc.html)
+import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
-import { useEffect } from "react";
-import { BackHandler } from "react-native";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 
@@ -12,13 +11,7 @@ import { copy } from "../../../copy/en";
 export function ProfileSaved() {
   const navigation = useTenantNavigation();
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => true,
-    );
-    return () => subscription.remove();
-  }, []);
+  useLockedSuccessScreen();
 
   return (
     <ResultScreen

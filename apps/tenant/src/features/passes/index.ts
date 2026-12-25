@@ -19,6 +19,7 @@ import { PassShare } from "./screens/PassShare";
 import { StaffPass } from "./screens/StaffPass";
 import { WhenSheet } from "./screens/WhenSheet";
 
+export { noteGateAccess } from "./offline/offlinePassCreation";
 export { usePasses } from "./hooks/usePasses";
 export { useDevicePassKeyRegistration } from "./hooks/useDevicePassKeyRegistration";
 export { RejectedPassRow } from "./components/RejectedPassRow";

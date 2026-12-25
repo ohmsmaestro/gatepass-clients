@@ -42,7 +42,13 @@ export function GlobalErrorHandling() {
         }
         noteRequestError(cacheEvent.action.error, apiClient);
         if (cacheEvent.mutation.meta?.reportsErrors === true) {
-          void reportUnhandledError(cacheEvent.action.error, apiClient);
+          const failedMutation = cacheEvent.mutation;
+          void reportUnhandledError(cacheEvent.action.error, apiClient, () => {
+            // "Try again": the same write with the same variables.
+            void failedMutation
+              .execute(failedMutation.state.variables)
+              .catch(() => undefined);
+          });
         }
       });
     return () => {

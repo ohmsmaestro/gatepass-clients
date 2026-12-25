@@ -17,6 +17,7 @@ import type { GuardPickerRow } from "../../../domain/roster/guardPicker";
 import { copy } from "../../../i18n/en";
 import { refreshLockout } from "../../../services/session/lockoutService";
 import { syncGuardDirectory } from "../../../services/sync/guardDirectorySync";
+import { useSyncStatus } from "../../../services/sync/useSyncStatus";
 import { useDeviceStore } from "../../../state/deviceStore";
 import { useSignInNoticeStore } from "../../../state/signInNoticeStore";
 import { BrandRow } from "../../../ui/BrandRow";
@@ -45,9 +46,7 @@ export function GuardLogin() {
   const navigation = useNavigation<GuardStackNavigation>();
   const estate = useDeviceStore((device) => device.estate);
   const gate = useDeviceStore((device) => device.gate);
-  const lastSyncAt = useDeviceStore((device) => device.lastSyncAt);
-  const connectivity = useDeviceStore((device) => device.connectivity);
-  const isSyncing = useDeviceStore((device) => device.isSyncing);
+  const syncStatus = useSyncStatus();
   const [searchText, setSearchText] = useState("");
   const [isShowingAll, setIsShowingAll] = useState(false);
   const [focusCount, setFocusCount] = useState(0);
@@ -85,20 +84,22 @@ export function GuardLogin() {
       : picker.otherRows.slice(0, COLLAPSED_OTHER_ROW_COUNT);
   const hasHiddenRows = shownOtherRows.length < picker.otherRows.length;
 
-  const syncedTime = lastSyncAt ? formatTime(lastSyncAt) : null;
-  let syncPill: { label: string; tone: "allow" | "check" | "neutral" } | null =
-    null;
-  if (connectivity === "offline") {
+  const syncedTime =
+    syncStatus.lastSyncAtMilliseconds === null
+      ? null
+      : formatTime(syncStatus.lastSyncAtMilliseconds);
+  let syncPill: { label: string; tone: "allow" | "check" | "neutral" };
+  if (syncStatus.kind === "syncing") {
+    syncPill = { label: copy.login.syncing, tone: "neutral" };
+  } else if (syncStatus.kind === "synced" && syncedTime !== null) {
+    syncPill = { label: copy.login.synced(syncedTime), tone: "allow" };
+  } else {
     syncPill = {
       label: syncedTime
         ? copy.login.offlineSynced(syncedTime)
         : copy.login.offline,
       tone: "check",
     };
-  } else if (syncedTime) {
-    syncPill = { label: copy.login.synced(syncedTime), tone: "allow" };
-  } else if (isSyncing) {
-    syncPill = { label: copy.login.syncing, tone: "neutral" };
   }
 
   function renderRows(rows: readonly GuardPickerRow[]) {
@@ -129,11 +130,7 @@ export function GuardLogin() {
             ? copy.login.deviceLine(estate.name, gate.name)
             : undefined
         }
-        trailing={
-          syncPill ? (
-            <StatusPill tone={syncPill.tone} label={syncPill.label} />
-          ) : null
-        }
+        trailing={<StatusPill tone={syncPill.tone} label={syncPill.label} />}
       />
       <AppText variant="flowHeading" style={styles.heading}>
         {copy.login.heading}
