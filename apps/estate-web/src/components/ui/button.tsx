@@ -1,5 +1,6 @@
 import classNames from "classnames";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useOnlineStatus } from "@/components/hooks/use-online-status";
 import { Spinner } from "./loader";
 
 export type ButtonVariant =
@@ -72,11 +73,14 @@ const Button = ({
   );
 
   const isOnSolidBackground = variant === "primary" || variant === "danger";
+  // Offline, nothing can be sent: submit buttons wait for the connection.
+  const { isOnline } = useOnlineStatus();
+  const isWaitingForConnection = type === "submit" && !isOnline;
 
   return (
     <button
       type={type}
-      disabled={disabled || isLoading}
+      disabled={disabled || isLoading || isWaitingForConnection}
       aria-busy={isLoading}
       className={buttonClasses}
       {...otherProps}

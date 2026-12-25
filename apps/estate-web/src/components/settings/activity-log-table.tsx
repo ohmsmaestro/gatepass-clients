@@ -1,6 +1,7 @@
 /** 206 · Settings — Activity log (WebAuditLog.dc.html): the log table. */
 import type { AuditLogRow } from "@/api/interfaces/audit";
 import { Avatar } from "@/components/ui/avatar";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Table,
   TableBody,
@@ -10,6 +11,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AUDIT_AREA_LABELS, auditTimeLabel } from "@/utils/functions/audit";
+
+/** The headings, also drawn by the table's skeleton. */
+export const ACTIVITY_LOG_COLUMN_HEADINGS = [
+  "When",
+  "Who",
+  "What",
+  "Area",
+  "Where",
+];
 
 interface ActivityLogTableProps {
   auditRows: AuditLogRow[];
@@ -54,7 +64,13 @@ const ActivityLogTable = ({ auditRows }: ActivityLogTableProps) => (
           <TableCell className="whitespace-normal text-content">
             {auditRow.summary}
           </TableCell>
-          <TableCell>{AUDIT_AREA_LABELS[auditRow.area]}</TableCell>
+          <TableCell>
+            <StatusBadge
+              status={auditRow.area}
+              tone="neutral"
+              label={AUDIT_AREA_LABELS[auditRow.area] ?? auditRow.area}
+            />
+          </TableCell>
           <TableCell>{auditRow.clientLabel || "—"}</TableCell>
         </TableRow>
       ))}

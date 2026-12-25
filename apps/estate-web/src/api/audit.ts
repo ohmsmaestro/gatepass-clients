@@ -141,6 +141,7 @@ function getAuditLogApi(auditLogQuery: AuditLogQuery) {
         actorId: auditLogQuery.actorId || undefined,
         area: auditLogQuery.area || undefined,
         from: auditLogQuery.from || undefined,
+        to: auditLogQuery.to || undefined,
         page: auditLogQuery.page,
         size: AUDIT_LOG_PAGE_SIZE,
       },

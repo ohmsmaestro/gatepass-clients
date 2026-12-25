@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 
 /**
@@ -20,10 +20,25 @@ const COMPANION_PARAMETERS = [
   "deviceId",
   "inviteId",
   "memberId",
+  "forGate",
 ];
 
-export function useOverlay(parameter: OverlayParameter) {
+interface OverlayOptions {
+  /**
+   * Companion names this page also uses as list filters (`gateId` on
+   * 164 · Gate activity and 172 · Guards & gates): closing the overlay
+   * leaves them in the address bar.
+   */
+  keptParameters?: readonly string[];
+}
+
+export function useOverlay(
+  parameter: OverlayParameter,
+  { keptParameters }: OverlayOptions = {},
+) {
   const [searchParameters, setSearchParameters] = useSearchParams();
+  // The options are read once: a page does not change its filters.
+  const keptParameterNames = useRef(keptParameters ?? []).current;
   const value = searchParameters.get(parameter);
 
   const open = useCallback(
@@ -47,11 +62,13 @@ export function useOverlay(parameter: OverlayParameter) {
       const nextParameters = new URLSearchParams(currentParameters);
       nextParameters.delete(parameter);
       for (const companionName of COMPANION_PARAMETERS) {
-        nextParameters.delete(companionName);
+        if (!keptParameterNames.includes(companionName)) {
+          nextParameters.delete(companionName);
+        }
       }
       return nextParameters;
     });
-  }, [parameter, setSearchParameters]);
+  }, [parameter, setSearchParameters, keptParameterNames]);
 
   return { isOpen: value !== null, value, open, close };
 }

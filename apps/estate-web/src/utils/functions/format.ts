@@ -62,3 +62,29 @@ export function initialsOf(fullName: string): string {
       : "";
   return `${firstInitial}${lastInitial}`.toUpperCase();
 }
+
+const LONG_DAY_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Lagos",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+function longDayParts(dateInput: string | Date): Record<string, string> {
+  const dayParts: Record<string, string> = {};
+  for (const datePart of LONG_DAY_FORMAT.formatToParts(new Date(dateInput))) {
+    dayParts[datePart.type] = datePart.value;
+  }
+  return dayParts;
+}
+
+/** The day in full, in estate time: "Thursday 24 December" (160 · Overview). */
+export function formatLongDay(dateInput: string | Date): string {
+  const dayParts = longDayParts(dateInput);
+  return `${dayParts.weekday ?? ""} ${dayParts.day ?? ""} ${dayParts.month ?? ""}`.trim();
+}
+
+/** The weekday in full, in estate time: "Thursday" ("on last Thursday"). */
+export function formatLongWeekday(dateInput: string | Date): string {
+  return longDayParts(dateInput).weekday ?? "";
+}

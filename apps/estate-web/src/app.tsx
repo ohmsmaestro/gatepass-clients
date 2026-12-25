@@ -4,6 +4,7 @@ import ErrorBoundary from "@/components/ui/error-boundary";
 import { CircleLoader } from "@/components/ui/loader";
 import AuthContext from "@/context/auth-context";
 import LiveCountsContext from "@/context/live-counts-context";
+import RealtimeContext from "@/context/realtime-context";
 
 const loadAuthenticatedRouter = () =>
   import("./components/authenticated-router");
@@ -40,9 +41,13 @@ const App = () => {
         />
         <div className="router flex min-h-screen w-full">
           {isAuthenticated && user ? (
-            <LiveCountsContext.Provider>
-              <AuthenticatedRouter />
-            </LiveCountsContext.Provider>
+            // The realtime stream lives exactly as long as the signed-in
+            // console: signing out unmounts the provider and closes it.
+            <RealtimeContext.Provider>
+              <LiveCountsContext.Provider>
+                <AuthenticatedRouter />
+              </LiveCountsContext.Provider>
+            </RealtimeContext.Provider>
           ) : (
             <UnauthenticatedRouter />
           )}

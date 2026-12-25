@@ -1,3 +1,4 @@
+import { todayDayKey } from "@gatepass/core";
 import clientRequest from "./client";
 import { handleRequest } from "./client/request";
 import {
@@ -81,34 +82,50 @@ const PREVIEW_MISMATCH_ACCOUNT_PREFIX = "999";
 
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7];
 
+/** What the artboards draw on a gate phone card (172 · Guards & gates). */
+interface PreviewGatePhone {
+  model: string;
+  enrolledOn: string;
+  online: boolean;
+  batteryPct: number;
+  /** Estate clock time of the last sync today: "14:20". */
+  lastSyncClock: string;
+  pendingEvents: number;
+  currentGuard: Gate["currentGuard"];
+}
+
+function previewGateId(gateNumber: number): string {
+  return `00000000-0000-4000-8000-00000000a00${gateNumber}`;
+}
+
 function previewGate(
   gateNumber: number,
   gateFields: Pick<
     Gate,
     "name" | "descriptor" | "tag" | "traffic" | "open24h" | "openHours"
   >,
-  deviceModel: string | null,
+  gatePhone: PreviewGatePhone | null,
 ): Gate {
   return {
-    id: `00000000-0000-4000-8000-00000000a00${gateNumber}`,
+    id: previewGateId(gateNumber),
     ...gateFields,
     opensAt: gateFields.open24h ? null : "06:00",
     closesAt: gateFields.open24h ? null : "22:00",
     openDays: EVERY_DAY,
     directionsNote: null,
     status: "ACTIVE",
-    device: deviceModel
+    device: gatePhone
       ? {
           id: `00000000-0000-4000-8000-00000000d00${gateNumber}`,
-          model: deviceModel,
-          enrolledOn: "2026-03-02",
-          online: true,
-          batteryPct: 82,
-          lastSyncAt: "2026-12-24T14:50:00+01:00",
-          pendingEvents: 0,
+          model: gatePhone.model,
+          enrolledOn: gatePhone.enrolledOn,
+          online: gatePhone.online,
+          batteryPct: gatePhone.batteryPct,
+          lastSyncAt: `${todayDayKey()}T${gatePhone.lastSyncClock}:00+01:00`,
+          pendingEvents: gatePhone.pendingEvents,
         }
       : null,
-    currentGuard: null,
+    currentGuard: gatePhone?.currentGuard ?? null,
     version: 1,
   };
 }
@@ -124,7 +141,18 @@ let previewGates: Gate[] = [
       open24h: true,
       openHours: "24 hours",
     },
-    "Tecno Spark 20",
+    {
+      model: "Tecno Spark 20",
+      enrolledOn: "2026-03-02",
+      online: true,
+      batteryPct: 86,
+      lastSyncClock: "14:20",
+      pendingEvents: 0,
+      currentGuard: {
+        id: "00000000-0000-4000-8000-000000006001",
+        name: "Musa Abubakar",
+      },
+    },
   ),
   previewGate(
     2,
@@ -136,7 +164,18 @@ let previewGates: Gate[] = [
       open24h: false,
       openHours: "6 am – 10 pm",
     },
-    "Samsung A15",
+    {
+      model: "Samsung A15",
+      enrolledOn: "2026-03-02",
+      online: false,
+      batteryPct: 41,
+      lastSyncClock: "13:52",
+      pendingEvents: 4,
+      currentGuard: {
+        id: "00000000-0000-4000-8000-000000006002",
+        name: "Ibrahim Sule",
+      },
+    },
   ),
   previewGate(
     3,
@@ -148,9 +187,44 @@ let previewGates: Gate[] = [
       open24h: false,
       openHours: "6 am – 10 pm",
     },
-    "Tecno Spark 20",
+    {
+      model: "Tecno Spark 20",
+      enrolledOn: "2026-04-09",
+      online: true,
+      batteryPct: 63,
+      lastSyncClock: "14:19",
+      pendingEvents: 0,
+      currentGuard: {
+        id: "00000000-0000-4000-8000-000000006003",
+        name: "Grace Okon",
+      },
+    },
   ),
 ];
+
+/** Design preview: the gates as they stand, for the guards preview (172–177). */
+export function readPreviewGates(): Gate[] {
+  return previewGates;
+}
+
+/**
+ * Design preview: a gate's phone is revoked (`null`) or a new one is
+ * enrolled, so the gate cards and Settings → Estate & gates agree.
+ */
+export function setPreviewGateDevice(
+  gateId: string,
+  device: Gate["device"],
+): void {
+  previewGates = previewGates.map((gate) =>
+    gate.id === gateId
+      ? {
+          ...gate,
+          device,
+          currentGuard: device ? gate.currentGuard : null,
+        }
+      : gate,
+  );
+}
 
 let previewVisitorRules: VisitorRules = {
   askResidentForWalkIns: true,

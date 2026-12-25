@@ -1,9 +1,13 @@
 import clientRequest from "./client";
 import { handleRequest } from "./client/request";
 import { IS_DESIGN_PREVIEW, designPreviewResponse } from "./design-preview";
+import { previewOverview, readPreviewEmergency } from "./gate-preview";
+import { previewOpenIncidentCount } from "./incidents-preview";
 import { previewPendingLandlordInviteCount } from "./people-preview";
 import type {
   NavigationCounts,
+  Overview,
+  OverviewRange,
   SetupChecklist,
 } from "@/api/interfaces/overview";
 
@@ -27,11 +31,20 @@ const DESIGN_PREVIEW_SETUP_CHECKLIST: SetupChecklist = {
  * sidebar badge moves when an invite is sent or cancelled.
  */
 function designPreviewNavigationCounts(): NavigationCounts {
+  const previewEmergency = readPreviewEmergency();
   return {
-    openIncidents: 2,
+    openIncidents: previewOpenIncidentCount(),
     rosterGaps: 1,
     landlordInvites: previewPendingLandlordInviteCount(),
     unreadNotifications: 4,
+    ...(previewEmergency
+      ? {
+          activeEmergency: {
+            incidentId: previewEmergency.incidentId,
+            gateName: previewEmergency.gateName,
+          },
+        }
+      : {}),
   };
 }
 
@@ -55,4 +68,18 @@ function getNavigationCountsApi() {
   );
 }
 
-export { getSetupChecklistApi, getNavigationCountsApi };
+/**
+ * The dashboard in one read: today's figures, the entries chart for the
+ * chosen range, what needs attention, the latest activity, the gates and
+ * the collections. A card the role may not see is left out by the platform.
+ */
+function getOverviewApi({ range }: { range: OverviewRange }) {
+  if (IS_DESIGN_PREVIEW) {
+    return designPreviewResponse(previewOverview(range));
+  }
+  return handleRequest<Overview>(() =>
+    clientRequest().get("estate/overview", { params: { range } }),
+  );
+}
+
+export { getSetupChecklistApi, getNavigationCountsApi, getOverviewApi };

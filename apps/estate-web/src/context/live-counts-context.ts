@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createContainer } from "unstated-next";
 import type { NavigationCounts } from "@/api/interfaces/overview";
 import { getNavigationCountsApi } from "@/api/overview";
 import AuthContext from "./auth-context";
+import RealtimeContext from "./realtime-context";
+
+/** The emergency alert open on the estate now, for the banner (EST-FR-021). */
+export type ActiveEmergency = NonNullable<NavigationCounts["activeEmergency"]>;
 
 /** Counts shown as sidebar badges, on the notifications bell and on sign-out. */
 export interface LiveCounts {
@@ -12,40 +16,71 @@ export interface LiveCounts {
   unreadNotifications: number;
 }
 
+/** The counts as they are held: with the open emergency alert, if any. */
+interface LiveCountsSnapshot extends LiveCounts {
+  /** `null` when no emergency alert is open. */
+  activeEmergency: ActiveEmergency | null;
+}
+
 /** The counts and a way to read them again after a change made here. */
-export interface LiveCountsState extends LiveCounts {
+export interface LiveCountsState extends LiveCountsSnapshot {
   /** Reads the counts again, e.g. after a landlord invite is sent or cancelled. */
   refreshLiveCounts: () => void;
 }
 
-const NO_COUNTS: LiveCounts = {
+const NO_COUNTS: LiveCountsSnapshot = {
   openIncidents: 0,
   uncoveredShifts: 0,
   pendingLandlordInvites: 0,
   unreadNotifications: 0,
+  activeEmergency: null,
 };
 
+/** Realtime events that move a count without carrying the new counts. */
+const COUNT_HINT_EVENTS: readonly string[] = [
+  "incident.raised",
+  "incident.updated",
+  "incident.closed",
+  "sos.raised",
+  "roster.gap",
+  "landlord.joined",
+];
+/** Hints that arrive together are answered by one read. */
+const HINT_SETTLE_MILLISECONDS = 400;
+
+function isNavigationCounts(eventData: object): eventData is NavigationCounts {
+  return (
+    typeof (eventData as NavigationCounts).unreadNotifications === "number"
+  );
+}
+
 /** A count the platform leaves out (the role lacks its area) is zero. */
-function liveCountsFrom(navigationCounts: NavigationCounts): LiveCounts {
+function liveCountsFrom(
+  navigationCounts: NavigationCounts,
+): LiveCountsSnapshot {
   return {
     openIncidents: navigationCounts.openIncidents ?? 0,
     uncoveredShifts: navigationCounts.rosterGaps ?? 0,
     pendingLandlordInvites: navigationCounts.landlordInvites ?? 0,
     unreadNotifications: navigationCounts.unreadNotifications,
+    activeEmergency: navigationCounts.activeEmergency ?? null,
   };
 }
 
 /**
  * Badge counts of the active estate. They are read from
  * `GET /estate/nav-counts` when the console opens and again whenever the
- * tab is shown; the realtime connection will keep them current once it
- * exists. Until the counts arrive, or when they cannot be read, every count
+ * tab is shown. The realtime connection keeps them current in between:
+ * `counts.updated` carries the new counts, an incident, roster or landlord
+ * event asks for a fresh read, and so does every reconnect. Until the counts arrive, or when they cannot be read, every count
  * is zero and the badges stay hidden.
  */
 function useLiveCountsState(): LiveCountsState {
   const { membership } = AuthContext.useContainer();
+  const { subscribe, subscribeToResync } = RealtimeContext.useContainer();
   const activeEstateId = membership?.estateId;
-  const [liveCounts, setLiveCounts] = useState<LiveCounts>(NO_COUNTS);
+  const hintTimer = useRef<number>();
+  const [liveCounts, setLiveCounts] = useState<LiveCountsSnapshot>(NO_COUNTS);
 
   const loadLiveCounts = useCallback(async () => {
     const [navigationCounts, error] = await getNavigationCountsApi();
@@ -71,6 +106,33 @@ function useLiveCountsState(): LiveCountsState {
     return () =>
       document.removeEventListener("visibilitychange", reloadWhenShown);
   }, [activeEstateId, loadLiveCounts]);
+
+  useEffect(() => {
+    const unsubscribeFromEvents = subscribe((liveFeedEvent) => {
+      if (
+        liveFeedEvent.type === "counts.updated" &&
+        isNavigationCounts(liveFeedEvent.data)
+      ) {
+        setLiveCounts(liveCountsFrom(liveFeedEvent.data));
+        return;
+      }
+      if (COUNT_HINT_EVENTS.includes(liveFeedEvent.type)) {
+        window.clearTimeout(hintTimer.current);
+        hintTimer.current = window.setTimeout(
+          () => void loadLiveCounts(),
+          HINT_SETTLE_MILLISECONDS,
+        );
+      }
+    });
+    const unsubscribeFromResync = subscribeToResync(
+      () => void loadLiveCounts(),
+    );
+    return () => {
+      window.clearTimeout(hintTimer.current);
+      unsubscribeFromEvents();
+      unsubscribeFromResync();
+    };
+  }, [subscribe, subscribeToResync, loadLiveCounts]);
 
   const refreshLiveCounts = useCallback(() => {
     void loadLiveCounts();

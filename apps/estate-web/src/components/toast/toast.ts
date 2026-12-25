@@ -1,3 +1,4 @@
+import { type MouseEvent, createElement, useState } from "react";
 import { toast, type ToastOptions } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -34,3 +35,74 @@ export const NotifyWarning = (
   message: string,
   durationMilliseconds = DEFAULT_DURATION_MILLISECONDS,
 ) => toast.warn(message, toastOptions(durationMilliseconds));
+
+interface ToastAction {
+  /** The lime words after the divider: "Undo", "View changes". */
+  label: string;
+  onSelect: () => void;
+}
+
+interface ActionToastContentProps {
+  message: string;
+  action: ToastAction;
+  closeToast?: () => void;
+}
+
+/** Message, hairline divider and one lime action that works once. */
+const ActionToastContent = ({
+  message,
+  action,
+  closeToast,
+}: ActionToastContentProps) => {
+  const [isUsed, setIsUsed] = useState(false);
+  return createElement(
+    "span",
+    { className: "flex items-center gap-3" },
+    createElement("span", { className: "min-w-0" }, message),
+    createElement("span", {
+      "aria-hidden": true,
+      className: "h-4 w-px shrink-0 bg-white/25",
+    }),
+    createElement(
+      "button",
+      {
+        type: "button",
+        disabled: isUsed,
+        className:
+          "shrink-0 font-semibold text-lime focus:outline-none focus-visible:ring-2 focus-visible:ring-lime disabled:opacity-50",
+        onClick: (event: MouseEvent) => {
+          event.stopPropagation();
+          setIsUsed(true);
+          action.onSelect();
+          closeToast?.();
+        },
+      },
+      action.label,
+    ),
+  );
+};
+
+/**
+ * A success toast with one action (171 · Incidents — incident closed:
+ * "Undo"; 180 · Shift roster — published: "View changes"). The countdown
+ * hairline shows the time left and does not pause on hover, because the
+ * server's window does not pause either; the action works once.
+ */
+export const NotifySuccessWithAction = (
+  message: string,
+  action: ToastAction,
+  durationMilliseconds = DEFAULT_DURATION_MILLISECONDS,
+) =>
+  toast.success(
+    ({ closeToast }) =>
+      createElement(ActionToastContent, { message, action, closeToast }),
+    {
+      ...toastOptions(durationMilliseconds),
+      hideProgressBar: false,
+      pauseOnHover: false,
+      pauseOnFocusLoss: false,
+      closeOnClick: false,
+      draggable: false,
+      role: "status",
+    },
+  );

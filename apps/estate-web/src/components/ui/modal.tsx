@@ -19,8 +19,11 @@ interface ModalProps {
   isDismissible?: boolean;
   /** Icon tile shown above the title. */
   icon?: ReactNode;
-  /** Tint of the icon tile; `danger` is the red tile of 163 · Sign-out confirm. */
-  iconTone?: "primary" | "danger";
+  /**
+   * Tint of the icon tile; `danger` is the red tile of 163 · Sign-out
+   * confirm, `warning` the amber one of 177 · Reset guard PIN.
+   */
+  iconTone?: "primary" | "danger" | "warning";
   footer?: ReactNode;
   children?: ReactNode;
 }
@@ -106,9 +109,10 @@ export const Modal = ({
                   <div
                     className={classNames(
                       "mb-4 inline-flex h-[52px] w-[52px] items-center justify-center rounded",
-                      iconTone === "danger"
-                        ? "bg-danger-bg text-danger-fg"
-                        : "bg-primary-100 text-primary-500",
+                      iconTone === "danger" && "bg-danger-bg text-danger-fg",
+                      iconTone === "warning" && "bg-warning-bg text-warning-fg",
+                      iconTone === "primary" &&
+                        "bg-primary-100 text-primary-500",
                     )}
                   >
                     {icon}

@@ -3,7 +3,7 @@ import { ArrowUpTrayIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { PlusIcon } from "@heroicons/react/20/solid";
 import { plural } from "@gatepass/core";
 import { useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { Unit, UnitListTab } from "@/api/interfaces/units";
 import { UNITS_PAGE_SIZE, getUnitsApi } from "@/api/units";
 import { useCan } from "@/components/hooks/use-can";
@@ -12,6 +12,7 @@ import { useListState } from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import PageHeader from "@/components/layout/page-header";
 import AddUnitDrawer from "@/components/units/add-unit-drawer";
+import ImportUnitsModal from "@/components/units/import-units-modal";
 import UnitStats from "@/components/units/unit-stats";
 import UnitsTable, { unitColumnHeadings } from "@/components/units/units-table";
 import Button from "@/components/ui/button";
@@ -37,6 +38,9 @@ import {
 } from "@/utils/functions/conflict";
 
 const ADD_DRAWER = "add";
+const IMPORT_MODAL = "import";
+/** Companion of `?modal=import`: the import job to restore. */
+const IMPORT_JOB_PARAMETER = "job";
 const ALL_STREETS = "";
 const UNIT_TABS: readonly UnitListTab[] = [
   "ALL",
@@ -55,6 +59,8 @@ const LIST_DEFAULTS = { tab: "ALL" as UnitListTab, streetId: ALL_STREETS };
 const Units = () => {
   const navigate = useNavigate();
   const drawer = useOverlay("drawer");
+  const modal = useOverlay("modal");
+  const [searchParameters, setSearchParameters] = useSearchParams();
   const canSeeMoney = useCan("MONEY");
   const { streets } = EstateContext.useContainer();
   const listState = useListState({
@@ -109,6 +115,22 @@ const Units = () => {
     void unitsRequest.makeRequest();
   }
 
+  /** The import's job id stays in the address bar, so a reload restores it. */
+  function changeImportJob(jobId: string | null) {
+    setSearchParameters(
+      (currentParameters) => {
+        const nextParameters = new URLSearchParams(currentParameters);
+        if (jobId) {
+          nextParameters.set(IMPORT_JOB_PARAMETER, jobId);
+        } else {
+          nextParameters.delete(IMPORT_JOB_PARAMETER);
+        }
+        return nextParameters;
+      },
+      { replace: true },
+    );
+  }
+
   function unitsSaved(createdUnits: Unit[], shouldInviteLandlord: boolean) {
     const firstUnit = createdUnits[0];
     if (shouldInviteLandlord && firstUnit) {
@@ -151,12 +173,10 @@ const Units = () => {
         subtitle={subtitle}
         actions={
           <>
-            {/* 184 · Houses & units — import units is not built yet. */}
             <Button
               variant="outline"
               dimension="md"
-              disabled
-              title="Importing a spreadsheet is coming soon"
+              onClick={() => modal.open(IMPORT_MODAL)}
               leftSlot={() => (
                 <ArrowUpTrayIcon className="h-4 w-4" aria-hidden="true" />
               )}
@@ -276,6 +296,13 @@ const Units = () => {
         isOpen={drawer.value === ADD_DRAWER}
         onClose={drawer.close}
         onSaved={unitsSaved}
+      />
+      <ImportUnitsModal
+        isOpen={modal.value === IMPORT_MODAL}
+        jobId={searchParameters.get(IMPORT_JOB_PARAMETER)}
+        onJobChange={changeImportJob}
+        onClose={modal.close}
+        onImported={refreshUnits}
       />
     </div>
   );

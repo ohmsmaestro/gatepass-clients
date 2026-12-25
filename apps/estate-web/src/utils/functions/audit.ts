@@ -22,17 +22,37 @@ export const AUDIT_AREA_LABELS: Record<AuditArea, string> = {
   ACCOUNT: "Account",
 };
 
-/** The periods of the date chip, as days counted back from today. */
+/** The date chip's "Custom range": two days chosen by hand. */
+export const CUSTOM_AUDIT_PERIOD = "CUSTOM";
+
+/**
+ * The periods of the date chip (estate PRD 6.13), as days counted back
+ * from today, then the custom range.
+ */
 export const AUDIT_PERIOD_OPTIONS = [
-  { value: "1", label: "Today" },
-  { value: "7", label: "Last 7 days" },
   { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
-  { value: "365", label: "Last 12 months" },
-  { value: "730", label: "Last 2 years" },
+  { value: "7", label: "Last 7 days" },
+  { value: "90", label: "Last 3 months" },
+  { value: CUSTOM_AUDIT_PERIOD, label: "Custom range" },
 ];
 
 export const DEFAULT_AUDIT_PERIOD = "30";
+export const AUDIT_PERIODS: readonly string[] = AUDIT_PERIOD_OPTIONS.map(
+  (periodOption) => periodOption.value,
+);
+
+/** The log is kept for two years: the earliest day a range can start. */
+const RETENTION_DAYS = 730;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function earliestAuditDay(now: Date = new Date()): string {
+  return lagosDayKey(now.getTime() - RETENTION_DAYS * MILLISECONDS_PER_DAY);
+}
+
+/** A `YYYY-MM-DD` day from the address bar, or empty when it is not one. */
+export function auditDayOf(dayText: string): string {
+  return DAY_PATTERN.test(dayText) ? dayText : "";
+}
 
 /** First day of a period that ends today, as `YYYY-MM-DD` in Lagos. */
 export function periodStartDay(

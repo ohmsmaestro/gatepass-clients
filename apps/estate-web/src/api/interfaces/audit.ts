@@ -13,5 +13,7 @@ export interface AuditLogQuery {
   area: AuditArea | "";
   /** First day of the period, `YYYY-MM-DD` in Lagos. */
   from: string;
+  /** Last day of the period, `YYYY-MM-DD` in Lagos; empty = up to today. */
+  to: string;
   page: number;
 }

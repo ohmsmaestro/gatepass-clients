@@ -1,5 +1,5 @@
 import { ChevronLeftIcon } from "@heroicons/react/24/outline";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 interface PageHeaderProps {
@@ -13,7 +13,12 @@ interface PageHeaderProps {
   actions?: ReactNode;
 }
 
-/** Page title row: back, H1 22 px, badge, subtitle and actions. Sets the document title. */
+/**
+ * Page title row: back, H1 22 px, badge, subtitle and actions. Sets the
+ * document title. When a page opens, focus moves to its H1 so a keyboard
+ * or screen-reader user starts at the top of the new page (estate
+ * ARCHITECTURE section 9); an open dialog keeps the focus it has.
+ */
 const PageHeader = ({
   title,
   badge,
@@ -21,9 +26,21 @@ const PageHeader = ({
   backTo,
   actions,
 }: PageHeaderProps) => {
+  const headingReference = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     document.title = `Gatepass Estate · ${title}`;
   }, [title]);
+
+  useEffect(() => {
+    const focusedElement = document.activeElement;
+    const isInsideDialog =
+      focusedElement instanceof HTMLElement &&
+      focusedElement.closest('[role="dialog"]') !== null;
+    if (!isInsideDialog) {
+      headingReference.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   return (
     <div className="flex items-start justify-between gap-4">
@@ -39,7 +56,11 @@ const PageHeader = ({
         ) : null}
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <h1 className="truncate text-title font-semibold tracking-tight text-content">
+            <h1
+              ref={headingReference}
+              tabIndex={-1}
+              className="truncate text-title font-semibold tracking-tight text-content focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            >
               {title}
             </h1>
             {badge}

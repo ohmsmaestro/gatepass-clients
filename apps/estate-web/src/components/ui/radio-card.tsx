@@ -15,8 +15,11 @@ interface RadioCardGroupProps<OptionValue extends string> {
   onChange: (value: OptionValue) => void;
   options: RadioCardOption<OptionValue>[];
   error?: string;
-  /** `row` puts short options side by side; `column` stacks them. */
-  variant?: "column" | "row";
+  /**
+   * `row` puts short options side by side; `column` stacks them; `grid`
+   * is two equal columns (the 2 × 2 outcomes of 170 · close incident).
+   */
+  variant?: "column" | "row" | "grid";
   disabled?: boolean;
 }
 
@@ -50,8 +53,10 @@ export const RadioCardGroup = <OptionValue extends string>({
     </RadioGroup.Label>
     <div
       className={classNames(
-        "mt-1.5 flex gap-2",
-        variant === "column" ? "flex-col" : "flex-wrap",
+        "mt-1.5 gap-2",
+        variant === "grid" ? "grid grid-cols-2" : "flex",
+        variant === "column" && "flex-col",
+        variant === "row" && "flex-wrap",
       )}
     >
       {options.map((option) => (
