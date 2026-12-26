@@ -16,7 +16,7 @@ import { useIsRealtimeConnected } from "../../../data/realtime";
 import { analytics } from "../../../lib/analytics";
 import { toAppError } from "../../../lib/errors";
 import { serverNow } from "../../../lib/serverClock";
-import { decideWalkIn } from "../../home";
+import { decideWalkIn } from "../../home/shared";
 import { fetchWalkInRequest } from "../api/gateApi";
 import {
   type WalkInDecision,

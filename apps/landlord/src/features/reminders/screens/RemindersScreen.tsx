@@ -61,6 +61,7 @@ import {
   reminderSettingsRequest,
   selectedChannels,
 } from "../model/reminderSchedule";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 type ReminderSettings = Schema<"LandlordReminderSettingsResponse">;
 
@@ -232,6 +233,7 @@ function RemindersForm({
   return (
     <Screen
       isScrollable={false}
+      contentStyle={fixedHeaderScreenStyle}
       footer={
         canManage ? (
           <View style={styles.footer}>

@@ -79,10 +79,10 @@ export function PropertyCard({
               label={copy.s112.occupied}
               value={copy.s112.occupiedOfUnits(occupiedCount, unitCount)}
             />
-            {isMoneyShown && property.expectedKobo !== undefined ? (
+            {isMoneyShown && property.rentRollKobo !== undefined ? (
               <PropertyStat
                 label={copy.s112.rentRoll}
-                value={formatNairaCompact(property.expectedKobo)}
+                value={formatNairaCompact(property.rentRollKobo)}
               />
             ) : null}
             {isMoneyShown && owingKobo !== null ? (

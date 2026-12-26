@@ -23,7 +23,10 @@ import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
 import { useSignupFlowStore } from "../../../state/signupFlow";
-import { createPasswordChecklist, passwordRefusalMessage } from "../../auth";
+import {
+  createPasswordChecklist,
+  passwordRefusalMessage,
+} from "../../auth/shared";
 import { isLegalVersionOutdated, useCompleteSignup } from "../hooks/useSignup";
 
 const RULE_STATE_LABELS = {

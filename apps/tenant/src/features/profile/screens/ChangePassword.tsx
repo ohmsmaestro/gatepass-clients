@@ -22,7 +22,7 @@ import { copy } from "../../../copy/en";
 import { useIsOnline } from "../../../lib/connectivity";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
 import { isStepUpCancelled } from "../../../lib/stepUp";
-import { passwordRefusalMessage, useSignOut } from "../../auth";
+import { passwordRefusalMessage, useSignOut } from "../../auth/shared";
 import { useChangePassword } from "../hooks/useSecurityPasswordChange";
 import { passwordStrength } from "../model/securityPasswordStrength";
 

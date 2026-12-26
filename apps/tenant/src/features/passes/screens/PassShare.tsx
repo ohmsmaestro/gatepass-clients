@@ -367,7 +367,11 @@ function ShareBody({ pass, queuedPass }: ShareBodyProps) {
               color={theme.colors.textPrimary}
               isDisabled={!isOnline || isWaiting || revokePass.isPending}
               onPress={() =>
-                navigation.navigate("WhenSheet", { passId: pass.id })
+                // A staff pass is days and hours, not one window: its own
+                // screen edits those.
+                pass.type === "STAFF"
+                  ? navigation.navigate("StaffPass", { passId: pass.id })
+                  : navigation.navigate("WhenSheet", { passId: pass.id })
               }
             />
             <AppText tone="secondary">·</AppText>

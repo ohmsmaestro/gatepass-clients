@@ -138,7 +138,7 @@ export function GuardNoAnswer() {
                       }
                     />
                   }
-                  title={member.firstName}
+                  title={member.displayName}
                   subtitle={
                     member.canApprove
                       ? copy.noAnswer.canApprove(member.relationship)
@@ -151,7 +151,7 @@ export function GuardNoAnswer() {
                           navigation.navigate("GuardCalling", {
                             ...callContext,
                             target: "HOUSEHOLD",
-                            calleeName: member.firstName,
+                            calleeName: member.displayName,
                             memberRef: member.ref ?? undefined,
                           }),
                       }

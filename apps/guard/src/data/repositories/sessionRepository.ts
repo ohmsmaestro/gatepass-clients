@@ -35,6 +35,82 @@ interface SessionRow extends SqlRow {
   signed_in_offline: number;
 }
 
+/** `meta` key of the counters of a shift whose guard left the phone before it ended. */
+const KEPT_COUNTERS_KEY = "kept_shift_counters";
+
+interface KeptCountersRow extends SqlRow {
+  guard_id: string;
+  shift_id: string;
+  entries: number;
+  exits: number;
+  denied: number;
+  incidents: number;
+  walk_ins: number;
+}
+
+function parseKeptCounters(text: string | undefined): KeptCountersRow | null {
+  if (text === undefined) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(text) as Partial<KeptCountersRow> | null;
+    return parsed !== null &&
+      typeof parsed.guard_id === "string" &&
+      typeof parsed.shift_id === "string"
+      ? {
+          guard_id: parsed.guard_id,
+          shift_id: parsed.shift_id,
+          entries: Number(parsed.entries) || 0,
+          exits: Number(parsed.exits) || 0,
+          denied: Number(parsed.denied) || 0,
+          incidents: Number(parsed.incidents) || 0,
+          walk_ins: Number(parsed.walk_ins) || 0,
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Adds the counters that `clear` put aside to the session row, once that
+ * row is the same guard on the same shift. They are used once.
+ */
+async function restoreShiftCounters(
+  transaction: DatabaseTransaction,
+  session: StoredGuardSession,
+): Promise<void> {
+  if (session.shiftId === null) {
+    return;
+  }
+  const keptRows = await transaction.query<{ value: string }>(
+    "SELECT value FROM meta WHERE key = ?",
+    [KEPT_COUNTERS_KEY],
+  );
+  const kept = parseKeptCounters(keptRows[0]?.value);
+  if (kept === null) {
+    return;
+  }
+  const isSameShift =
+    kept.guard_id === session.guardId && kept.shift_id === session.shiftId;
+  if (isSameShift) {
+    await transaction.execute(
+      `UPDATE guard_session SET entries = entries + ?, exits = exits + ?,
+         denied = denied + ?, incidents = incidents + ?, walk_ins = walk_ins + ?
+       WHERE slot = 1`,
+      [kept.entries, kept.exits, kept.denied, kept.incidents, kept.walk_ins],
+    );
+  } else if (session.state !== "ON_SHIFT") {
+    // On the briefing the row may still carry the rostered id; wait for the
+    // shift's own id before deciding the kept counters belong to another one.
+    return;
+  }
+  // Used, or another shift has started on this phone: the kept counters are over.
+  await transaction.execute("DELETE FROM meta WHERE key = ?", [
+    KEPT_COUNTERS_KEY,
+  ]);
+}
+
 export const sessionRepository = {
   current(): StoredGuardSession | null {
     const sessionRow = getGateDatabase()
@@ -106,9 +182,38 @@ export const sessionRepository = {
         session.isSignedInOffline ? 1 : 0,
       ],
     );
+    await restoreShiftCounters(transaction, session);
   },
 
-  async clear(transaction: DatabaseTransaction): Promise<void> {
+  /**
+   * Forgets the guard on this phone. The counters of a shift that has not
+   * ended are put aside, so the same guard signing in again to the same shift
+   * (after a lock, a forced sign-out or a PIN reset) carries on counting and
+   * 98 · Hand over shows what 99 · Shift ended will. `hasShiftEnded` drops
+   * them: the next shift starts at zero.
+   */
+  async clear(
+    transaction: DatabaseTransaction,
+    options: { hasShiftEnded?: boolean } = {},
+  ): Promise<void> {
+    if (options.hasShiftEnded === true) {
+      await transaction.execute("DELETE FROM meta WHERE key = ?", [
+        KEPT_COUNTERS_KEY,
+      ]);
+    } else {
+      const counterRows = await transaction.query<KeptCountersRow>(
+        `SELECT guard_id, shift_id, entries, exits, denied, incidents, walk_ins
+         FROM guard_session WHERE slot = 1 AND shift_id IS NOT NULL`,
+      );
+      const counterRow = counterRows[0];
+      if (counterRow !== undefined) {
+        await transaction.execute(
+          `INSERT INTO meta (key, value) VALUES (?, ?)
+           ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+          [KEPT_COUNTERS_KEY, JSON.stringify(counterRow)],
+        );
+      }
+    }
     await transaction.execute("DELETE FROM guard_session");
   },
 

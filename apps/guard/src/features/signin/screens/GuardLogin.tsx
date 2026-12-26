@@ -69,6 +69,10 @@ export function GuardLogin() {
       navigation.navigate("GuardLocked");
     } else if (row.hasPin) {
       navigation.navigate("GuardLoginPin", { guardId: row.guardId });
+    } else if (row.isAwaitingPinReset) {
+      // The office reset this guard's PIN: the code to type is an `RST-`
+      // one, which the setup screen (`CHK-` codes) cannot take.
+      navigation.navigate("GuardPinReset", { guardId: row.guardId });
     } else {
       navigation.navigate("GuardSetupCode");
     }

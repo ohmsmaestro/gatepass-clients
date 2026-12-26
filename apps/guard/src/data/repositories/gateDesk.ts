@@ -22,7 +22,10 @@ import type { GateReader } from "../db/gateReader";
 export interface HouseholdMember {
   /** Sent back as `memberRef` on `POST /guard/calls`; `null` for someone who cannot approve. */
   ref: string | null;
+  /** The person's own first name, for sentences ("We call Adaeze"). */
   firstName: string;
+  /** The name the guard sees for the person ("Adaeze O."). */
+  displayName: string;
   relationship: string;
   canApprove: boolean;
 }
@@ -78,6 +81,7 @@ function toUnitHousehold(unitRow: UnitRow): UnitHousehold {
     ).map((approver) => ({
       ref: approver.ref,
       firstName: approver.firstName,
+      displayName: approver.guardDisplayName ?? approver.firstName,
       relationship: approver.relationship,
       canApprove: true,
     })),
@@ -85,6 +89,7 @@ function toUnitHousehold(unitRow: UnitRow): UnitHousehold {
       (other) => ({
         ref: null,
         firstName: other.firstName,
+        displayName: other.guardDisplayName ?? other.firstName,
         relationship: other.relationship,
         canApprove: false,
       }),

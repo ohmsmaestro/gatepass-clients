@@ -16,8 +16,11 @@ import { useIsOnline } from "../../lib/connectivity";
 import {
   useDevicePassKeyRegistration,
   useOfflinePassSync,
-} from "../../features/passes";
-import { PushBanner, usePushHandling } from "../../features/notifications";
+} from "../../features/passes/shared";
+import {
+  PushBanner,
+  usePushHandling,
+} from "../../features/notifications/shared";
 import { PendingDeletionSheet } from "../../features/privacy";
 import { tenantRouteRegistry } from "../../navigation/route-registry";
 import { usePendingNavigationStore } from "../../state/pendingNavigation";

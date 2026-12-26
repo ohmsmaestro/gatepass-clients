@@ -31,6 +31,7 @@ import { IconRow, iconRowToneColor } from "../../../ui/IconRow";
 import { ListCard } from "../../../ui/ListCard";
 import { ScreenHeader } from "../../../ui/ScreenHeader";
 import { useGateCounts } from "../../scan/hooks/useGateCounts";
+import { usePlatformShiftTotals } from "../hooks/usePlatformShiftTotals";
 import { findNextGuard, findOwnNextShiftStart } from "../model/shiftRoster";
 
 const NOTE_MAXIMUM_LENGTH = 300;
@@ -49,6 +50,7 @@ export function GuardHandover() {
   const syncStatus = useSyncStatus();
   const nowMilliseconds = useTrustedNow(CLOCK_REFRESH_MILLISECONDS);
   const { counters, insideCount } = useGateCounts();
+  const platformTotals = usePlatformShiftTotals(syncStatus.pendingCount === 0);
   const [note, setNote] = useState("");
   const [isEnding, setIsEnding] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -112,11 +114,15 @@ export function GuardHandover() {
     setIsSyncing(false);
   }
 
+  // One source with 99 · Shift ended: once everything is uploaded the
+  // platform's count of the shift is shown; until then, and with no signal,
+  // the phone's own.
+  const shownCounts = platformTotals ?? counters;
   const totals = [
-    { label: copy.handover.checkedIn, value: counters.entries },
-    { label: copy.handover.checkedOut, value: counters.exits },
-    { label: copy.handover.turnedAway, value: counters.denied },
-    { label: copy.handover.incidents, value: counters.incidents },
+    { label: copy.handover.checkedIn, value: shownCounts.entries },
+    { label: copy.handover.checkedOut, value: shownCounts.exits },
+    { label: copy.handover.turnedAway, value: shownCounts.denied },
+    { label: copy.handover.incidents, value: shownCounts.incidents },
   ];
 
   return (

@@ -141,7 +141,9 @@ export function WheelPicker<OptionValue extends string | number>({
 }
 
 const styles = StyleSheet.create({
-  wheel: { flex: 1, height: ROW_HEIGHT * VISIBLE_ROW_COUNT },
+  // A fixed height, as wide as the column it is put in. Not `flex: 1`: in a
+  // column of automatic height that collapses the wheel to nothing.
+  wheel: { alignSelf: "stretch", height: ROW_HEIGHT * VISIBLE_ROW_COUNT },
   selection: {
     position: "absolute",
     top: ROW_HEIGHT,

@@ -1,6 +1,7 @@
 import { Screen, useTheme } from "@gatepass/mobile-ui";
 import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 interface TabScreenFrameProps {
   /** Fixed above the scroll area, e.g. the header bar of 115. */
@@ -28,7 +29,13 @@ export function TabScreenFrame({
   return (
     <Screen isScrollable={false} margin="none" edges={["top", "left", "right"]}>
       {header ? (
-        <View style={{ paddingHorizontal: theme.spacing.screenMargin }}>
+        <View
+          style={[
+            // Same top offset as the header of a scrolling `Screen`.
+            fixedHeaderScreenStyle,
+            { paddingHorizontal: theme.spacing.screenMargin },
+          ]}
+        >
           {header}
         </View>
       ) : null}

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { afterWalkInAnswered } from "../../../data/invalidate";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import { useIsRealtimeConnected } from "../../../data/realtime";
-import { noteGateAccess } from "../../passes";
+import { noteGateAccess } from "../../passes/shared";
 import {
   decideWalkIn,
   fetchHome,

@@ -30,7 +30,7 @@ import { StaleDataBanner } from "../../../components/StaleDataBanner";
 import { copy } from "../../../copy/en";
 import { useCan, useTenantContext } from "../../../lib/access";
 import { useIsGateAccessPaused } from "../../../state/gateAccess";
-import { PushHealthBanner } from "../../notifications";
+import { PushHealthBanner } from "../../notifications/shared";
 import { PendingPaymentBanner } from "../../payments";
 import { useTenancy } from "../../tenancy";
 import { homeAccessOf } from "../api/homeApi";

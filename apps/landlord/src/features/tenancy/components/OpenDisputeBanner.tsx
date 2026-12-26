@@ -5,6 +5,8 @@ import { copy } from "../../../shared/copy/en";
 interface OpenDisputeBannerProps {
   /** Days left to answer; `null` when the platform has not said. */
   daysLeft: number | null;
+  /** The case was answered and is with Gatepass support: nothing to answer. */
+  isWithSupport?: boolean;
   /** Leave out for a role that may not answer disputes: the line only informs. */
   onPress?: () => void;
 }
@@ -16,6 +18,7 @@ interface OpenDisputeBannerProps {
  */
 export function OpenDisputeBanner({
   daysLeft,
+  isWithSupport = false,
   onPress,
 }: OpenDisputeBannerProps) {
   const theme = useTheme();
@@ -23,9 +26,11 @@ export function OpenDisputeBanner({
     daysLeft === null
       ? copy.s118.disputeOpenNoDays
       : copy.s118.disputeOpen(daysLeft);
-  const detail = onPress
-    ? copy.s118.disputeOpenDetail
-    : copy.s118.disputeOpenDetailReadOnly;
+  const detail = isWithSupport
+    ? copy.s118.disputeOpenDetailWithSupport
+    : onPress
+      ? copy.s118.disputeOpenDetail
+      : copy.s118.disputeOpenDetailReadOnly;
   const toneColors = theme.colors.status.deny;
   const content = (
     <>

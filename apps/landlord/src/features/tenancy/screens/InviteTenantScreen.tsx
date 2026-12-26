@@ -851,7 +851,10 @@ export function InviteTenantScreen() {
             <MessageBubbleStrong>
               {selectedUnit
                 ? copy.s119.previewUnit(
-                    selectedUnit.displayName,
+                    // The message names the unit as the estate does (the
+                    // name the gate knows), not the landlord's own name
+                    // for it, and so does the tenant's app afterwards.
+                    selectedUnit.label,
                     selectedUnit.propertyName ?? "",
                   )
                 : copy.s119.previewUnitPending}

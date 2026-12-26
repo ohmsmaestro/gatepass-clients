@@ -3,8 +3,8 @@ import { readDeviceInfo } from "@gatepass/mobile-shell/native";
 import { AppError } from "@gatepass/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { analytics } from "../../../lib/analytics";
-import { useSessionEntry } from "../../auth";
-import { prepareDevicePassKey } from "../../passes";
+import { useSessionEntry } from "../../auth/shared";
+import { prepareDevicePassKey } from "../../passes/shared";
 import {
   forgetSignupDocuments,
   readSignupDocumentVersions,

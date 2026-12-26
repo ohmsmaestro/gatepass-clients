@@ -155,7 +155,13 @@ export function Notifications() {
 
   return (
     <Screen margin="none" isScrollable={false}>
-      <View style={{ paddingHorizontal: theme.spacing.screenMargin }}>
+      <View
+        style={{
+          paddingHorizontal: theme.spacing.screenMargin,
+          // The same 16 pt above the header as on the scrolling screens.
+          paddingTop: 16,
+        }}
+      >
         {header}
       </View>
       <ScrollView

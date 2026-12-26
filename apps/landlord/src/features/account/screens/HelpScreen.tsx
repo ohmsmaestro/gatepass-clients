@@ -41,6 +41,7 @@ import {
   whatsAppLink,
 } from "../model/helpArticles";
 import { analytics } from "../../../shared/analytics/analytics";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 /**
  * Support hub: search over the common questions, "Landlord desk" (support
@@ -150,7 +151,7 @@ export function HelpScreen() {
   }
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
         title={copy.s146.title}
         backAccessibilityLabel={copy.common.back}

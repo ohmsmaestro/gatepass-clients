@@ -174,7 +174,7 @@ export interface paths {
         get?: never;
         /**
          * Set or change the app PIN
-         * @description Sets the app PIN. When a PIN already exists, send `currentPin` or `password`. Screens: 04 · Unlock (AppLock.dc.html); 52 · Password & security (Security.dc.html).
+         * @description Sets the app PIN. When a PIN already exists, send `currentPin` or `password`. Repeating the request that set the PIN (the same `pin`, neither `currentPin` nor `password`) answers 204 and changes nothing, so a retry after a lost answer succeeds; a different `pin` sent that way is refused with 422 VALIDATION_FAILED on `currentPin` and counts as a wrong PIN. Screens: 04 · Unlock (AppLock.dc.html); 52 · Password & security (Security.dc.html).
          */
         put: operations["authSetPin"];
         post?: never;
@@ -4413,7 +4413,7 @@ export interface paths {
         put?: never;
         /**
          * Respond to a dispute
-         * @description Corrects the record or disagrees (which escalates to support). Only the owner answers, not a caretaker. `CORRECT_RECORD` takes `correctedAmountKobo` for an off-app payment or deductions (0 withdraws an off-app payment). Left out, the amount the tenant stated is used, or 0 for an off-app payment the tenant says was not paid or not received; with neither: `422 VALIDATION_FAILED` on `correctedAmountKobo`, issue `REQUIRED`. The case is then `RESOLVED` with `resolution: RECORD_CORRECTED`: an off-app payment counts with the corrected amount, the deductions become one agreed deduction of that amount, and an in-app payment is refunded whole to the tenant's wallet (there is no part refund). `DISAGREE` makes the case `ESCALATED`: support answers within two working days. The answer is the case as `GET /landlord/disputes/{id}` shows it. A case that no longer waits for the landlord answers `409 DISPUTE_NOT_AWAITING_YOU`.
+         * @description Corrects the record or disagrees (which escalates to support). Only the owner answers, not a caretaker. `CORRECT_RECORD` takes `correctedAmountKobo` for an off-app payment or deductions (0 withdraws an off-app payment). Left out, the amount the tenant stated is used, or 0 for an off-app payment the tenant says was not paid or not received; with neither: `422 VALIDATION_FAILED` on `correctedAmountKobo`, issue `REQUIRED`. The case is then `RESOLVED` with `resolution: RECORD_CORRECTED`: an off-app payment counts with the corrected amount, the deductions become one agreed deduction of that amount, and an in-app payment is refunded whole to the tenant's wallet (there is no part refund: a `correctedAmountKobo` sent for it is ignored and the case keeps none). `DISAGREE` makes the case `ESCALATED`: support answers within two working days. The answer is the case as `GET /landlord/disputes/{id}` shows it. A case that no longer waits for the landlord answers `409 DISPUTE_NOT_AWAITING_YOU`.
          *
          *     Auth: Landlord.
          *
@@ -11221,7 +11221,7 @@ export interface components {
             respondedAt?: components["schemas"]["Timestamp"] | null;
         };
         /**
-         * @description Only the changed terms are sent. Assumption: the "other changed terms" are the TenancyTerms fields listed here.
+         * @description Only the changed terms are sent: what is left out is taken from the proposal being countered (`parentProposalId`), or from the current terms when the suggestion counters nothing. A counter to a renewal so keeps the renewal's period. Assumption: the "other changed terms" are the TenancyTerms fields listed here.
          * @example {
          *       "parentProposalId": "0193f2a0-7c1e-7a3b-9d4e-000000000011",
          *       "rentKobo": 190000000,
@@ -14381,7 +14381,9 @@ export interface components {
         LandlordDashboard: {
             /** @description Assumption: the collection cycle key, `YYYY-MM`; the same value `GET /landlord/ledger?cycle` accepts. */
             cycle: string;
+            /** @description What was paid on the charges `expectedKobo` counts. Null without `SEE_LEDGER`. */
             collectedKobo: components["schemas"]["Kobo"] | null;
+            /** @description What the landlord expects in the cycle: the charges that fall due in the cycle month, that a payment reached in that month, or that still owe and are overdue or part-paid. The same charges give the `collectedKobo` / `expectedKobo` of each property and the rent status of each unit, so the three views agree. Null without `SEE_LEDGER`. */
             expectedKobo: components["schemas"]["Kobo"] | null;
             units: {
                 paid: number;
@@ -14467,13 +14469,15 @@ export interface components {
             unitCount?: number;
             /** @description Assumption: list-card count, not pinned in the catalogue. */
             occupiedCount?: number;
-            /** @description Money total for the current cycle. Omitted for a caretaker without `SEE_LEDGER`. */
+            /** @description What was paid on the charges `expectedKobo` counts. Omitted for a caretaker without `SEE_LEDGER`. */
             collectedKobo?: components["schemas"]["Kobo"];
-            /** @description Assumption: rent roll for the current cycle. Omitted for a caretaker without `SEE_LEDGER`. */
+            /** @description What the property expects in the current cycle, added up as on `GET /landlord/dashboard`. Omitted for a caretaker without `SEE_LEDGER`. */
             expectedKobo?: components["schemas"]["Kobo"];
             version: components["schemas"]["Version"];
             /** @description Arrears across the property. Omitted without `SEE_LEDGER`. */
             owingKobo?: components["schemas"]["Kobo"];
+            /** @description The rent the property's tenancies bring in a year at their current terms (one period's rent times the periods of a year; an invite not accepted yet counts for nothing). This is the "Rent roll" and "Rent per year" figure; `expectedKobo` is only what falls due in the cycle. Omitted without `SEE_LEDGER`. */
+            rentRollKobo?: components["schemas"]["Kobo"];
             /** @description Tenant invites of the property that were not answered yet. */
             pendingInvites?: number;
         };
@@ -17831,6 +17835,8 @@ export interface components {
             handover: components["schemas"]["GuardShiftBriefingHandover"];
             cache: components["schemas"]["GuardShiftBriefingCache"];
             announcements: components["schemas"]["GuardAnnouncement"][];
+            /** @description Present once the guard's shift is begun: what the platform has counted on it so far, the same figures `POST /guard/shift/handover` answers with. 98 · Hand over shows them when the phone has nothing waiting to upload. */
+            shiftSoFar?: components["schemas"]["GuardShiftTotals"];
         };
         /**
          * @example {
@@ -18069,7 +18075,7 @@ export interface components {
             v: number;
             reason: components["schemas"]["GuardTombstoneReason"];
             at: components["schemas"]["Timestamp"];
-            /** @description Guard-display name of whoever revoked or ended it (G-10). */
+            /** @description First name of whoever revoked or ended it (G-10), for "Host cancelled this pass" sentences. */
             byFirstName?: string | null;
         };
         /**
@@ -18087,17 +18093,21 @@ export interface components {
             deviceKid: string;
         };
         /**
-         * @description Someone who can approve visitors for the unit. First name and relationship label only (D-48).
+         * @description Someone who can approve visitors for the unit. First name, the name they chose for guards and relationship label only (D-48).
          * @example {
          *       "ref": "m_8Qk2",
          *       "firstName": "Adaeze",
+         *       "guardDisplayName": "Adaeze O.",
          *       "relationship": "Tenant"
          *     }
          */
         GuardUnitApprover: {
             /** @description Opaque reference sent back as `memberRef` on `POST /guard/calls`. */
             ref: string;
+            /** @description The person's own first name, for sentences ("We call Adaeze"). */
             firstName: string;
+            /** @description The name to show for the person ("Adaeze O."); their first name when they chose none. */
+            guardDisplayName: string;
             /** @description "Tenant", the household relationship or the staff role. */
             relationship: string;
         };
@@ -18105,11 +18115,14 @@ export interface components {
          * @description A household member or staff who cannot approve visitors.
          * @example {
          *       "firstName": "Blessing",
+         *       "guardDisplayName": "Blessing",
          *       "relationship": "Cleaner"
          *     }
          */
         GuardUnitOther: {
             firstName: string;
+            /** @description The name to show for the person; their first name when they chose none. */
+            guardDisplayName: string;
             relationship: string;
         };
         /**
@@ -18118,22 +18131,25 @@ export interface components {
          *       "id": "01939f00-0a10-7c00-8a00-000000000041",
          *       "label": "House 12",
          *       "street": "Palm Avenue",
-         *       "residentsLabel": "Adaeze Obi and 2 others",
+         *       "residentsLabel": "Adaeze O. and 2 others",
          *       "approvers": [
          *         {
          *           "ref": "m_8Qk2",
          *           "firstName": "Adaeze",
+         *           "guardDisplayName": "Adaeze O.",
          *           "relationship": "Tenant"
          *         },
          *         {
          *           "ref": "m_3Lw9",
          *           "firstName": "Chidi",
+         *           "guardDisplayName": "Chidi",
          *           "relationship": "Husband"
          *         }
          *       ],
          *       "others": [
          *         {
          *           "firstName": "Blessing",
+         *           "guardDisplayName": "Blessing",
          *           "relationship": "Cleaner"
          *         }
          *       ],
@@ -18507,11 +18523,12 @@ export interface components {
          *         "id": "01939f00-0a10-7c00-8a00-000000000041",
          *         "label": "House 12",
          *         "street": "Palm Avenue",
-         *         "residentsLabel": "Adaeze Obi and 2 others",
+         *         "residentsLabel": "Adaeze O. and 2 others",
          *         "approvers": [
          *           {
          *             "ref": "m_8Qk2",
          *             "firstName": "Adaeze",
+         *             "guardDisplayName": "Adaeze O.",
          *             "relationship": "Tenant"
          *           }
          *         ],
@@ -18773,11 +18790,12 @@ export interface components {
          *             "id": "01939f00-0a10-7c00-8a00-000000000041",
          *             "label": "House 12",
          *             "street": "Palm Avenue",
-         *             "residentsLabel": "Adaeze Obi and 2 others",
+         *             "residentsLabel": "Adaeze O. and 2 others",
          *             "approvers": [
          *               {
          *                 "ref": "m_8Qk2",
          *                 "firstName": "Adaeze",
+         *                 "guardDisplayName": "Adaeze O.",
          *                 "relationship": "Tenant"
          *               }
          *             ],
@@ -19622,23 +19640,26 @@ export interface components {
          * @example {
          *       "unitId": "01939f00-0a10-7c00-8a00-000000000041",
          *       "label": "House 12",
-         *       "residentsLabel": "Adaeze Obi and 2 others",
+         *       "residentsLabel": "Adaeze O. and 2 others",
          *       "accessPaused": false,
          *       "approvers": [
          *         {
          *           "ref": "m_8Qk2",
          *           "firstName": "Adaeze",
+         *           "guardDisplayName": "Adaeze O.",
          *           "relationship": "Tenant"
          *         },
          *         {
          *           "ref": "m_3Lw9",
          *           "firstName": "Chidi",
+         *           "guardDisplayName": "Chidi",
          *           "relationship": "Husband"
          *         }
          *       ],
          *       "others": [
          *         {
          *           "firstName": "Blessing",
+         *           "guardDisplayName": "Blessing",
          *           "relationship": "Cleaner"
          *         }
          *       ]
@@ -19657,23 +19678,26 @@ export interface components {
          *       {
          *         "unitId": "01939f00-0a10-7c00-8a00-000000000041",
          *         "label": "House 12",
-         *         "residentsLabel": "Adaeze Obi and 2 others",
+         *         "residentsLabel": "Adaeze O. and 2 others",
          *         "accessPaused": false,
          *         "approvers": [
          *           {
          *             "ref": "m_8Qk2",
          *             "firstName": "Adaeze",
+         *             "guardDisplayName": "Adaeze O.",
          *             "relationship": "Tenant"
          *           },
          *           {
          *             "ref": "m_3Lw9",
          *             "firstName": "Chidi",
+         *             "guardDisplayName": "Chidi",
          *             "relationship": "Husband"
          *           }
          *         ],
          *         "others": [
          *           {
          *             "firstName": "Blessing",
+         *             "guardDisplayName": "Blessing",
          *             "relationship": "Cleaner"
          *           }
          *         ]

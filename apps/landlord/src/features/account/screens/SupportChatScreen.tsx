@@ -39,6 +39,7 @@ import {
   supportMessageBody,
   supportMessageViews,
 } from "../model/supportConversation";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 /**
  * The chat with the landlord desk: the messages, a composer and "Send". The
@@ -193,6 +194,7 @@ export function SupportChatScreen() {
   return (
     <Screen
       isScrollable={false}
+      contentStyle={fixedHeaderScreenStyle}
       footer={
         <View style={styles.footer}>
           <OfflineWriteNotice />

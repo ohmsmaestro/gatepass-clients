@@ -180,6 +180,7 @@ export function ChangePin() {
   return (
     <Screen
       isScrollable={phase === "password"}
+      contentStyle={phase === "password" ? undefined : styles.fixedContent}
       footer={
         phase === "password" ? (
           <Button
@@ -274,6 +275,8 @@ export function ChangePin() {
 }
 
 const styles = StyleSheet.create({
+  // The same 16 pt above the header as on the scrolling screens.
+  fixedContent: { paddingTop: 16 },
   heading: { paddingTop: 24, paddingBottom: 8 },
   passwordForm: { gap: 16, paddingTop: 16 },
   keypad: { flex: 1, justifyContent: "center", gap: 16 },

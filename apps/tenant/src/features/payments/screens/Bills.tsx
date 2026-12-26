@@ -430,7 +430,8 @@ function IconTile({ icon }: { icon: IconName }) {
 
 const styles = StyleSheet.create({
   content: { gap: 16 },
-  scrollContent: { paddingBottom: 32 },
+  // The same 16 pt above the header as on the scrolling screens.
+  scrollContent: { paddingTop: 16, paddingBottom: 32 },
   hero: { gap: 6 },
   heroButton: { marginTop: 12 },
   section: { gap: 12 },

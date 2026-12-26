@@ -17,7 +17,7 @@ import { copy } from "../../../copy/en";
 import { useIsOnline } from "../../../lib/connectivity";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
 import { isStepUpCancelled } from "../../../lib/stepUp";
-import { CodeEntry } from "../../auth";
+import { CodeEntry } from "../../auth/shared";
 import { usePhoneChange } from "../hooks/useSecurityPhoneChange";
 
 /**

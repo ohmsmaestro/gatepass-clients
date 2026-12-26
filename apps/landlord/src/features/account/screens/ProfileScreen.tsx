@@ -97,8 +97,13 @@ export function ProfileScreen() {
 
   const isSaving = profileUpdate.isPending;
   const isPhotoReady = pickedPhoto === null || pickedPhoto.status === "ready";
+  // Read on every render: the form only keeps `isValid` up to date once it
+  // has been read. Behind `hasChanges &&` it was first read after the
+  // change, so an address that arrived in one go (pasted or autofilled)
+  // left "Save changes" disabled.
+  const isFormValid = formState.isValid;
   const canSave =
-    hasChanges && formState.isValid && isPhotoReady && !isOffline && !isSaving;
+    hasChanges && isFormValid && isPhotoReady && !isOffline && !isSaving;
 
   const fullName = user ? `${user.firstName} ${user.lastName}`.trim() : "";
   const displayedPhone = user?.phone

@@ -13,7 +13,7 @@ import type {
 import type { IncidentSentSummary } from "../../services/incident/incidentService";
 import type { CallTarget } from "../../services/telephony/callService";
 import type { TurnedAwaySummary } from "../../services/walkin/walkInService";
-import type { CapturePhotoKind, ConfirmQuestion } from "./sheets";
+import type { CapturePhotoKind, ConfirmQuestion } from "./sheetTypes";
 
 /**
  * A verdict screen shows the verdict it was opened with. The parameter is

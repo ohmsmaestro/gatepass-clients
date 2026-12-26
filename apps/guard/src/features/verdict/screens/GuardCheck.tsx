@@ -1,5 +1,11 @@
 // 76 · Check ID (GuardCheck.dc.html)
-import { firstNameOf, formatGateCode, formatTime } from "@gatepass/core";
+import {
+  firstNameOf,
+  formatDayDateAndTime,
+  formatGateCode,
+  formatTime,
+  lagosDayKey,
+} from "@gatepass/core";
 import { Icon } from "@gatepass/mobile-ui";
 import { guardDarkColors } from "@gatepass/tokens";
 import { useEffect, useRef, useState } from "react";
@@ -53,7 +59,11 @@ function reasonText(result: VerificationResult, nowMilliseconds: number) {
       return pass === null
         ? copy.check.cannotConfirm
         : copy.check.early(
-            formatTime(pass.validFromMilliseconds),
+            // A pass for another day names the day: "Sun 27 Dec, 4:00 pm".
+            lagosDayKey(pass.validFromMilliseconds) ===
+              lagosDayKey(nowMilliseconds)
+              ? formatTime(pass.validFromMilliseconds)
+              : formatDayDateAndTime(pass.validFromMilliseconds),
             copy.check.earlyBy(
               Math.max(
                 1,

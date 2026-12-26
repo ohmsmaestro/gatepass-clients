@@ -58,6 +58,7 @@ import {
   propertyNamesOf,
 } from "../model/caretakers";
 import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 /**
  * The landlord's caretakers and the form that invites another one for
@@ -221,6 +222,7 @@ export function CaretakersScreen() {
   return (
     <Screen
       isScrollable={false}
+      contentStyle={fixedHeaderScreenStyle}
       footer={
         <View style={styles.footer}>
           <OfflineWriteNotice />

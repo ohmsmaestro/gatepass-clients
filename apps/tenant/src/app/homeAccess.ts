@@ -12,8 +12,8 @@ import { create } from "zustand";
 import { copy } from "../copy/en";
 import { purgeTenancy } from "../data/invalidate";
 import { queryKeys } from "../data/keys";
-import { ensureDevicePassKey } from "../features/passes";
-import { destroyOfflinePassMaterial } from "../features/passes";
+import { ensureDevicePassKey } from "../features/passes/shared";
+import { destroyOfflinePassMaterial } from "../features/passes/shared";
 import { can, resolveTenantContext } from "../lib/access";
 import { showAppToast } from "../lib/appToast";
 

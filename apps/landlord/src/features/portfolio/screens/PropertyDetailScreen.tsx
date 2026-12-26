@@ -388,7 +388,7 @@ export function PropertyDetailScreen() {
             </AppText>
             <HeroAmount amountKobo={collectedKobo} percent={collectedPercent} />
             <AppText variant="label" tone="secondary">
-              {copy.s115.ofRentRoll(formatNaira(expectedKobo))}
+              {copy.s115.ofExpected(formatNaira(expectedKobo))}
             </AppText>
             <SegmentedProgressBar
               accessibilityLabel={copy.s115.percentCollected(collectedPercent)}

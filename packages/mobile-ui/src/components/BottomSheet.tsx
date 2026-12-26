@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Modal,
   PanResponder,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -117,10 +116,9 @@ export function BottomSheetPanel({
   );
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={styles.container}
-    >
+    // Android draws edge to edge, so the window is not resized for the
+    // keyboard: the padding lifts the sheet above it on both platforms.
+    <KeyboardAvoidingView behavior="padding" style={styles.container}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close"

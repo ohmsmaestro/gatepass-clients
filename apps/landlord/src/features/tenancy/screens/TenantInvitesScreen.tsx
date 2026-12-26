@@ -46,6 +46,7 @@ import {
   type TenantInviteFilter,
   tenantInviteFilterFrom,
 } from "../model/tenantInviteList";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 /**
  * Every invite of the landlord's properties with its status. Waiting and
@@ -254,7 +255,7 @@ export function TenantInvitesScreen() {
   }
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
         title={copy.s121.title}
         backAccessibilityLabel={copy.common.back}

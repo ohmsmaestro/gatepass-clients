@@ -31,7 +31,7 @@ import {
   noteProposalUpdated,
   useProposalUpdatesStore,
 } from "../../../state/proposalUpdates";
-import { useSignOut } from "../../auth";
+import { useSignOut } from "../../auth/shared";
 import {
   useConfirmTenancyInvite,
   useTenancyInvite,

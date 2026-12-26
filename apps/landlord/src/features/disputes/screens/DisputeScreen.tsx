@@ -1,5 +1,5 @@
 // 131 · Payment dispute (LandlordDispute.dc.html)
-import { firstNameOf } from "@gatepass/core";
+import { firstNameOf, formatNaira } from "@gatepass/core";
 import {
   AppText,
   Banner,
@@ -58,8 +58,9 @@ import {
   type DisputeResponse,
   type DisputeResponseFormValues,
   disputeResponseDefaultValues,
-  disputeResponseFormSchema,
+  disputeResponseFormSchemaFor,
   disputeResponseRequest,
+  isRefundedWhole,
   refusedDisputeResponseFields,
 } from "../model/disputeResponseForm";
 import {
@@ -74,6 +75,7 @@ import {
 import { analytics } from "../../../shared/analytics/analytics";
 import { useTrackWhen } from "../../../shared/analytics/analytics";
 import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 const EVIDENCE_KINDS = ["image", "pdf"] as const;
 const LANDLORD_EVIDENCE = ["LANDLORD"] as const;
@@ -175,7 +177,11 @@ function DisputeFrame({
   }
 
   return (
-    <Screen isScrollable={false} footer={footer}>
+    <Screen
+      isScrollable={false}
+      contentStyle={fixedHeaderScreenStyle}
+      footer={footer}
+    >
       <HeaderBar
         title={copy.s131.title}
         backAccessibilityLabel={copy.common.back}
@@ -270,7 +276,7 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
 
   const { control, handleSubmit, formState, setError } =
     useForm<DisputeResponseFormValues>({
-      resolver: zodResolver(disputeResponseFormSchema),
+      resolver: zodResolver(disputeResponseFormSchemaFor(dispute)),
       mode: "onTouched",
       defaultValues: disputeResponseDefaultValues(dispute),
     });
@@ -292,7 +298,11 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
       return;
     }
     setBlockingNotice(null);
-    const request = disputeResponseRequest(formValues, evidence.readyFileIds);
+    const request = disputeResponseRequest(
+      dispute,
+      formValues,
+      evidence.readyFileIds,
+    );
     respondToDispute.mutate(
       { disputeId: dispute.id, response: request },
       {
@@ -308,6 +318,7 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
                   request.correctedAmountKobo ??
                   dispute.yourRecord.amountKobo)
                 : dispute.yourRecord.amountKobo,
+            isRefundedWhole: isRefundedWhole(dispute),
             // "{Name} has been notified": the name comes with the case.
             tenantFirstName:
               firstNameOf(
@@ -379,7 +390,15 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
           )}
         />
       </View>
-      {response === "CORRECT_RECORD" ? (
+      {response === "CORRECT_RECORD" && isRefundedWhole(dispute) ? (
+        <Footnote icon="info">
+          {copy.s131.refundedWhole(
+            formatNaira(dispute.yourRecord.amountKobo),
+            firstNameOf(dispute.tenantName ?? "") || null,
+          )}
+        </Footnote>
+      ) : null}
+      {response === "CORRECT_RECORD" && !isRefundedWhole(dispute) ? (
         <Controller
           control={control}
           name="correctedAmount"

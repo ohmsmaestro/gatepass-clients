@@ -14,7 +14,7 @@ import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 import { analytics } from "../../../lib/analytics";
 import { useSignupFlowStore } from "../../../state/signupFlow";
-import { CodeEntry } from "../../auth";
+import { CodeEntry } from "../../auth/shared";
 
 export function SignupOtp() {
   const navigation = useTenantNavigation();

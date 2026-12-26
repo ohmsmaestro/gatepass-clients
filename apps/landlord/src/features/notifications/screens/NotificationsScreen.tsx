@@ -40,6 +40,7 @@ import {
   unreadNotificationIds,
 } from "../model/notificationInbox";
 import { analytics } from "../../../shared/analytics/analytics";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 const SKELETON_CARD_HEIGHT = 76;
 const SKELETON_CARD_COUNT = 5;
@@ -241,7 +242,7 @@ export function NotificationsScreen() {
   }
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
         title={copy.s136.title}
         backAccessibilityLabel={copy.common.back}

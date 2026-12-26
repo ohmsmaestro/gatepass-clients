@@ -31,6 +31,21 @@ export function DisputeResolvedScreen() {
     onPress: destinations.leaveToLedger,
   };
 
+  if (isCorrection && route.params?.isRefundedWhole === true) {
+    return (
+      <ResultScreen
+        iconName="check"
+        heading={copy.s132.refundedHeading}
+        body={copy.s132.refundedBody(amount, tenantFirstName)}
+        summaryRows={[
+          caseRow,
+          { label: copy.s132.refunded, value: amount, isNumeric: true },
+          { label: copy.s132.status, value: copy.s132.statusResolved },
+        ]}
+        primaryAction={backToLedger}
+      />
+    );
+  }
   if (isCorrection) {
     return (
       <ResultScreen

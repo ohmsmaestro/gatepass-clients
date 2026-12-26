@@ -18,7 +18,7 @@ import {
   outcomeRowMessage,
   useWalkInAnswer,
   walkInPurposeWords,
-} from "../../gate";
+} from "../../gate/shared";
 import type { WalkInRequest } from "../model/homeView";
 
 interface WalkInApprovalCardProps {

@@ -71,6 +71,9 @@ export const disputesCopy = {
       DISAGREE: "I disagree",
     },
     correctedAmount: "Corrected amount",
+    // Proposed: a payment made in the app is returned whole, never in part.
+    refundedWhole: (amount: string, firstName: string | null) =>
+      `Correcting this returns the whole ${amount} to ${firstName ?? "your tenant"}’s Gatepass wallet. The bill is owed again and the money leaves your next payout.`,
     noteTo: (firstName: string) => `Note to ${firstName}`,
     // Proposed: a case that came without the tenant's name.
     noteToTenant: "Note to your tenant",
@@ -114,6 +117,11 @@ export const disputesCopy = {
     // Proposed: a case that came without the tenant's name.
     correctedBodyTenant: (amount: string) =>
       `The payment now shows ${amount} for both of you, and your tenant’s balance has been updated.`,
+    // Proposed: the correction of a payment made in the app.
+    refundedHeading: "Payment returned",
+    refundedBody: (amount: string, firstName: string | null) =>
+      `${amount} went back to ${firstName ?? "your tenant"}’s Gatepass wallet. The bill is owed again and the payment no longer counts towards your payout.`,
+    refunded: "Returned",
     /** Not designed: the "I disagree" outcome (TICKETS LND-190). */
     disagreedHeading: "Sent to Gatepass support",
     disagreedBody:

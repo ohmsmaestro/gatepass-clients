@@ -377,6 +377,7 @@ export function GuardShiftStart() {
                       }
                       title={copy.shiftStart.incidentsLastNight(
                         handover.incidents,
+                        handover.shiftName,
                       )}
                       subtitle={handover.incidentsLine ?? undefined}
                     />

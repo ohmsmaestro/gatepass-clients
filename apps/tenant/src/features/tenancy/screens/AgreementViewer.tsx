@@ -63,7 +63,7 @@ export function AgreementViewer() {
   }, [isOnline, open]);
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={styles.screen}>
       <HeaderBar
         title={route.params?.title ?? copy.tenancy.agreement.title}
         onBackPress={() => navigation.goBack()}
@@ -106,6 +106,8 @@ export function AgreementViewer() {
 }
 
 const styles = StyleSheet.create({
+  // The same 16 pt above the header as on the scrolling screens.
+  screen: { paddingTop: 16 },
   body: { flex: 1, justifyContent: "center" },
   centre: { alignItems: "stretch", gap: 16, paddingHorizontal: 8 },
 });

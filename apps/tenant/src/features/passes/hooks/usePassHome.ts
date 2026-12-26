@@ -1,9 +1,9 @@
 import { firstNameOf } from "@gatepass/core";
 import { useSessionStore } from "@gatepass/mobile-shell";
 import { useTenantContext } from "../../../lib/access";
-// The hook file, not the feature index: the index pulls in the home
-// screens, which import this feature (an import cycle).
-import { useHome } from "../../home";
+// `shared`, not the feature index: the index pulls in the home screens,
+// which import this feature (a require cycle).
+import { useHome } from "../../home/shared";
 
 /**
  * The names a pass is drawn with that the pass itself does not carry: the

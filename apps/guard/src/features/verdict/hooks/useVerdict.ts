@@ -65,12 +65,18 @@ export function useVerdict() {
     hasAskedPlatform.current = true;
     let isCurrent = true;
     void doubleCheckOnline(verification).then((platformVerification) => {
-      if (isCurrent && platformVerification !== null) {
-        isSuperseded.current = true;
-        navigation.replace(platformVerification.result.screen, {
-          verification: platformVerification,
-        });
+      if (!isCurrent || platformVerification === null) {
+        return;
       }
+      if (platformVerification.result === verification.result) {
+        // The platform confirmed this verdict: same screen, now marked online.
+        navigation.setParams({ verification: platformVerification });
+        return;
+      }
+      isSuperseded.current = true;
+      navigation.replace(platformVerification.result.screen, {
+        verification: platformVerification,
+      });
     });
     return () => {
       isCurrent = false;

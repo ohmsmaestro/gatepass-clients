@@ -77,8 +77,12 @@ export function VisitLog() {
 
   // "Guest" is narrowed on the phone, so a page may add few rows: keep
   // reading until a screenful shows or the log ends.
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } =
-    visitsQuery;
+  const {
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = visitsQuery;
   const shownCount =
     visitsQuery.data?.pages
       .flatMap((page) => page.items)
@@ -167,7 +171,13 @@ export function VisitLog() {
 
   return (
     <Screen margin="none" isScrollable={false}>
-      <View style={{ paddingHorizontal: theme.spacing.screenMargin }}>
+      <View
+        style={{
+          paddingHorizontal: theme.spacing.screenMargin,
+          // The same 16 pt above the header as on the scrolling screens.
+          paddingTop: 16,
+        }}
+      >
         {header}
       </View>
       <ScrollView

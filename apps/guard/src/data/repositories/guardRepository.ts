@@ -54,6 +54,7 @@ function toStoredGuard(guardRow: GuardRow): StoredGuard {
     lastName: guardRow.last_name,
     isActive: guardRow.status !== "REMOVED",
     hasPin: guardRow.pin_set === 1,
+    isAwaitingPinReset: guardRow.status === "PIN_RESET",
     isRelief: guardRow.relief === 1,
     pinVerifier: guardRow.pin_verifier,
     pickerSnapshot:

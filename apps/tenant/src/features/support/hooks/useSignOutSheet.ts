@@ -2,8 +2,8 @@ import { endSessionLocally } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { noteSignOutSource } from "../../../lib/analytics";
 import { useIsOnline } from "../../../lib/connectivity";
-import { useSignOut } from "../../auth";
-import { unregisterPush } from "../../notifications";
+import { useSignOut } from "../../auth/shared";
+import { unregisterPush } from "../../notifications/shared";
 
 /**
  * "Sign out" on the sheet (66). Online, the platform is told first

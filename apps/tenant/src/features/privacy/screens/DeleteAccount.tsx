@@ -23,7 +23,7 @@ import { useTenantContext } from "../../../lib/access";
 import { useIsOnline } from "../../../lib/connectivity";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
 import { isStepUpCancelled } from "../../../lib/stepUp";
-import { usePasses } from "../../passes";
+import { usePasses } from "../../passes/shared";
 import type { DeletionReason } from "../api/privacyApi";
 import { useDeleteAccount, useWallet } from "../hooks/useAccountDeletion";
 import {

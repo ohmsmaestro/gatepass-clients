@@ -379,8 +379,8 @@ function PropertyForm({
           type: createdProperty.type,
           unitCount: createdProperty.unitCount ?? formValues.unitCount,
           rentRollKobo:
-            createdProperty.expectedKobo && createdProperty.expectedKobo > 0
-              ? createdProperty.expectedKobo
+            createdProperty.rentRollKobo && createdProperty.rentRollKobo > 0
+              ? createdProperty.rentRollKobo
               : undefined,
         });
       },

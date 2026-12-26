@@ -17,6 +17,21 @@ export type AppUnlockResult =
   | { outcome: "unavailable" }
   | { outcome: "failed"; error: AppError };
 
+/**
+ * `PUT /auth/pin` without `currentPin` on an account that has a PIN: 422
+ * `VALIDATION_FAILED` on the field `currentPin`. (Repeating the PIN that was
+ * set is accepted by the platform and never gets here.)
+ */
+function isPinAlreadySetRefusal(thrownValue: unknown): boolean {
+  return (
+    thrownValue instanceof AppError &&
+    thrownValue.code === "VALIDATION_FAILED" &&
+    thrownValue.details.some(
+      (errorDetail) => errorDetail.field === "currentPin",
+    )
+  );
+}
+
 interface CreateAppPinOptions {
   apiClient: GatepassApiClient;
   pin: string;
@@ -25,13 +40,28 @@ interface CreateAppPinOptions {
 /**
  * Sets the account's first app PIN (`PUT /auth/pin`), keeps the offline
  * verifier on the phone and switches the lock on. Throws `AppError`
- * (`PIN_WEAK`, …) when the platform refuses the PIN.
+ * (`PIN_WEAK`, …) when the platform refuses the PIN. A retry with the same
+ * PIN after a lost answer succeeds; a retry with another PIN is refused and
+ * `pinSet` is read again from the platform.
  */
 export async function createAppPin({
   apiClient,
   pin,
 }: CreateAppPinOptions): Promise<void> {
-  await apiClient.PUT("/auth/pin", { body: { pin } });
+  try {
+    await apiClient.PUT("/auth/pin", { body: { pin } });
+  } catch (thrownValue) {
+    if (isPinAlreadySetRefusal(thrownValue)) {
+      // An earlier request set a PIN and its answer was lost, and this one
+      // asked for another PIN. The account is read again so the app knows
+      // the PIN exists and asks for it instead of offering to create one.
+      const { data: currentAccount } = await apiClient.GET("/auth/me");
+      if (currentAccount) {
+        await useSessionStore.getState().setAccount(currentAccount);
+      }
+    }
+    throw thrownValue;
+  }
   await storeLocalPinVerifier(pin);
   await useSessionStore.getState().setPinSet(true);
   useAppLockStore.getState().send({ type: "pinCreated" });

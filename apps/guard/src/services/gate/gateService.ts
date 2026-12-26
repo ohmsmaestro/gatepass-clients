@@ -75,7 +75,7 @@ const CATEGORY_BY_TYPE: Record<PassType, VisitCategory> = {
 export interface GateVerification {
   result: VerificationResult;
   verifyMilliseconds: number;
-  /** `ONLINE` only when the platform's double-check replaced the verdict. */
+  /** `ONLINE` once the platform's double-check replaced or confirmed the verdict. */
   verifiedMode: "OFFLINE" | "ONLINE";
   /** The scanned text, kept for the online double-check. */
   scannedToken: string | null;
@@ -323,15 +323,20 @@ export function needsOnlineDoubleCheck(result: VerificationResult): boolean {
  * worse (a pass revoked a moment ago). What comes with the answer is
  * cached first: the pass record, and the tombstone of a pass that is over.
  *
- * Resolves a new verification only when the platform's verdict or reason
- * differs from the local one; the same answer, an answer this build does
- * not know, a timeout or no signal leave the local verdict in place.
+ * Resolves a verification when the platform answered: a new one when its
+ * verdict or reason differs from the local one, and the same `result`
+ * object marked `ONLINE` when it says the same. An answer this build does
+ * not know, a timeout or no signal resolve `null`: the local verdict stays.
  */
 export async function doubleCheckOnline(
   verification: GateVerification,
 ): Promise<GateVerification | null> {
   const { result } = verification;
-  if (!needsOnlineDoubleCheck(result) || !hasGuardToken()) {
+  if (
+    verification.verifiedMode === "ONLINE" ||
+    !needsOnlineDoubleCheck(result) ||
+    !hasGuardToken()
+  ) {
     return null;
   }
   const subject =
@@ -379,12 +384,18 @@ export async function doubleCheckOnline(
     { verdict: answer.verdict, reason: answer.reason },
     { entryMethod: result.entryMethod, passType: pass?.type ?? null },
   );
-  if (
-    online === null ||
-    (online.needsPass && pass === null) ||
-    (online.verdict === result.verdict && online.reason === result.reason)
-  ) {
+  if (online === null || (online.needsPass && pass === null)) {
     return null;
+  }
+  if (online.verdict === result.verdict && online.reason === result.reason) {
+    // The platform says the same: the verdict stays, and the screen may now
+    // say so in the platform's name ("This code is not valid") instead of
+    // speaking only for this phone ("This code isn't on this phone").
+    return {
+      ...verification,
+      verifyMilliseconds: globalThis.performance.now() - startedAt,
+      verifiedMode: "ONLINE",
+    };
   }
   const watchlistEntry =
     answer.watchlist === undefined
@@ -826,7 +837,7 @@ export async function endShift(input: {
         ],
       );
     }
-    await sessionRepository.clear(transaction);
+    await sessionRepository.clear(transaction, { hasShiftEnded: true });
     return shiftTotals;
   });
 

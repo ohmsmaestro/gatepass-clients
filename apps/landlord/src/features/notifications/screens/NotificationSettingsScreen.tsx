@@ -51,6 +51,7 @@ import {
   withEventRowSwitched,
 } from "../model/notificationPreferences";
 import { analytics } from "../../../shared/analytics/analytics";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 const SECTION_TITLES: Record<PreferenceSectionKey, string> = {
   money: copy.s143.moneySection,
@@ -234,7 +235,7 @@ export function NotificationSettingsScreen() {
   }
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
         title={copy.s143.title}
         backAccessibilityLabel={copy.common.back}

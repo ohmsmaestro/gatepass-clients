@@ -142,8 +142,6 @@ export const payoutAccountCopy = {
     nextOn: (amount: string, dayAndMonth: string) =>
       `Next: ${amount} on ${dayAndMonth}`,
     recentPayouts: "Recent payouts",
-    batched: (label: string, unitCount: number) =>
-      `${label} · ${unitCount} units`,
     due: (dayAndMonth: string) => `Due ${dayAndMonth}`,
     // Proposed: a payout held after a payout-account change (D-14).
     heldUntil: (dayAndDate: string, time: string) =>

@@ -303,8 +303,14 @@ export function GuardWalkIn() {
 
   // The draft follows the form, so an app kill loses nothing (GRD-155).
   const isForm = state.phase === "form";
+  const hasFormContent =
+    unit !== null ||
+    trimmedName !== "" ||
+    photo !== null ||
+    purpose !== null ||
+    idType !== null;
   useEffect(() => {
-    if (!isForm || (unit === null && trimmedName === "" && photo === null)) {
+    if (!isForm || !hasFormContent) {
       return;
     }
     const timer = setTimeout(() => {
@@ -326,10 +332,10 @@ export function GuardWalkIn() {
     return () => clearTimeout(timer);
   }, [
     isForm,
+    hasFormContent,
     walkInId,
     unit,
     visitorName,
-    trimmedName,
     purpose,
     idType,
     photo,
@@ -408,11 +414,40 @@ export function GuardWalkIn() {
       goToScanner();
       return;
     }
-    if (phase === "form" && walkInId !== null) {
-      // Leaving the form on purpose: the draft is not offered again.
-      await discardWalkIn(walkInId);
+    if (phase === "form" && hasFormContent) {
+      // Back keeps what was typed: "No pass" opens the same form again
+      // until it is sent or cleared with "Clear form".
+      await saveNow();
     }
     goToScanner();
+  }
+
+  /** "Clear form": the one way a draft is thrown away on purpose. */
+  async function handleClearPress() {
+    const shouldClear = await askToConfirm(navigation, {
+      title: copy.walkIn.clearQuestion,
+      confirmLabel: copy.walkIn.clearConfirm,
+      cancelLabel: copy.confirm.keep,
+      isDestructive: true,
+    });
+    if (!shouldClear) {
+      return;
+    }
+    if (walkInId !== null) {
+      await discardWalkIn(walkInId);
+    }
+    setWalkInId(null);
+    setUnit(null);
+    setSearchText("");
+    setVisitorName("");
+    setPurpose(null);
+    setIdType(null);
+    setPhoto(null);
+    setPlate(null);
+    setFieldError(null);
+    setMessage(null);
+    setWatchlistMatch(null);
+    setHasResidentCleared(false);
   }
   useHardwareBack(() => void handleBackPress());
 
@@ -485,6 +520,12 @@ export function GuardWalkIn() {
     setIsBusy(false);
     if (outcome.kind === "offline") {
       setHasNoSignal(true);
+      return;
+    }
+    if (outcome.kind === "photoFailed") {
+      // The phone has signal; only the photo did not go. The form stays so
+      // the guard can try again or take the photo again.
+      setMessage(copy.walkIn.photoUploadFailed);
       return;
     }
     if (outcome.kind === "refused") {
@@ -667,6 +708,21 @@ export function GuardWalkIn() {
         backLabel={copy.common.back}
         onBackPress={() => void handleBackPress()}
         title={copy.walkIn.title}
+        trailing={
+          hasFormContent ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={copy.walkIn.clearForm}
+              onPress={() => void handleClearPress()}
+              hitSlop={12}
+              style={styles.clearForm}
+            >
+              <AppText variant="bodySmall" weight="semiBold" tone="secondary">
+                {copy.walkIn.clearForm}
+              </AppText>
+            </Pressable>
+          ) : undefined
+        }
       />
       <AppText tone="secondary" style={styles.subtitle}>
         {copy.walkIn.subtitle(gate?.name ?? "")}
@@ -939,6 +995,7 @@ export function GuardWalkIn() {
 const styles = StyleSheet.create({
   content: { gap: 20, paddingBottom: 24 },
   subtitle: { marginTop: -14 },
+  clearForm: { minHeight: 42, justifyContent: "center" },
   group: { gap: 10 },
   flexible: { flex: 1 },
   unitRow: {

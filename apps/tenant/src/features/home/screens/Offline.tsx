@@ -27,7 +27,7 @@ import {
   RejectedPassRow,
   removeOfflinePass,
   useOfflinePassQueue,
-} from "../../passes";
+} from "../../passes/shared";
 import { HomeHeader } from "../components/HomeHeader";
 
 /**

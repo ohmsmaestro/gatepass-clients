@@ -38,11 +38,15 @@ const STATUS_GROUP: Record<SessionStatus, string> = {
   signedIn: "AppStack",
 };
 
-function rootScreenElements(status: SessionStatus | null) {
+function rootScreenElements(
+  status: SessionStatus | null,
+  showsAccountDeleted = true,
+) {
   return rootScreens
     .filter(
       (screen) => status === null || ROOT_ROUTE_STATUS[screen.name] === status,
     )
+    .filter((screen) => screen.name !== "AccountDeleted" || showsAccountDeleted)
     .map((screen) => (
       <Stack.Screen
         key={screen.name}
@@ -86,6 +90,12 @@ function SessionNavigator() {
   const isJoiningHome = useHomeAccessStore(
     (homeAccess) => homeAccess.isJoiningHome,
   );
+  // The deletion signs the phone out; until "Back to start" the result
+  // screen (63) stands in for the sign-in screens.
+  const showsAccountDeleted = useAccountDeletedStore(
+    (accountDeleted) =>
+      status === "signedOut" && accountDeleted.result !== null,
+  );
 
   if (isUpdateRequired) {
     // Nothing else is registered, so no link or gesture leads past it.
@@ -103,7 +113,7 @@ function SessionNavigator() {
   const showsNoHome = status === "signedIn" && (!hasHome || isJoiningHome);
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {status === "signedOut" ? (
+      {status === "signedOut" && !showsAccountDeleted ? (
         <Stack.Screen name="AuthStack" component={AuthStack} />
       ) : null}
       {status === "onboarding" ? (
@@ -115,7 +125,7 @@ function SessionNavigator() {
       {showsNoHome ? (
         <Stack.Screen name="NoHomeStack" component={NoHomeStack} />
       ) : null}
-      {rootScreenElements(status)}
+      {rootScreenElements(status, showsAccountDeleted)}
     </Stack.Navigator>
   );
 }

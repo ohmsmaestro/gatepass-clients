@@ -107,6 +107,7 @@ export const unitDetailCopy = {
     // Proposed sub-lines of the banner.
     disputeOpenDetail: "Answer it before the time runs out",
     disputeOpenDetailReadOnly: "The landlord has been asked to answer",
+    disputeOpenDetailWithSupport: "Gatepass support is reviewing both sides",
 
     // Payment history.
     paymentHistory: "Payment history",

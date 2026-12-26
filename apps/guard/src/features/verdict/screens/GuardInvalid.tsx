@@ -27,14 +27,19 @@ import {
 
 const HERO_ICON_DIAMETER = 96;
 
-function reasonText(result: VerificationResult): string {
+function reasonText(
+  result: VerificationResult,
+  isConfirmedByPlatform: boolean,
+): string {
   switch (result.reason) {
     case "REVOKED":
       return copy.invalid.cancelled(
         formatTime(result.tombstone?.atMilliseconds ?? Date.now()),
       );
     case "UNKNOWN_CODE":
-      return copy.invalid.unknownCode;
+      return isConfirmedByPlatform
+        ? copy.invalid.unknownCodeConfirmed
+        : copy.invalid.unknownCode;
     case "OTHER_ESTATE":
       return copy.invalid.otherEstate;
     case "WATCHLIST_STOP":
@@ -137,7 +142,7 @@ export function GuardInvalid() {
           <Icon name="close" size={48} color={guardDarkColors.text.primary} />
         }
         word={copy.invalid.word}
-        reason={reasonText(result)}
+        reason={reasonText(result, verification.verifiedMode === "ONLINE")}
       />
       {pass === null ? (
         <VisitorCard

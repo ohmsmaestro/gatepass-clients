@@ -502,7 +502,8 @@ function PassForm({ initialValues, pass }: PassFormProps) {
           editable={!isEditing && !isBusy}
           helperText={contactsNotice ?? undefined}
           trailingSlot={
-            isEditing ? undefined : (
+            // An event is named, not picked: no contact and no recent guest.
+            isEditing || values.type === "EVENT" ? undefined : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={copy.passes.newPass.pickFromContacts}
@@ -519,7 +520,7 @@ function PassForm({ initialValues, pass }: PassFormProps) {
             )
           }
         />
-        {!isEditing && recentNames.length > 0 ? (
+        {!isEditing && values.type !== "EVENT" && recentNames.length > 0 ? (
           <RecentGuestChips
             names={recentNames}
             selectedName={values.name}
@@ -629,10 +630,13 @@ function PassForm({ initialValues, pass }: PassFormProps) {
           label={
             isEditing
               ? copy.passes.newPass.saveChanges
-              : copy.passes.newPass.sharePass
+              : continuesElsewhere
+                ? copy.passes.newPass.continueToNextStep
+                : copy.passes.newPass.sharePass
           }
           leadingIcon={
-            isEditing ? undefined : (
+            // Staff and event passes are finished on their own screen.
+            isEditing || continuesElsewhere ? undefined : (
               <Icon name="share" size={18} color={theme.colors.actionText} />
             )
           }

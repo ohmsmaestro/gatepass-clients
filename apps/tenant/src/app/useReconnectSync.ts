@@ -14,7 +14,7 @@ import {
 import {
   topUpOfflinePassMaterial,
   uploadOfflinePassQueue,
-} from "../features/passes";
+} from "../features/passes/shared";
 import { pollPendingPayment } from "../features/payments";
 import { pollPendingPowerPurchase } from "../features/power";
 import { can, resolveTenantContext } from "../lib/access";

@@ -44,6 +44,7 @@ import {
   receiptShareMessage,
 } from "../model/receipt";
 import { useTrackWhen } from "../../../shared/analytics/analytics";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 /**
  * Receipt of one payment: what was paid, by whom, how it settled, and its
@@ -165,7 +166,7 @@ export function ReceiptScreen() {
   }
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
         title={copy.s129.title}
         backAccessibilityLabel={copy.common.back}

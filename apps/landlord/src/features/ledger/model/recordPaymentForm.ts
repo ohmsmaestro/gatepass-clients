@@ -187,12 +187,14 @@ export function waitingRecordFromSnapshot(
 }
 
 /**
- * What the tenant will still owe on the charge once they confirm: a
- * preview of what was typed, for "their balance drops to ₦0".
+ * What the tenant will still owe in all once they confirm: a preview of
+ * what was typed, for "their balance drops to ₦200,000". It starts from
+ * the same figure as "Owes ₦…" on the tenant row, so a tenant who also
+ * owes a deposit is not told their balance drops to ₦0.
  */
 export function balanceAfterConfirmation(
-  chargeBalanceKobo: number,
+  owingBeforeKobo: number,
   recordedAmountKobo: number,
 ): number {
-  return Math.max(0, chargeBalanceKobo - recordedAmountKobo);
+  return Math.max(0, owingBeforeKobo - recordedAmountKobo);
 }

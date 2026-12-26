@@ -3,7 +3,7 @@ import { ResultScreen } from "@gatepass/mobile-ui";
 import { useHomeAccessStore } from "../../../app/homeAccess";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
-import { useSignOut } from "../../auth";
+import { useSignOut } from "../../auth/shared";
 
 /**
  * Shown instead of the main app when the signed-in account has no home:

@@ -34,7 +34,7 @@ export function MemberCard({ member, onPress }: MemberCardProps) {
     <Card>
       <View style={styles.identity}>
         <Avatar
-          initials={initialsOf(member.name)}
+          initials={initialsOf(member.personName)}
           tone={member.pill === "owner" ? "dark" : "tint"}
         />
         <View style={styles.words}>

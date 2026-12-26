@@ -19,18 +19,33 @@ const KOBO_PER_NAIRA = 100;
  * 131 · Payment dispute: the response, the corrected amount as typed (whole
  * naira with separators) and the note. Evidence files are kept beside the form.
  */
-export const disputeResponseFormSchema = z
-  .object({
-    response: z.enum(["CORRECT_RECORD", "DISAGREE"]),
-    correctedAmount: z.string(),
-    note: z
-      .string()
-      .trim()
-      .min(1, copy.s131.noteRequired)
-      .max(DISPUTE_NOTE_MAXIMUM_LENGTH),
-  })
-  .superRefine((formValues, refinement) => {
-    if (formValues.response !== "CORRECT_RECORD") {
+const disputeResponseFields = z.object({
+  response: z.enum(["CORRECT_RECORD", "DISAGREE"]),
+  correctedAmount: z.string(),
+  note: z
+    .string()
+    .trim()
+    .min(1, copy.s131.noteRequired)
+    .max(DISPUTE_NOTE_MAXIMUM_LENGTH),
+});
+
+/**
+ * A payment made in the app cannot be corrected in part: the platform
+ * returns the whole of it to the tenant's wallet and the bill is owed again.
+ * The form then asks for no amount and the answer says what really happens.
+ */
+export function isRefundedWhole(
+  dispute: Pick<DisputeDetail, "subjectType">,
+): boolean {
+  return dispute.subjectType === "PAYMENT";
+}
+
+/** The form's rules: a correction needs its amount, except a whole refund. */
+export function disputeResponseFormSchemaFor(
+  dispute: Pick<DisputeDetail, "subjectType">,
+) {
+  return disputeResponseFields.superRefine((formValues, refinement) => {
+    if (formValues.response !== "CORRECT_RECORD" || isRefundedWhole(dispute)) {
       return;
     }
     // Zero is an answer: it withdraws an off-app record the tenant says
@@ -44,10 +59,9 @@ export const disputeResponseFormSchema = z
       });
     }
   });
+}
 
-export type DisputeResponseFormValues = z.infer<
-  typeof disputeResponseFormSchema
->;
+export type DisputeResponseFormValues = z.infer<typeof disputeResponseFields>;
 
 /** The response options, in the artboard's order. */
 export const DISPUTE_RESPONSE_OPTIONS: readonly {
@@ -92,13 +106,17 @@ export function disputeResponseDefaultValues(
   };
 }
 
-/** The request for valid form values; the amount only goes with a correction. */
+/**
+ * The request for valid form values; the amount only goes with a correction
+ * that is not a whole refund.
+ */
 export function disputeResponseRequest(
+  dispute: Pick<DisputeDetail, "subjectType">,
   formValues: DisputeResponseFormValues,
   evidenceFileIds: readonly string[],
 ): Schema<"LandlordDisputeResponseRequest"> {
   const correctedAmountKobo =
-    formValues.response === "CORRECT_RECORD"
+    formValues.response === "CORRECT_RECORD" && !isRefundedWhole(dispute)
       ? parseNairaInput(formValues.correctedAmount)
       : null;
   return {

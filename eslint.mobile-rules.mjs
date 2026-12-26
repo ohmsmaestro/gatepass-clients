@@ -59,15 +59,18 @@ function featureOf(filePath) {
 const gatepassMobilePlugin = {
   rules: {
     /**
-     * A feature imports another feature only through its `index.ts`:
-     * `../../passes` is allowed, `../../passes/hooks/usePass` is not.
+     * A feature imports another feature only through its public files:
+     * `index.ts` (the route registrations) and `shared.ts` (hooks, services
+     * and models, with no screen behind them, so that using one never pulls
+     * a feature's screens into a require cycle). `../../passes` and
+     * `../../passes/shared` are allowed, `../../passes/hooks/usePass` is not.
      */
     "no-deep-feature-import": {
       meta: {
         type: "problem",
         schema: [],
         messages: {
-          deep: "Import the '{{feature}}' feature through its index.ts, not from a file inside it.",
+          deep: "Import the '{{feature}}' feature through its index.ts or shared.ts, not from a file inside it.",
         },
       },
       create(context) {
@@ -83,7 +86,8 @@ const gatepassMobilePlugin = {
           if (
             importedFeature === null ||
             importedFeature.name === importingFeature?.name ||
-            importedFeature.rest === "index"
+            importedFeature.rest === "index" ||
+            importedFeature.rest === "shared"
           ) {
             return;
           }

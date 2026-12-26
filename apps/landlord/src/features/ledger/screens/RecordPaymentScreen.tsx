@@ -187,11 +187,11 @@ function NewPayment({
         requestedTenancyId={requestedTenancyId}
         requestedChargeId={requestedChargeId}
         onBalancesChanged={() => void tenanciesQuery.refetch()}
-        onSent={(offAppPayment, chargeBalanceKobo) =>
+        onSent={(offAppPayment, owingBeforeKobo) =>
           setSentRecord({
             record: waitingRecordFromPayment(offAppPayment),
             balanceAfterKobo: balanceAfterConfirmation(
-              chargeBalanceKobo,
+              owingBeforeKobo,
               offAppPayment.amountKobo,
             ),
           })
@@ -230,8 +230,8 @@ interface RecordPaymentFormProps {
   requestedChargeId: string | undefined;
   /** The platform said a balance is not what the form assumed. */
   onBalancesChanged: () => void;
-  /** With the balance of the charge before this payment. */
-  onSent: (offAppPayment: OffAppPayment, chargeBalanceKobo: number) => void;
+  /** With what the tenant owed in all before this payment. */
+  onSent: (offAppPayment: OffAppPayment, owingBeforeKobo: number) => void;
 }
 
 function RecordPaymentForm({
@@ -337,7 +337,7 @@ function RecordPaymentForm({
 
   function send(
     offAppPayment: NonNullable<ReturnType<typeof offAppPaymentRequestFromForm>>,
-    chargeBalanceKobo: number,
+    owingBeforeKobo: number,
     isRetryWithNewKey: boolean,
   ) {
     recordOffAppPayment.mutate(
@@ -346,7 +346,7 @@ function RecordPaymentForm({
         onSuccess(recordedPayment) {
           renewKey();
           allowLeaving();
-          onSent(recordedPayment, chargeBalanceKobo);
+          onSent(recordedPayment, owingBeforeKobo);
         },
         onError(thrownValue) {
           const error = toAppError(thrownValue);
@@ -354,12 +354,12 @@ function RecordPaymentForm({
             // The key belongs to an older form: a new one, tried once.
             renewKey();
             if (!isRetryWithNewKey) {
-              send(offAppPayment, chargeBalanceKobo, true);
+              send(offAppPayment, owingBeforeKobo, true);
               return;
             }
           }
           if (error.code === "OFFAPP_EXCEEDS_BALANCE") {
-            showExceedsBalance(chargeBalanceKobo);
+            showExceedsBalance(owingBeforeKobo);
             onBalancesChanged();
             return;
           }
@@ -396,7 +396,9 @@ function RecordPaymentForm({
       proofFileId: proof.readyFileIds[0],
     });
     if (offAppPayment !== null) {
-      send(offAppPayment, charge.balanceKobo, false);
+      // "Their balance drops to …" is about everything the tenant owes
+      // ("Owes ₦1,700,000" above), not only the charge being paid.
+      send(offAppPayment, tenancy.owingKobo, false);
     }
   }, announceFirstInvalidField);
 

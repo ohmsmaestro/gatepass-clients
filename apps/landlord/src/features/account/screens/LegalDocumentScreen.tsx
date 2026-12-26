@@ -28,6 +28,7 @@ import {
   LEGAL_DOCUMENT_TITLES,
   type LandlordLegalDocumentType,
 } from "../model/legalFallback";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 interface LegalDocumentScreenProps {
   documentType: LandlordLegalDocumentType;
@@ -119,7 +120,7 @@ function LegalDocumentScreen({ documentType }: LegalDocumentScreenProps) {
   }
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
         title={title}
         backAccessibilityLabel={copy.common.back}

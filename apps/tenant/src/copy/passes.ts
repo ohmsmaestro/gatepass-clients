@@ -149,6 +149,7 @@ export const passesCopy = {
     assuranceNoUnit: "Signed pass · works even if the gate is offline",
     eventLink: "Hosting a party? Make an event pass",
     sharePass: "Share pass",
+    continueToNextStep: "Continue",
     saveChanges: "Save changes",
     when: {
       today: (timeRange: string) => `Today · ${timeRange}`,

@@ -13,6 +13,8 @@ export interface MemberCardView {
   /** Set for a member the owner can open in the member sheet. */
   memberId: string | null;
   name: string;
+  /** The person's own name, without the "(you)" of the owner card: for the initials. */
+  personName: string;
   roleLine: string;
   pill: "owner" | "active" | "pending";
   chips: readonly MemberChip[];
@@ -40,6 +42,7 @@ export function ownerCard(fullName: string, isViewer: boolean): MemberCardView {
     key: "owner",
     memberId: null,
     name: isViewer ? copy.household.list.ownerName(fullName) : fullName,
+    personName: fullName,
     roleLine: copy.household.list.ownerRole,
     pill: "owner",
     chips: OWNER_CHIPS,
@@ -71,6 +74,7 @@ export function memberCards(
         key: member.id,
         memberId: member.id,
         name: member.name,
+        personName: member.name,
         roleLine: isPending
           ? copy.household.list.invitedRole(member.phoneMasked)
           : copy.household.list.memberRole(

@@ -4,8 +4,9 @@
  * and sync. StaffPass, EventPass, EventGuestList,
  * EventLive (24–26) and HostRequestSheet (27).
  *
- * Public surface of the feature: route registrations and public hooks only.
- * Other features import from here, never from the folders below.
+ * The feature's route registrations, for the navigator and the app shell.
+ * Hooks, services and models for other features are in `shared.ts`; nothing
+ * imports from the folders below.
  */
 import { EventGuestList } from "./screens/EventGuestList";
 import { EventLive } from "./screens/EventLive";
@@ -18,27 +19,6 @@ import { PassRevoked } from "./screens/PassRevoked";
 import { PassShare } from "./screens/PassShare";
 import { StaffPass } from "./screens/StaffPass";
 import { WhenSheet } from "./screens/WhenSheet";
-
-export { noteGateAccess } from "./offline/offlinePassCreation";
-export { usePasses } from "./hooks/usePasses";
-export { useDevicePassKeyRegistration } from "./hooks/useDevicePassKeyRegistration";
-export { RejectedPassRow } from "./components/RejectedPassRow";
-export {
-  topUpOfflinePassMaterial,
-  uploadOfflinePassQueue,
-  useOfflinePassSync,
-} from "./hooks/useOfflinePassSync";
-export {
-  ensureDevicePassKey,
-  prepareDevicePassKey,
-} from "./offline/devicePassKey";
-export {
-  IS_OFFLINE_PASS_CREATION_AVAILABLE,
-  destroyOfflinePassMaterial,
-  forgetOfflinePasses,
-  removeOfflinePass,
-  useOfflinePassQueue,
-} from "./offline/offlinePassCreation";
 
 /** Route name → screen, for the routes this feature has built. */
 export const passesScreens = {

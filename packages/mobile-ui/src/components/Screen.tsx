@@ -1,7 +1,6 @@
 import type { ColorSchemeName } from "@gatepass/tokens";
 import type { ReactNode } from "react";
 import {
-  KeyboardAvoidingView,
   ScrollView,
   StatusBar,
   type StyleProp,
@@ -11,6 +10,7 @@ import {
 } from "react-native";
 import { type Edge, SafeAreaView } from "react-native-safe-area-context";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
+import { KeyboardAvoider } from "./KeyboardAvoider";
 
 interface ScreenProps {
   children: ReactNode;
@@ -88,7 +88,7 @@ function ScreenFrame({
       {/* Android draws edge to edge, so the window is not resized for the
           keyboard: the padding keeps the focused field and the footer
           above it on both platforms. */}
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <KeyboardAvoider>
         {isScrollable ? (
           <ScrollView
             style={styles.fill}
@@ -117,7 +117,7 @@ function ScreenFrame({
             {footer}
           </View>
         ) : null}
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }

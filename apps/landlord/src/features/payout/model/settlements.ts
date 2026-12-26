@@ -160,10 +160,10 @@ export function settlementRow(settlement: Settlement): SettlementRowModel {
   const dayAndMonth = formatDayAndMonth(settlement.on);
   return {
     id: settlement.id,
-    title:
-      settlement.itemCount > 1
-        ? copy.s135.batched(settlement.label, settlement.itemCount)
-        : settlement.label,
+    // The platform's label already counts the payout's payments ("Payout ·
+    // 4 payments"). `itemCount` is that same count, not a number of units,
+    // so nothing is added to it.
+    title: settlement.label,
     dateText:
       settlement.status === "ON_HOLD" && settlement.holdUntil !== undefined
         ? // Held after a payout-account change (D-14): says until when.

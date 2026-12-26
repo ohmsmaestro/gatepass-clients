@@ -62,10 +62,12 @@ export function PropertiesScreen() {
   );
   const vacantCount = Math.max(0, unitCount - occupiedCount);
   const hasRentRoll = (properties ?? []).some(
-    (property) => property.expectedKobo !== undefined,
+    (property) => property.rentRollKobo !== undefined,
   );
+  // "Rent per year" is the yearly rent of the let units, not what falls
+  // due in the cycle (`expectedKobo`).
   const rentRollKobo = (properties ?? []).reduce(
-    (totalKobo, property) => totalKobo + (property.expectedKobo ?? 0),
+    (totalKobo, property) => totalKobo + (property.rentRollKobo ?? 0),
     0,
   );
 

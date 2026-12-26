@@ -17,7 +17,7 @@ import { StyleSheet, View } from "react-native";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 import { useTenantContext } from "../../../lib/access";
-import { useOfflinePassQueue, usePasses } from "../../passes";
+import { useOfflinePassQueue, usePasses } from "../../passes/shared";
 import { useSignOutSheet } from "../hooks/useSignOutSheet";
 import { activePassNames } from "../model/signOutView";
 

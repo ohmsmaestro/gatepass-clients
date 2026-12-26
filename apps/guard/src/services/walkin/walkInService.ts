@@ -1,5 +1,9 @@
 import { type Schema, AppError } from "@gatepass/api-client";
-import { guardApi, hasGuardToken } from "../../data/api/guardApi";
+import {
+  guardApi,
+  hasGuardToken,
+  isFileStoreFailure,
+} from "../../data/api/guardApi";
 import { getGateDatabase } from "../../data/db/gateDatabaseHandle";
 import {
   type VerificationTrace,
@@ -70,10 +74,9 @@ export interface WalkInDraft {
 
 /** The first name the copy uses for "the resident" of a unit. */
 export function hostFirstNameOf(unit: UnitHousehold | null): string | null {
-  // The platform may send the gate display name ("Adaeze O."); the copy
-  // wants the first name alone ("Asking Adaeze to let Chinedu in").
-  const name = unit?.approvers[0]?.firstName ?? unit?.residentsLabel;
-  return name?.trim().split(/\s+/)[0] || null;
+  // `firstName` is the person's own first name ("Asking Adaeze to let
+  // Chinedu in"); the name the list shows ("Adaeze O.") is `displayName`.
+  return unit?.approvers[0]?.firstName.trim() || null;
 }
 
 /** A new id for a walk-in form; it is also the request's idempotency key. */
@@ -184,6 +187,8 @@ export type SendWalkInOutcome =
   | { kind: "sent"; walkIn: StoredWalkIn }
   | { kind: "offline" }
   /** `WALKIN_PHOTO_REQUIRED`, `WALKIN_ID_REQUIRED`, `ACCESS_PAUSED`, … */
+  /** The platform answered but the photo would not upload: not "no signal". */
+  | { kind: "photoFailed" }
   | { kind: "refused"; code: string; message: string };
 
 /**
@@ -240,6 +245,9 @@ export async function sendWalkInRequest(
       ? { kind: "refused", code: "UNKNOWN", message: copy.walkIn.sendFailed }
       : { kind: "sent", walkIn: sent };
   } catch (thrownValue) {
+    if (isFileStoreFailure(thrownValue)) {
+      return { kind: "photoFailed" };
+    }
     if (thrownValue instanceof AppError && !thrownValue.isNetworkError) {
       return {
         kind: "refused",
@@ -554,58 +562,37 @@ export async function turnAwayWalkIn(input: {
         };
   try {
     await gateDatabase.transaction(async (transaction) => {
-      if (stored.serverId !== null && watchlist === null) {
-        await outboxRepository.enqueueRequest(transaction, {
-          id: eventId,
-          method: "POST",
-          path: "/guard/walk-ins/turn-away",
-          body: { walkInRequestId: stored.serverId },
-          dependsOn: [],
-          label: copy.outbox.walkIn(visitorName),
-          createdAt: new Date(actor.trustedNowMilliseconds).toISOString(),
-        });
-        await addToShiftCounter(transaction, "denied");
-        await insertShiftLog(transaction, {
-          eventId,
-          atMilliseconds: actor.trustedNowMilliseconds,
-          kind: "TURNED_AWAY",
-          filter: "DENIED",
-          title: logTitle,
-          detail: logDetail,
-          guardId: actor.guardId,
-          visitId: null,
-          passId: null,
-        });
-      } else {
-        // Offline, or a watchlist match that must reach the platform: the
-        // event carries it.
-        await recordWalkInTurnedAway(transaction, actor, {
-          eventId,
-          denyReason: input.reason,
-          walkInRequestId: stored.serverId,
-          walkIn:
-            stored.serverId !== null ||
-            stored.unitId === null ||
-            stored.purpose === null
-              ? null
-              : {
-                  unitId: stored.unitId,
-                  visitorName,
-                  purpose: stored.purpose,
-                  idType: stored.idType,
-                  callOutcome:
-                    input.callOutcome ??
-                    (input.reason === "RESIDENT_DECLINED"
-                      ? "RESIDENT_SAID_NO"
-                      : "NO_ANSWER"),
-                },
-          photoMediaId: stored.photoMediaId,
-          watchlist,
-          label: copy.outbox.walkIn(visitorName),
-          logTitle,
-          logDetail,
-        });
-      }
+      // Always the event, online too. It closes the request on the platform
+      // whatever its state (`POST …/turn-away` is refused while the home can
+      // still answer, which left the request open and the turn-away
+      // unrecorded), carries a watchlist match, and gives the platform's
+      // log line this phone's id, so 96 shows the turn-away once.
+      await recordWalkInTurnedAway(transaction, actor, {
+        eventId,
+        denyReason: input.reason,
+        walkInRequestId: stored.serverId,
+        walkIn:
+          stored.serverId !== null ||
+          stored.unitId === null ||
+          stored.purpose === null
+            ? null
+            : {
+                unitId: stored.unitId,
+                visitorName,
+                purpose: stored.purpose,
+                idType: stored.idType,
+                callOutcome:
+                  input.callOutcome ??
+                  (input.reason === "RESIDENT_DECLINED"
+                    ? "RESIDENT_SAID_NO"
+                    : "NO_ANSWER"),
+              },
+        photoMediaId: stored.photoMediaId,
+        watchlist,
+        label: copy.outbox.walkIn(visitorName),
+        logTitle,
+        logDetail,
+      });
       await setWalkInStatus(transaction, stored.id, {
         status: "TURNED_AWAY",
         denyReason: input.reason,

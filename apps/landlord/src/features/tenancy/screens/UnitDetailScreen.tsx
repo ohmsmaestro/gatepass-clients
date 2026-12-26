@@ -91,6 +91,7 @@ import {
   unitDisplayName,
   whatsAppNumber,
 } from "../model/unitDetail";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 /** Codes that mean the proposal on screen is no longer the open one. */
 const PROPOSAL_GONE_CODES: ReadonlySet<string> = new Set([
@@ -148,6 +149,15 @@ export function UnitDetailScreen() {
             needsYouItem.type === "DISPUTE" &&
             needsYouItem.id === openDisputeId,
         )?.daysLeft ?? null);
+  // A case the landlord answered with "I disagree" stays open with support
+  // and is no longer on "Needs you": the banner must not ask for an answer.
+  const isDisputeWithSupport =
+    openDisputeId !== null &&
+    dashboardQuery.isSuccess &&
+    !dashboardQuery.data.needsYou.some(
+      (needsYouItem) =>
+        needsYouItem.type === "DISPUTE" && needsYouItem.id === openDisputeId,
+    );
 
   const answerProposal = useAnswerProposal();
   const withdrawTenancyEnd = useWithdrawTenancyEnd();
@@ -478,7 +488,12 @@ export function UnitDetailScreen() {
     : todayKey.slice(0, 4);
 
   return (
-    <Screen isScrollable={false} margin="none" edges={SCREEN_EDGES}>
+    <Screen
+      isScrollable={false}
+      margin="none"
+      edges={SCREEN_EDGES}
+      contentStyle={fixedHeaderScreenStyle}
+    >
       <View style={{ paddingHorizontal: theme.spacing.screenMargin }}>
         <HeaderBar
           title={unitName}
@@ -521,6 +536,7 @@ export function UnitDetailScreen() {
         {hasTenancyView && openDisputeId !== null ? (
           <OpenDisputeBanner
             daysLeft={disputeDaysLeft}
+            isWithSupport={isDisputeWithSupport}
             onPress={
               canRespondToDisputes
                 ? () => destinations.openDispute(openDisputeId)

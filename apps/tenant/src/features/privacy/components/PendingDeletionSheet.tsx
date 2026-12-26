@@ -9,7 +9,7 @@ import {
 import { StyleSheet, View } from "react-native";
 import { copy } from "../../../copy/en";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
-import { useSignOut } from "../../auth";
+import { useSignOut } from "../../auth/shared";
 import { useCancelAccountDeletion } from "../hooks/useAccountDeletion";
 
 /**

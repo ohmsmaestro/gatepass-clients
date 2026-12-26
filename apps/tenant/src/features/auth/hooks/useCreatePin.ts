@@ -2,7 +2,7 @@ import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { createAppPin } from "@gatepass/mobile-shell/native";
 import { useMutation } from "@tanstack/react-query";
 import { analytics } from "../../../lib/analytics";
-import { ensureDevicePassKey, prepareDevicePassKey } from "../../passes";
+import { ensureDevicePassKey, prepareDevicePassKey } from "../../passes/shared";
 
 /**
  * `PUT /auth/pin` for the account's first PIN; throws `PIN_WEAK` as

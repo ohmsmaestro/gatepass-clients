@@ -44,6 +44,7 @@ import {
 } from "../model/settlements";
 import { analytics } from "../../../shared/analytics/analytics";
 import { useTrackWhen } from "../../../shared/analytics/analytics";
+import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 const STATEMENT_FORMAT_OPTIONS: readonly {
   value: StatementFormat;
@@ -176,7 +177,7 @@ export function SettlementsScreen() {
   }
 
   return (
-    <Screen isScrollable={false}>
+    <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
         title={copy.s135.title}
         backAccessibilityLabel={copy.common.back}

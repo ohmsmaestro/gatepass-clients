@@ -300,6 +300,20 @@ async function request<Answer>(
   }
 }
 
+/**
+ * Marks an error of the byte upload to the file store. The platform had
+ * already answered (it gave the slot), so this is not "no signal".
+ */
+const FILE_STORE_FAILURE = { stage: "FILE_STORE" } as const;
+
+/** True when the bytes of a file could not be put in the file store. */
+export function isFileStoreFailure(thrownValue: unknown): boolean {
+  return (
+    thrownValue instanceof AppError &&
+    thrownValue.detail("stage") === FILE_STORE_FAILURE.stage
+  );
+}
+
 export const guardApi = {
   /** Public. Shows which gate an enrolment code belongs to. */
   lookupEnrolmentCode(code: string) {
@@ -766,6 +780,7 @@ export const guardApi = {
           code: "FILE_UPLOAD_REFUSED",
           message: "The file store refused the upload.",
           status: answer.status,
+          details: [FILE_STORE_FAILURE],
         });
       }
     } catch (thrownValue) {
@@ -775,6 +790,7 @@ export const guardApi = {
           : new AppError({
               code: "NETWORK_ERROR",
               message: "The file could not be uploaded.",
+              details: [FILE_STORE_FAILURE],
               cause: thrownValue,
             });
       reportFailedCall(uploadError);

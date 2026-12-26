@@ -37,8 +37,8 @@ import { useHousehold } from "../../household";
 import {
   useNotificationPreferences,
   useSaveNotificationPreferences,
-} from "../../notifications";
-import { usePasses } from "../../passes";
+} from "../../notifications/shared";
+import { usePasses } from "../../passes/shared";
 import { useRequestDataExport } from "../../privacy";
 import { useTenancy } from "../../tenancy";
 import {

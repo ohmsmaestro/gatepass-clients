@@ -21,6 +21,8 @@ export interface CachedGuard {
   lastName: string;
   isActive: boolean;
   hasPin: boolean;
+  /** `PIN_RESET`: the estate office reset the PIN; an `RST-` code sets the new one. */
+  isAwaitingPinReset: boolean;
   isRelief: boolean;
   /** Last answer of `GET /guard/guards`, with the day it was given. */
   pickerSnapshot: {
@@ -48,6 +50,7 @@ export interface GuardPickerRow {
   firstName: string;
   fullName: string;
   hasPin: boolean;
+  isAwaitingPinReset: boolean;
   kind: GuardRowKind;
   shift: PickerShift | null;
 }
@@ -150,6 +153,7 @@ export function buildGuardPicker({
       firstName: guard.firstName,
       fullName: `${guard.firstName} ${guard.lastName}`.trim(),
       hasPin: guard.hasPin,
+      isAwaitingPinReset: guard.isAwaitingPinReset,
     };
     const snapshot = guard.pickerSnapshot;
     if (snapshot !== null && snapshot.dayKey === todayKey) {

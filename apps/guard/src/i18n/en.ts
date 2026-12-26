@@ -262,8 +262,20 @@ export const copy = {
     noVisitorsInside: "No visitors inside",
     noteFrom: (guardName: string) => `Note from ${guardName}`,
     quotedNote: (note: string) => `“${note}”`,
-    incidentsLastNight: (incidentCount: number) =>
-      `${plural(incidentCount, "incident", "incidents")} last night`,
+    /**
+     * "2 incidents last night" after a night shift (the design); after any
+     * other shift it names that shift ("5 incidents on the day shift"), and
+     * "on the last shift" when the shift has no name.
+     */
+    incidentsLastNight: (incidentCount: number, shiftName: string | null) => {
+      const incidents = plural(incidentCount, "incident", "incidents");
+      if (shiftName === null) {
+        return `${incidents} on the last shift`;
+      }
+      return shiftName.toLowerCase() === "night"
+        ? `${incidents} last night`
+        : `${incidents} on the ${shiftName.toLowerCase()} shift`;
+    },
     noHandoverTitle: "No handover note",
     noHandoverBody: "Nobody handed over before you",
     /** Not in the design or tickets: title of the announcements strip. */
@@ -652,6 +664,8 @@ export const copy = {
     report: "Report",
     turnAway: "Turn away",
     unknownCode: "This code isn’t on this phone.",
+    /** The platform was asked and knows no pass with the code. Not in the design. */
+    unknownCodeConfirmed: "This code is not valid. No pass has it.",
     /** "Code 482 913" */
     codeLine: (formattedCode: string) => `Code ${formattedCode}`,
     /** Card title of a QR the phone cannot trust. Not in the design. */
@@ -773,6 +787,10 @@ export const copy = {
       "Visitors are paused for this house. Call the estate office.",
     /** Not in the design or tickets: clears the chosen house. */
     changeHouse: "Change house",
+    /** Not in the design or tickets: throws the saved form away. Back keeps it. */
+    clearForm: "Clear form",
+    clearQuestion: "Clear this form?",
+    clearConfirm: "Yes, clear it",
     visitorName: "Visitor’s name",
     hereFor: "Here for",
     purposes: {
@@ -819,6 +837,9 @@ export const copy = {
     letInAndTell: "Let in and tell the resident",
     /** Not in the design or tickets. */
     sendFailed: "The request couldn’t be sent. Try again.",
+    /** Not in the design or tickets: the platform answered, the photo upload did not. */
+    photoUploadFailed:
+      "The photo couldn’t be uploaded. Try again, or take the photo again.",
     /** Not in the design or tickets. */
     nameInvalid: "Type the visitor’s name, 2 to 60 letters.",
     /** "Waiting for House 12" */

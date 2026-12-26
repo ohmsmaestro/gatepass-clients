@@ -205,7 +205,13 @@ export function SupportChat() {
       margin="none"
       isScrollable={false}
       footer={
-        <View style={{ paddingHorizontal: theme.spacing.screenMargin }}>
+        <View
+          style={{
+            paddingHorizontal: theme.spacing.screenMargin,
+            // The same 16 pt above the header as on the scrolling screens.
+            paddingTop: 16,
+          }}
+        >
           <ChatComposer
             text={text}
             onChangeText={setText}

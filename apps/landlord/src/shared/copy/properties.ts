@@ -53,7 +53,10 @@ export const propertiesCopy = {
     // Proposed: the cycle is not known.
     collected: "Collected",
     percent: (percent: number) => `${percent}%`,
-    ofRentRoll: (rentRoll: string) => `of ${rentRoll} rent roll`,
+    // The artboard says "of ₦9.6m rent roll"; the figure is what falls due
+    // in the cycle, so it is named as on the dashboard. The yearly rent
+    // roll is on the property card (112).
+    ofExpected: (expected: string) => `of ${expected} expected`,
     percentCollected: (percent: number) => `${percent}% collected`,
     units: "Units",
     occupied: "Occupied",

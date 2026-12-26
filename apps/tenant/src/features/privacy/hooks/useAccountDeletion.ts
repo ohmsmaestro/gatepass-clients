@@ -13,7 +13,7 @@ import { sendWithStepUp } from "../../../lib/stepUp";
 import { useAccountDeletedStore } from "../../../state/accountDeleted";
 // Not on the notifications feature's public surface yet; sign-out imports
 // it the same way.
-import { unregisterPush } from "../../notifications";
+import { unregisterPush } from "../../notifications/shared";
 import {
   type AccountDeletionRequest,
   cancelAccountDeletion,
