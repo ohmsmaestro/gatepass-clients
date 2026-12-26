@@ -1,13 +1,9 @@
 import { AppText, Icon, useTheme } from "@gatepass/mobile-ui";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Image } from "expo-image";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
+import { THUMBNAIL_CACHE_POLICY } from "../../../shared/uploads/thumbnailCache";
 import { useDisputeEvidenceUrl } from "../hooks/useDisputeQueries";
 import type { CaptionedEvidence } from "../model/disputeView";
 import { EvidenceViewer } from "./EvidenceViewer";
@@ -65,8 +61,11 @@ function DisputeEvidenceRow({
         <ActivityIndicator color={theme.colors.accent} />
       ) : url !== null && isPicture ? (
         <Image
-          source={{ uri: url }}
-          resizeMode="cover"
+          // The link is short-lived; the file id keeps the cached picture
+          // findable under the next link (LND-244).
+          source={{ uri: url, cacheKey: evidence.fileId }}
+          cachePolicy={THUMBNAIL_CACHE_POLICY}
+          contentFit="cover"
           style={styles.picture}
           onError={() => setIsPicture(false)}
         />
@@ -113,6 +112,7 @@ function DisputeEvidenceRow({
       </Pressable>
       <EvidenceViewer
         url={isViewerOpen ? url : null}
+        cacheKey={evidence.fileId}
         caption={caption}
         onClose={() => setIsViewerOpen(false)}
       />

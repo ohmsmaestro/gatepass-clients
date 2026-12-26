@@ -4,6 +4,10 @@ import {
   formatMonthAndYear,
   todayDayKey,
 } from "@gatepass/core";
+import {
+  isReminderIntervalOn,
+  reminderHeroFigures,
+} from "../../../shared/api/adapters";
 import { copy } from "../../../shared/copy/en";
 
 export type ReminderChannel = Schema<"LandlordReminderChannel">;
@@ -65,8 +69,8 @@ export function reminderScheduleFromSettings(
       1: settings.daysBefore.includes(1),
     },
     onDueDate: settings.onDueDate,
-    lateReminders: settings.lateEveryDays !== null,
-    landlordSummary: settings.landlordSummaryAfterDays !== null,
+    lateReminders: isReminderIntervalOn(settings.lateEveryDays),
+    landlordSummary: isReminderIntervalOn(settings.landlordSummaryAfterDays),
     channels: {
       WHATSAPP: settings.channels.includes("WHATSAPP"),
       SMS: settings.channels.includes("SMS"),
@@ -164,9 +168,11 @@ export function reminderHero(
   occupiedUnitCount: number | null,
   now: Date = new Date(),
 ): ReminderHero {
-  const tenantCount = stats?.tenantCount ?? occupiedUnitCount;
+  const { tenantCount, nextSendOn } = reminderHeroFigures(
+    stats,
+    occupiedUnitCount,
+  );
   const [monthName = ""] = formatMonthAndYear(now).split(" ");
-  const nextSendOn = stats?.nextSendOn;
   return {
     heading:
       tenantCount === null || tenantCount <= 0

@@ -11,7 +11,14 @@ import { useTheme } from "../theme/ThemeProvider";
 const FOCUS_RING_WIDTH = 2;
 const FOCUS_RING_OFFSET = 2;
 
-export type FocusRingPressableProps = ComponentProps<typeof Pressable>;
+export type FocusRingPressableProps = ComponentProps<typeof Pressable> & {
+  /**
+   * Draws the ring 2 px inside the control instead of outside it: for a
+   * control whose parent clips what is drawn outside (a row of a card with
+   * `overflow: "hidden"`).
+   */
+  isFocusRingInset?: boolean;
+};
 
 /**
  * A `Pressable` that shows the focus ring (2 px, the theme's `focusRing`
@@ -23,6 +30,7 @@ export type FocusRingPressableProps = ComponentProps<typeof Pressable>;
  */
 export function FocusRingPressable({
   style,
+  isFocusRingInset = false,
   onFocus,
   onBlur,
   ...pressableProps
@@ -31,7 +39,9 @@ export function FocusRingPressable({
   const [isFocused, setFocused] = useState(false);
   const focusRingStyle: ViewStyle = {
     outlineWidth: FOCUS_RING_WIDTH,
-    outlineOffset: FOCUS_RING_OFFSET,
+    outlineOffset: isFocusRingInset
+      ? -(FOCUS_RING_OFFSET + FOCUS_RING_WIDTH)
+      : FOCUS_RING_OFFSET,
     outlineStyle: "solid",
     outlineColor: theme.colors.focusRing,
   };

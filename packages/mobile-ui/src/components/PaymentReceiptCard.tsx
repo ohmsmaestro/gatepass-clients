@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { MoneyText } from "./MoneyText";
@@ -68,6 +69,7 @@ export function PaymentReceiptCard({
         {rows.map((row, rowPosition) => (
           <Pressable
             key={row.label}
+            isFocusRingInset
             accessible
             accessibilityRole={row.onLongPress ? "button" : undefined}
             accessibilityLabel={`${row.label}: ${row.value}`}

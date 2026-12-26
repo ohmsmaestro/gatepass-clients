@@ -1,7 +1,9 @@
 import { AppText, initialsOf } from "@gatepass/mobile-ui";
 import { coreColors } from "@gatepass/tokens";
 import type { ReactNode } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image } from "expo-image";
+import { StyleSheet, View } from "react-native";
+import { THUMBNAIL_CACHE_POLICY } from "../../../shared/uploads/thumbnailCache";
 
 interface ProfileAvatarProps {
   /** "Emeka Okafor": gives the initials "EO" when there is no photo. */
@@ -37,7 +39,12 @@ export function ProfileAvatar({
       style={{ width: edgeLength, height: edgeLength }}
     >
       {photoUri ? (
-        <Image source={{ uri: photoUri }} style={circleStyle} />
+        <Image
+          source={{ uri: photoUri }}
+          cachePolicy={THUMBNAIL_CACHE_POLICY}
+          contentFit="cover"
+          style={circleStyle}
+        />
       ) : (
         <View style={[styles.initials, circleStyle]}>
           <AppText

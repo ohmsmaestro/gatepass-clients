@@ -242,7 +242,10 @@ export function GuardShiftStart() {
           <AppText
             variant="bodyLarge"
             weight="bold"
-            style={{ fontFamily: theme.fonts.numeric.semiBold }}
+            style={{
+              fontFamily: theme.fonts.numeric.semiBold,
+              fontVariant: ["tabular-nums"],
+            }}
           >
             {formatTimeRange(startsAt, endsAt)}
           </AppText>

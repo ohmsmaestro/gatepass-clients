@@ -142,6 +142,7 @@ export function GuardSync() {
           <AppText
             style={{
               fontFamily: theme.fonts.numeric.bold,
+              fontVariant: ["tabular-nums"],
               fontSize: theme.fontSizes.verdictWord * 0.75,
               lineHeight: theme.fontSizes.verdictWord * 0.8,
               color: guardDarkColors.brand.green,

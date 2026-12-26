@@ -14,7 +14,8 @@
     "generate:api": "pnpm --filter @gatepass/api-client generate",
     "check:routes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-route-counts.mjs",
     "check:contract": "node scripts/check-contract.mjs",
-    "check:secrets": "node scripts/check-committed-secrets.mjs"
+    "check:secrets": "node scripts/check-committed-secrets.mjs",
+    "check:analytics": "node scripts/check-analytics-payloads.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

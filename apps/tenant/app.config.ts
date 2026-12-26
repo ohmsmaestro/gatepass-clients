@@ -96,6 +96,43 @@ const ANDROID_MINIMUM_SDK_VERSION = 26;
  */
 const GATE_REQUEST_SOUND_FILE = "./assets/sounds/gate_request.wav";
 
+/**
+ * Certificate pinning (TEN-117, TEN-217). The pins come from the build
+ * environment (`GATEPASS_CERTIFICATE_PINS` and the variables beside it,
+ * read by `certificatePinningFromEnvironment`); the repository holds none.
+ * Without them the build is not pinned. A development build is never
+ * pinned: it also talks to the Metro server and to local platforms over
+ * plain HTTP, which the pinned network configuration would refuse.
+ */
+const CERTIFICATE_PINNING_PLUGIN =
+  "../../packages/mobile-shell/plugins/withCertificatePinning.cjs";
+
+const PINS_FROM_ENVIRONMENT_MODULE =
+  "../../packages/mobile-shell/plugins/certificatePinningFromEnvironment.cjs";
+
+interface PinsModule {
+  certificatePinningFromEnvironment: (
+    apiUrl: string,
+    environmentVariables: Record<string, string | undefined>,
+  ) => CertificatePinning | null;
+}
+
+interface CertificatePinning {
+  hosts: string[];
+  pins: string[];
+  identity: string;
+  expiresOn?: string;
+}
+
+function readCertificatePinning(apiUrl: string): CertificatePinning | null {
+  if (APP_VARIANT === "development") {
+    return null;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const pinningModule = require(PINS_FROM_ENVIRONMENT_MODULE) as PinsModule;
+  return pinningModule.certificatePinningFromEnvironment(apiUrl, process.env);
+}
+
 /** The app has no Node typings; the config itself runs in Node. */
 interface FileSystemModule {
   existsSync: (filePath: string) => boolean;
@@ -111,6 +148,8 @@ function isGateRequestSoundPresent(projectRoot: string): boolean {
 
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   const hasGateRequestSound = isGateRequestSoundPresent(projectRoot);
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl;
+  const certificatePinning = readCertificatePinning(apiUrl);
   return {
     ...config,
     name: `Gatepass${variantSettings.nameSuffix}`,
@@ -204,6 +243,14 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       // A plugin written in this file is passed as a function; Expo runs it
       // like a named one, but the config type only lists the named forms.
       withQueriedUrlSchemes as unknown as string,
+      ...(certificatePinning === null
+        ? []
+        : [
+            [CERTIFICATE_PINNING_PLUGIN, certificatePinning] as [
+              string,
+              CertificatePinning,
+            ],
+          ]),
     ],
     extra: {
       appVariant: APP_VARIANT,
@@ -213,7 +260,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
         : { eas: { projectId: easProjectId } }),
       // Whether the walk-in sound file is in this build (TEN-113).
       hasGateRequestSound,
-      apiUrl: process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl,
+      apiUrl,
+      // Whether this build pins the API host's certificate (TEN-217).
+      isCertificatePinned: certificatePinning !== null,
       // Left out, the app derives it from the API URL (`wss://<host>/ws`).
       wsUrl: process.env.EXPO_PUBLIC_WS_URL,
       publicWebUrl: "https://gatepass.ng",

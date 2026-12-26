@@ -60,8 +60,24 @@ function parseTime(isoText: string | undefined): number | null {
   return Number.isNaN(time) ? null : time;
 }
 
+let isLocalPinUnlockAllowed: () => boolean = () => true;
+
+/**
+ * Lets the app switch the offline check of the PIN off: the tenant app
+ * passes `() => !isDeviceCompromised()`, so a rooted or jailbroken phone
+ * unlocks only with the platform's answer (tenant SYSTEM_DESIGN section
+ * 12). Without a call the offline check is allowed.
+ */
+export function setLocalPinUnlockPolicy(isAllowed: () => boolean): void {
+  isLocalPinUnlockAllowed = isAllowed;
+}
+
 async function unlockOffline(pin: string): Promise<AppUnlockResult> {
   const sendLockEvent = useAppLockStore.getState().send;
+  if (!isLocalPinUnlockAllowed()) {
+    // The PIN is not checked on this phone: unlocking needs the platform.
+    return { outcome: "unavailable" };
+  }
   const isCorrect = await verifyPinLocally(pin);
   if (isCorrect === null) {
     return { outcome: "unavailable" };

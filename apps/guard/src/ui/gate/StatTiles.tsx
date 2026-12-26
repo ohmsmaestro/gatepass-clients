@@ -34,6 +34,7 @@ export function StatTiles({ tiles }: StatTilesProps) {
           <AppText
             style={{
               fontFamily: theme.fonts.numeric.bold,
+              fontVariant: ["tabular-nums"],
               fontSize: theme.fontSizes.heading,
               color:
                 tile.tone === "green"

@@ -62,6 +62,17 @@ export async function downloadToCache(
  * `message` goes with the file where the phone's share sheet can carry
  * both (iOS); on Android the sheet carries the file alone. Where there is
  * no share sheet at all, the link opens in the system viewer instead.
+ *
+ * Why Android sends no text with the file (TICKETS LND-185), checked
+ * against the installed sources: one Android share intent would need both
+ * `EXTRA_STREAM` (the file as a `content://` URL) and `EXTRA_TEXT`.
+ * React Native's `Share` on Android (`ShareModule.kt`) builds a
+ * `text/plain` intent from `title` and `message` only and ignores `url`,
+ * so it cannot attach the file; `expo-sharing` (`SharingModule.kt`) sets
+ * `EXTRA_STREAM` only and has no text option. Sending both needs a native
+ * module of our own, which this build-only project cannot compile or
+ * check, so the PDF is sent alone: it already carries every figure of the
+ * summary.
  * Resolves when the sheet is closed; a closed sheet is not a failure.
  */
 export async function shareDownloadedFile(options: {

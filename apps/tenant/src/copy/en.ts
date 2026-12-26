@@ -54,6 +54,22 @@ export const copy = {
     needsInternet: "Needs internet",
   },
 
+  /** Not designed · rooted or jailbroken phone (SYSTEM_DESIGN section 12, TEN-217). */
+  deviceIntegrity: {
+    // Proposed copy: the design has no warning for a rooted or jailbroken phone.
+    title: "This phone may not be secure",
+    // Proposed copy
+    body: "This phone looks rooted or jailbroken. Other apps on it may be able to read what Gatepass keeps here.",
+    // Proposed copy
+    switchedOff:
+      "To protect your home, you’ll need internet to unlock the app with your PIN and to make passes on this phone.",
+    // Proposed copy
+    acknowledge: "OK",
+    // Proposed copy: the line under New pass when signing offline is off.
+    offlinePassesOff:
+      "Passes can’t be made offline on this phone. Connect to make a pass.",
+  },
+
   /** Shared loading, error and offline words (SYSTEM_DESIGN section 14). Not designed. */
   states: {
     errorTitle: "Something went wrong",

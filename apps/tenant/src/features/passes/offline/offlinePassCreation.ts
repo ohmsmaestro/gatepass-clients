@@ -8,6 +8,7 @@ import * as Crypto from "expo-crypto";
 import { create } from "zustand";
 import { copy } from "../../../copy/en";
 import { analytics } from "../../../lib/analytics";
+import { canSignPassesOnThisDevice } from "../../../lib/deviceIntegrity";
 import { hasServerClockOffset, serverNow } from "../../../lib/serverClock";
 import {
   setGateAccessPaused,
@@ -20,10 +21,7 @@ import {
 } from "../api/passesApi";
 import type { PassFormValues } from "../model/passForm";
 import type { Pass } from "../model/passView";
-import {
-  deliveryWindow,
-  startOfWindow,
-} from "../model/passWindow";
+import { deliveryWindow, startOfWindow } from "../model/passWindow";
 import {
   destroyDevicePassKey,
   ensureDevicePassKey,
@@ -131,7 +129,9 @@ export type OfflinePassProblem =
   | "KEY_EXPIRED"
   | "CLOCK_UNKNOWN"
   | "WINDOW_OVER"
-  | "ACCESS_PAUSED";
+  | "ACCESS_PAUSED"
+  /** The phone looks rooted or jailbroken: it signs nothing (TEN-217). */
+  | "DEVICE_COMPROMISED";
 
 interface OfflinePassState {
   /** False until the stored queue was read after app start. */
@@ -406,6 +406,9 @@ export async function offlinePassProblem(
   if (values.type !== "GUEST" && values.type !== "DELIVERY") {
     return "TYPE_NEEDS_INTERNET";
   }
+  if (!(await canSignPassesOnThisDevice())) {
+    return "DEVICE_COMPROMISED";
+  }
   await loadOfflinePasses();
   const { items, context } = useOfflinePassStore.getState();
   if (!hasServerClockOffset()) {
@@ -469,6 +472,8 @@ export function offlinePassProblemMessage(problem: OfflinePassProblem): string {
       return copy.passes.whenSheet.endInPast;
     case "ACCESS_PAUSED":
       return copy.passes.newPass.accessPausedNoHome;
+    case "DEVICE_COMPROMISED":
+      return copy.deviceIntegrity.offlinePassesOff;
   }
 }
 

@@ -14,6 +14,7 @@ import type {
   ProgressSegment,
 } from "@gatepass/mobile-ui";
 import type { RecordedEntrySnapshot } from "../../../navigation/route-parameters/ledger";
+import { offAppMethodOfLedgerEntry } from "../../../shared/api/adapters";
 import { copy } from "../../../shared/copy/en";
 
 export type LedgerEntry = Schema<"LandlordLedgerEntry">;
@@ -127,19 +128,6 @@ export interface LedgerEntryPresentation {
   isDisputed: boolean;
 }
 
-const OFF_APP_METHODS = ["CASH", "TRANSFER", "CHEQUE"] as const;
-type OffAppMethod = (typeof OFF_APP_METHODS)[number];
-
-function offAppMethodOf(entry: LedgerEntry): OffAppMethod | null {
-  const method = OFF_APP_METHODS.find(
-    (offAppMethod) => offAppMethod === entry.method,
-  );
-  if (method) {
-    return method;
-  }
-  return entry.offAppPaymentId === undefined ? null : "CASH";
-}
-
 /** Money that left: a deposit refund or a reversal. */
 function isMoneyOut(entry: LedgerEntry): boolean {
   return entry.amountKobo < 0 || entry.status === "PAID_OUT";
@@ -182,7 +170,7 @@ export function presentLedgerEntry(
   entry: LedgerEntry,
   viewerName: string,
 ): LedgerEntryPresentation {
-  const offAppMethod = offAppMethodOf(entry);
+  const offAppMethod = offAppMethodOfLedgerEntry(entry);
   const isOut = isMoneyOut(entry);
   const isEstatePayment = isOwnEstatePayment(entry);
   const dayAndMonth = formatDayAndMonth(entry.date);
@@ -367,7 +355,7 @@ export function ledgerEntryTarget(entry: LedgerEntry): LedgerEntryTarget {
         tenantName: entry.tenantName,
         unitLabel: entry.unit,
         amountKobo: entry.amountKobo,
-        method: offAppMethodOf(entry) ?? "CASH",
+        method: offAppMethodOfLedgerEntry(entry) ?? "CASH",
         receivedOn: entry.date,
       },
     };

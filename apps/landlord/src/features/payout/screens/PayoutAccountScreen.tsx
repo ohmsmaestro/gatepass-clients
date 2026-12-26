@@ -33,6 +33,7 @@ import { TabScreenFrame } from "../../portfolio";
 import { ChangePayoutAccountCard } from "../components/ChangePayoutAccountCard";
 import { IconTile } from "../components/IconTile";
 import { PayoutAccountCard } from "../components/PayoutAccountCard";
+import { usePayoutIntegrityWarning } from "../components/PayoutIntegrityWarning";
 import { StatementButtons } from "../components/StatementButtons";
 import {
   useEstateConsole,
@@ -81,6 +82,9 @@ export function PayoutAccountScreen() {
   const hasResidentMembership = useHasResidentMembership();
   const estateConsole = useEstateConsole();
   const [isEditing, setIsEditing] = useState(false);
+  // A rooted or jailbroken phone is warned before the change form opens
+  // (the set-up form, 109, warns on "Save").
+  const { warnThen, warningSheet } = usePayoutIntegrityWarning();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const wording = identityWording(method);
@@ -225,7 +229,7 @@ export function PayoutAccountScreen() {
               />
             }
             disabled={hold !== null}
-            onPress={() => setIsEditing(true)}
+            onPress={() => warnThen(() => setIsEditing(true))}
           />
           {hold ? (
             <AppText variant="meta" tone="secondary" align="center">
@@ -338,6 +342,7 @@ export function PayoutAccountScreen() {
           ) : null}
         </View>
       ) : null}
+      {warningSheet}
     </TabScreenFrame>
   );
 }

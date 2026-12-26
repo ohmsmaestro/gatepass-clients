@@ -1,6 +1,7 @@
 import type { Schema } from "@gatepass/api-client";
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isReminderIntervalOn } from "../../../shared/api/adapters";
 import { afterReminderSettingsSaved } from "../../../shared/api/invalidate";
 import { queryKeys } from "../../../shared/api/keys";
 import {
@@ -49,8 +50,8 @@ export function useSaveReminderSettings() {
         offsets: [...settings.daysBefore]
           .sort((first, second) => second - first)
           .join(","),
-        late: settings.lateEveryDays !== null,
-        summary: settings.landlordSummaryAfterDays !== null,
+        late: isReminderIntervalOn(settings.lateEveryDays),
+        summary: isReminderIntervalOn(settings.landlordSummaryAfterDays),
         channels: [...settings.channels].sort().join(","),
         tone: settings.tone,
       });

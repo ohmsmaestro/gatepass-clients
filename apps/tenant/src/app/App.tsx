@@ -33,6 +33,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { AppToastBridge } from "../components/AppToastBridge";
+import { DeviceIntegrityWarning } from "../components/DeviceIntegrityWarning";
 import { GlobalErrorHandling } from "../components/GlobalErrorHandling";
 import { RootErrorBoundary } from "../components/RootErrorBoundary";
 import { StepUpPinSheet } from "../components/StepUpPinSheet";
@@ -42,6 +43,7 @@ import { shouldPersistQueryKey } from "../data/keys";
 import { initializeAnalytics, trackScreenView } from "../lib/analytics";
 import { RUNNING_APP_VERSION } from "../lib/appVersion";
 import { noteCrashRoute } from "../lib/crashReport";
+import { startDeviceIntegrityCheck } from "../lib/deviceIntegrity";
 import { useConnectivityWiring, useIsOnline } from "../lib/connectivity";
 import { noteServerDate, restoreServerClockOffset } from "../lib/serverClock";
 import { tenantRouteRegistry } from "../navigation/route-registry";
@@ -55,6 +57,8 @@ import { CLIENT_NAME, refreshAccessToken } from "./session";
 void SplashScreen.preventAutoHideAsync();
 // The clock offset kept from the last API answer, for passes signed offline.
 void restoreServerClockOffset().catch(() => undefined);
+// Root / jailbreak check (TEN-217): decides offline signing and PIN unlock.
+startDeviceIntegrityCheck();
 
 /**
  * Root of the app: fonts, theme, error boundary, API client, app lock,
@@ -102,6 +106,8 @@ export function TenantApp() {
                     <ThemedNavigation />
                     {/* The one PIN sheet: any hook asks for it (lib/stepUp.ts). */}
                     <StepUpPinSheet />
+                    {/* Once, on a rooted or jailbroken phone (TEN-217). */}
+                    <DeviceIntegrityWarning />
                   </ToastProvider>
                 </AppLockGate>
               </DesignRouteProvider>

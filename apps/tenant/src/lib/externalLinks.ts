@@ -79,10 +79,18 @@ export async function shareBySms(message: string): Promise<ShareOutcome> {
   }
 }
 
-/** Puts text on the clipboard. Resolves `false` when the clipboard refused it. */
+/**
+ * Puts text on the clipboard. Resolves `false` when the clipboard refused it.
+ *
+ * Everything the app copies is a gate code, an account number, an amount
+ * or a power token, so the copy is flagged sensitive: Android 13+ then
+ * keeps it out of the clipboard preview (SYSTEM_DESIGN section 12).
+ */
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
-    return await Clipboard.setStringAsync(text);
+    return await Clipboard.setStringAsync(text, {
+      android: { isSensitive: true },
+    });
   } catch {
     return false;
   }

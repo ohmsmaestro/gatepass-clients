@@ -3,6 +3,7 @@ import { unregisterDevicePush } from "@gatepass/mobile-shell/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useActiveLandlordProfileStore } from "../../../shared/bootstrap/activeLandlordProfile";
 import { analytics } from "../../../shared/analytics/analytics";
+import { clearThumbnailCache } from "../../../shared/uploads/thumbnailCache";
 
 /**
  * Signs out and erases the session, whatever the network answers. Pushes
@@ -29,6 +30,8 @@ export function useSignOut() {
         forgetAccount: options?.forgetAccount,
       });
       useActiveLandlordProfileStore.getState().clear();
+      // Cached profile photos and evidence thumbnails (LND-244).
+      await clearThumbnailCache();
     },
   });
 }

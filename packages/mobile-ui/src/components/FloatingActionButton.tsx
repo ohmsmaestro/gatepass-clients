@@ -1,6 +1,7 @@
 import { coreColors } from "@gatepass/tokens";
 import { StyleSheet } from "react-native";
 import { FocusRingPressable as Pressable } from "./FocusRingPressable";
+import { useReduceMotion } from "../accessibility";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./Icon";
@@ -25,6 +26,7 @@ export function FloatingActionButton({
   isDisabled = false,
 }: FloatingActionButtonProps) {
   const theme = useTheme();
+  const isReduceMotionEnabled = useReduceMotion();
   return (
     <Pressable
       accessibilityRole="button"
@@ -42,7 +44,12 @@ export function FloatingActionButton({
           backgroundColor: theme.colors.actionBackground,
           shadowColor: coreColors.ink,
           opacity: isDisabled ? 0.4 : 1,
-          transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
+          transform: [
+            {
+              scale:
+                pressed && !isReduceMotionEnabled ? theme.motion.pressScale : 1,
+            },
+          ],
         },
       ]}
     >

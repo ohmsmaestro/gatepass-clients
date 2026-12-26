@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { FocusRingPressable as Pressable } from "./FocusRingPressable";
+import { useReduceMotion } from "../accessibility";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 
@@ -29,6 +30,7 @@ export function DayToggleRow({
   isDisabled = false,
 }: DayToggleRowProps) {
   const theme = useTheme();
+  const isReduceMotionEnabled = useReduceMotion();
   return (
     <View accessibilityLabel={accessibilityLabel} style={styles.row}>
       {dayLetters.map((dayLetter, position) => {
@@ -54,7 +56,14 @@ export function DayToggleRow({
                   ? theme.colors.textPrimary
                   : theme.colors.surface,
                 opacity: isDisabled ? 0.5 : 1,
-                transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
+                transform: [
+                  {
+                    scale:
+                      pressed && !isReduceMotionEnabled
+                        ? theme.motion.pressScale
+                        : 1,
+                  },
+                ],
               },
             ]}
           >

@@ -6,13 +6,17 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { useEffect, useState } from "react";
-import { Image, Linking, Modal, StyleSheet, View } from "react-native";
+import { Image } from "expo-image";
+import { Linking, Modal, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { copy } from "../../../shared/copy/en";
+import { THUMBNAIL_CACHE_POLICY } from "../../../shared/uploads/thumbnailCache";
 
 interface EvidenceViewerProps {
   /** The file to show; `null` keeps the viewer closed. */
   url: string | null;
+  /** Names the picture in the cache when the link changes (the file id). */
+  cacheKey?: string;
   /** Read by screen readers and written under the picture. */
   caption: string;
   onClose: () => void;
@@ -22,7 +26,12 @@ interface EvidenceViewerProps {
  * Full-screen viewer of a piece of evidence. A picture is shown whole; a
  * file that is not a picture (a PDF) is offered to open outside the app.
  */
-export function EvidenceViewer({ url, caption, onClose }: EvidenceViewerProps) {
+export function EvidenceViewer({
+  url,
+  cacheKey,
+  caption,
+  onClose,
+}: EvidenceViewerProps) {
   return (
     <Modal
       visible={url !== null}
@@ -32,7 +41,12 @@ export function EvidenceViewer({ url, caption, onClose }: EvidenceViewerProps) {
     >
       <ThemeProvider scheme="brand">
         {url === null ? null : (
-          <EvidenceViewerFrame url={url} caption={caption} onClose={onClose} />
+          <EvidenceViewerFrame
+            url={url}
+            cacheKey={cacheKey}
+            caption={caption}
+            onClose={onClose}
+          />
         )}
       </ThemeProvider>
     </Modal>
@@ -41,12 +55,14 @@ export function EvidenceViewer({ url, caption, onClose }: EvidenceViewerProps) {
 
 interface EvidenceViewerFrameProps {
   url: string;
+  cacheKey?: string;
   caption: string;
   onClose: () => void;
 }
 
 function EvidenceViewerFrame({
   url,
+  cacheKey,
   caption,
   onClose,
 }: EvidenceViewerFrameProps) {
@@ -79,8 +95,9 @@ function EvidenceViewerFrame({
       </View>
       {canShowPicture ? (
         <Image
-          source={{ uri: url }}
-          resizeMode="contain"
+          source={{ uri: url, cacheKey }}
+          cachePolicy={THUMBNAIL_CACHE_POLICY}
+          contentFit="contain"
           accessibilityLabel={caption}
           style={styles.picture}
           onError={() => setCanShowPicture(false)}

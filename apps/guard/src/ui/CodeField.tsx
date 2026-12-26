@@ -77,6 +77,7 @@ export function CodeField({
             backgroundColor: guardDarkColors.background.card,
             color: guardDarkColors.text.primary,
             fontFamily: theme.fonts.numeric.semiBold,
+            fontVariant: ["tabular-nums"],
           },
         ]}
       />

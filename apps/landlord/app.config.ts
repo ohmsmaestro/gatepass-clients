@@ -86,6 +86,48 @@ const easProjectId = process.env.EAS_PROJECT_ID?.trim() || undefined;
  */
 const UNIVERSAL_LINK_HOST = "gatepass.ng";
 
+/**
+ * Certificate pinning (LND-245). The pins come from the build
+ * environment (`GATEPASS_CERTIFICATE_PINS` and the variables beside it,
+ * read by `certificatePinningFromEnvironment`); the repository holds none.
+ * Without them the build is not pinned. A development build is never
+ * pinned: it also talks to the Metro server and to local platforms over
+ * plain HTTP, which the pinned network configuration would refuse.
+ */
+const CERTIFICATE_PINNING_PLUGIN =
+  "../../packages/mobile-shell/plugins/withCertificatePinning.cjs";
+
+const PINS_FROM_ENVIRONMENT_MODULE =
+  "../../packages/mobile-shell/plugins/certificatePinningFromEnvironment.cjs";
+
+interface PinsModule {
+  certificatePinningFromEnvironment: (
+    apiUrl: string,
+    environmentVariables: Record<string, string | undefined>,
+  ) => CertificatePinning | null;
+}
+
+interface CertificatePinning {
+  hosts: string[];
+  pins: string[];
+  identity: string;
+  expiresOn?: string;
+}
+
+function readCertificatePinning(apiUrl: string): CertificatePinning | null {
+  if (APP_VARIANT === "development") {
+    return null;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const pinningModule = require(PINS_FROM_ENVIRONMENT_MODULE) as PinsModule;
+  return pinningModule.certificatePinningFromEnvironment(apiUrl, process.env);
+}
+
+const apiUrl =
+  process.env.EXPO_PUBLIC_API_URL ??
+  (APP_ENVIRONMENT === "mock" ? MOCK_API_URL : variantSettings.apiUrl);
+const certificatePinning = readCertificatePinning(apiUrl);
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: `Gatepass Landlord${variantSettings.nameSuffix}`,
@@ -144,15 +186,23 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         microphonePermission: false,
       },
     ],
+    ...(certificatePinning === null
+      ? []
+      : [
+          [CERTIFICATE_PINNING_PLUGIN, certificatePinning] as [
+            string,
+            CertificatePinning,
+          ],
+        ]),
   ],
   extra: {
     appVariant: APP_VARIANT,
     appEnvironment: APP_ENVIRONMENT,
     updatesChannel: variantSettings.updatesChannel,
     ...(easProjectId === undefined ? {} : { eas: { projectId: easProjectId } }),
-    apiUrl:
-      process.env.EXPO_PUBLIC_API_URL ??
-      (APP_ENVIRONMENT === "mock" ? MOCK_API_URL : variantSettings.apiUrl),
+    apiUrl,
+    // Whether this build pins the API host's certificate (LND-245).
+    isCertificatePinned: certificatePinning !== null,
     // Left out, the live endpoint is `/ws` on the API's host (env.ts).
     ...(process.env.EXPO_PUBLIC_WS_URL
       ? { wsUrl: process.env.EXPO_PUBLIC_WS_URL }

@@ -29,6 +29,7 @@ import { useRequireStepUp } from "../../../shared/stepUp/StepUpProvider";
 import { RegistrationProgress } from "../../registration";
 import { AccountNameStatus } from "../components/AccountNameStatus";
 import { BankPickerSheet } from "../components/BankPickerSheet";
+import { usePayoutIntegrityWarning } from "../components/PayoutIntegrityWarning";
 import { useAccountResolution } from "../hooks/useAccountResolution";
 import { useBanks } from "../hooks/useBanks";
 import { useSavePayoutAccount } from "../hooks/useSavePayoutAccount";
@@ -86,6 +87,8 @@ export function PayoutSetupScreen() {
 
   const isIdentifiedByBvn = method === "BVN";
   const isSaving = savePayoutAccount.isPending;
+  // A rooted or jailbroken phone is warned before the account is saved.
+  const { warnThen, warningSheet } = usePayoutIntegrityWarning();
 
   function save(stepUpToken?: string) {
     const formValues = getValues();
@@ -159,7 +162,7 @@ export function PayoutSetupScreen() {
               !formState.isValid || resolution.kind !== "match" || isOffline
             }
             isLoading={isSaving}
-            onPress={() => void submit()}
+            onPress={() => warnThen(() => void submit())}
           />
         </View>
       }
@@ -309,6 +312,7 @@ export function PayoutSetupScreen() {
           />
         ) : null}
       </View>
+      {warningSheet}
     </Screen>
   );
 }

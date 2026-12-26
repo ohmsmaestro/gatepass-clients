@@ -1,3 +1,4 @@
+import { CheckIcon } from "@heroicons/react/20/solid";
 import { type MouseEvent, createElement, useState } from "react";
 import { toast, type ToastOptions } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -19,7 +20,25 @@ function toastOptions(durationMilliseconds: number): ToastOptions {
     pauseOnHover: true,
     draggable: true,
     theme: "dark",
-    className: "!bg-ink !text-white !rounded-md !shadow-toast !text-base",
+    className:
+      "!bg-ink !text-white !rounded-md !shadow-toast !text-base !font-body",
+  };
+}
+
+/**
+ * A success toast as the artboards draw it: the lime tick, no close icon
+ * (a click closes it) and a lime countdown hairline when one is shown.
+ */
+function successToastOptions(durationMilliseconds: number): ToastOptions {
+  return {
+    ...toastOptions(durationMilliseconds),
+    icon: () =>
+      createElement(CheckIcon, {
+        className: "h-[18px] w-[18px] text-lime",
+        "aria-hidden": true,
+      }),
+    closeButton: false,
+    progressClassName: "!bg-lime",
   };
 }
 
@@ -47,7 +66,7 @@ export const NotifyError = (
 export const NotifySuccess = (
   message: string,
   durationMilliseconds = DEFAULT_DURATION_MILLISECONDS,
-) => toast.success(message, toastOptions(durationMilliseconds));
+) => toast.success(message, successToastOptions(durationMilliseconds));
 
 export const NotifyWarning = (
   message: string,
@@ -115,7 +134,7 @@ export const NotifySuccessWithAction = (
     ({ closeToast }) =>
       createElement(ActionToastContent, { message, action, closeToast }),
     {
-      ...toastOptions(durationMilliseconds),
+      ...successToastOptions(durationMilliseconds),
       hideProgressBar: false,
       pauseOnHover: false,
       pauseOnFocusLoss: false,

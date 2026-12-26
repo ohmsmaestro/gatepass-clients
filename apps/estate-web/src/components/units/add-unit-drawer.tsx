@@ -223,7 +223,8 @@ const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
           <Button variant="outline" dimension="md" onClick={closeDrawer}>
             Cancel
           </Button>
-          {landlordId === "" ? (
+          {/* A block's landlords are invited afterwards (PRD 6.8). */}
+          {isHouse && landlordId === "" ? (
             <Button
               type="submit"
               form={FORM_ID}

@@ -7,6 +7,7 @@ import {
   useBackWithFallback,
   useLandlordDestinations,
 } from "../../../navigation/destinations";
+import { passwordChangedAtOf } from "../../../shared/api/adapters";
 import { copy } from "../../../shared/copy/en";
 import { AccountRow } from "../components/AccountRow";
 import { useCurrentDeviceLabel } from "../hooks/useCurrentDevice";
@@ -26,9 +27,9 @@ export function SettingsScreen() {
 
   const fullName = user ? `${user.firstName} ${user.lastName}`.trim() : "";
   // Hidden until the date is known (gap G-14).
-  const passwordAge = user?.passwordChangedAt
-    ? formatAge(user.passwordChangedAt)
-    : null;
+  const passwordChangedAt = passwordChangedAtOf(user);
+  const passwordAge =
+    passwordChangedAt === null ? null : formatAge(passwordChangedAt);
   const appVersion = Constants.expoConfig?.version;
 
   return (

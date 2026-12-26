@@ -30,6 +30,10 @@ interface TextFieldProps extends TextInputProps {
   isRequired?: boolean;
 }
 
+/** The focus border of a text input: 2 px (TEN-120). */
+const FOCUS_BORDER_WIDTH = 2;
+const FIELD_PADDING = 16;
+
 /** Labelled field: 54 pt high, radius 16, green border on focus, red on error. */
 export function TextField({
   label,
@@ -56,6 +60,12 @@ export function TextField({
       ? theme.colors.accent
       : theme.colors.border;
 
+  const fieldBorderWidth = isFocused
+    ? FOCUS_BORDER_WIDTH
+    : hasErrorBorder
+      ? 1.5
+      : 1;
+
   return (
     <View style={styles.field}>
       <Text
@@ -78,7 +88,10 @@ export function TextField({
             minHeight: theme.sizes.field,
             borderRadius: theme.radii.field,
             borderColor,
-            borderWidth: isFocused || hasErrorBorder ? 1.5 : 1,
+            borderWidth: fieldBorderWidth,
+            // The wider border takes its room from the padding, so the
+            // text does not move when the field is focused.
+            paddingHorizontal: FIELD_PADDING + 1 - fieldBorderWidth,
             backgroundColor: editable
               ? theme.colors.surface
               : theme.colors.surfaceAlternate,
@@ -157,7 +170,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: FIELD_PADDING,
   },
   input: { flex: 1, paddingVertical: 0 },
 });

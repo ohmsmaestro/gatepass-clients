@@ -30,6 +30,7 @@ import {
 import { useLandlordRoute } from "../../../navigation/types";
 import { useCan } from "../../../shared/access/can";
 import { analytics } from "../../../shared/analytics/analytics";
+import { receiptReportRoute } from "../../../shared/api/adapters";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { environment } from "../../../shared/bootstrap/env";
 import { copy } from "../../../shared/copy/en";
@@ -82,8 +83,9 @@ export function ReceiptScreen() {
   }
 
   function report(shownReceipt: Receipt, openDisputeId: string | null) {
-    if (openDisputeId !== null && canRespondToDisputes) {
-      destinations.openDispute(openDisputeId);
+    const reportRoute = receiptReportRoute(openDisputeId, canRespondToDisputes);
+    if (reportRoute.kind === "dispute") {
+      destinations.openDispute(reportRoute.disputeId);
     } else {
       destinations.openSupportChat(
         copy.s129.reportMessage(shownReceipt.reference),

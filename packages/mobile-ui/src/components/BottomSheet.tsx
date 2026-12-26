@@ -1,4 +1,4 @@
-import { accentColors } from "@gatepass/tokens";
+import { accentColors, radii } from "@gatepass/tokens";
 import { type ReactNode, useMemo, useRef } from "react";
 import {
   Animated,
@@ -152,6 +152,7 @@ export function BottomSheetPanel({
           {title ? (
             <Text
               accessibilityRole="header"
+              maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
               style={{
                 color: theme.colors.textPrimary,
                 fontFamily: theme.fonts.interface.bold,
@@ -178,7 +179,8 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     width: 40,
     height: 4,
-    borderRadius: 2,
+    // Fully round ends: the handle is 4 pt high.
+    borderRadius: radii.pill,
     marginBottom: 14,
   },
 });

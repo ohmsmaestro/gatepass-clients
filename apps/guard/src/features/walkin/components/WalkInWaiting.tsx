@@ -110,6 +110,7 @@ export function WalkInWaiting({
           <AppText
             style={{
               fontFamily: theme.fonts.numeric.bold,
+              fontVariant: ["tabular-nums"],
               fontSize: COUNT_FONT_SIZE,
               lineHeight: COUNT_FONT_SIZE + 6,
               color: guardDarkColors.warning.foreground,
@@ -170,7 +171,10 @@ export function WalkInWaiting({
               <AppText
                 variant="bodySmall"
                 tone="secondary"
-                style={{ fontFamily: theme.fonts.numeric.medium }}
+                style={{
+                  fontFamily: theme.fonts.numeric.medium,
+                  fontVariant: ["tabular-nums"],
+                }}
               >
                 {formatCountdown(ladderOffsets[rowStage] ?? 0)}
               </AppText>

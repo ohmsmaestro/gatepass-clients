@@ -23016,7 +23016,10 @@ export interface components {
          *         "owesServiceCharge": 41,
          *         "noLandlord": 9,
          *         "rentOverdue": 6,
-         *         "longestOverdueDays": 23
+         *         "longestOverdueDays": 23,
+         *         "houses": 148,
+         *         "flats": 64,
+         *         "serviceChargeOwedKobo": 615000000
          *       }
          *     }
          */
@@ -23034,6 +23037,15 @@ export interface components {
                 rentOverdue?: number;
                 /** @description For how many days the longest overdue rent has been overdue: days, never an amount. Left out when no rent is overdue. */
                 longestOverdueDays?: number;
+                /** @description Active units that are houses. */
+                houses?: number;
+                /** @description Active units that are flats. */
+                flats?: number;
+                /**
+                 * Format: int64
+                 * @description What the active units still owe the estate on service charge, in kobo: the estate's own money, never rent. Only for roles that hold Money (manager, accounts); left out for the others.
+                 */
+                serviceChargeOwedKobo?: number;
             };
         };
         /**
@@ -23868,6 +23880,10 @@ export interface components {
          *         "staff": 64,
          *         "paused": 2,
          *         "ended": 11
+         *       },
+         *       "summary": {
+         *         "residents": 612,
+         *         "households": 187
          *       }
          *     }
          */
@@ -23879,6 +23895,12 @@ export interface components {
                 staff: number;
                 paused: number;
                 ended: number;
+            };
+            /** @description The header's "212 residents in 78 households", whatever the tab, street or search. `residents` is everyone of the households: each tenant and the household members who were not removed, children and members who have not joined included; it is never smaller than `households`. (The `residents` figure of `GET /estate/announcements/audiences` is the number of people an announcement reaches, not this.) */
+            summary?: {
+                residents: number;
+                /** @description Homes with a tenancy that has not ended; the same number as `tabCounts.households`. */
+                households: number;
             };
         };
         /**

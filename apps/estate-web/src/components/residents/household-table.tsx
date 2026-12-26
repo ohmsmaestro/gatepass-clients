@@ -16,6 +16,7 @@ import {
   householdMemberBadge,
   householdMemberDescription,
   staffPresenceBadge,
+  staffScheduleText,
 } from "@/utils/functions/residents";
 import type { StatusTone } from "@/utils/functions/status";
 
@@ -100,7 +101,7 @@ const HouseholdTable = ({ household, staff }: HouseholdTableProps) => (
             />
           </TableCell>
           <TableCell>Staff</TableCell>
-          <TableCell>{staffMember.schedule}</TableCell>
+          <TableCell>{staffScheduleText(staffMember.schedule)}</TableCell>
           <TableCell className="pr-5">
             {badgeOf(
               staffMember.presence,

@@ -103,6 +103,7 @@ export function GuardLocked() {
             styles.countdown,
             {
               fontFamily: theme.fonts.numeric.bold,
+              fontVariant: ["tabular-nums"],
               fontSize: theme.fontSizes.verdictWord,
               lineHeight: theme.fontSizes.verdictWord + 8,
             },

@@ -8,6 +8,7 @@ import {
 } from "@gatepass/mobile-shell";
 import {
   PushPermissionPrompt,
+  checkDeviceIntegrity,
   readClientHeaders,
   useIsOnline,
   useQueryCachePersistence,
@@ -58,8 +59,13 @@ import { copy } from "./shared/copy/en";
 import { usePushHandling } from "./shared/push/usePushHandling";
 import { useRealtimeConnection } from "./shared/realtime/realtime";
 import { StepUpProvider } from "./shared/stepUp/StepUpProvider";
+import { clearThumbnailCacheOnWipe } from "./shared/uploads/thumbnailCache";
 
 void SplashScreen.preventAutoHideAsync();
+// Root / jailbreak check (LND-245): the payout screen warns on its answer.
+void checkDeviceIntegrity();
+// Cached pictures leave the phone with the rest of the account's data.
+clearThumbnailCacheOnWipe();
 
 /**
  * Root of the app: fonts, theme, API client, app lock, toasts, step-up

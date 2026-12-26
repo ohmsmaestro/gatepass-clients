@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, type TextInputProps } from "react-native";
+import type { TextInputProps } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useTheme } from "../theme/ThemeProvider";
 import { Icon } from "./Icon";
 import { TextField, type TextInputRef } from "./TextField";

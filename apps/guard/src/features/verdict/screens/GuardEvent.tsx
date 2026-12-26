@@ -179,6 +179,7 @@ export function GuardEvent() {
                   {
                     color: guardDarkColors.verdict.cardText,
                     fontFamily: theme.fonts.numeric.bold,
+                    fontVariant: ["tabular-nums"],
                     fontSize: theme.fontSizes.heading,
                   },
                 ]}

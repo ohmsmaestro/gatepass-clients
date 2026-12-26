@@ -1,5 +1,6 @@
 import { statusColors } from "@gatepass/tokens";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { Card } from "./Card";
@@ -82,6 +83,7 @@ export function StatStrip({ accessibilityLabel, cells }: StatStripProps) {
           return cell.onPress ? (
             <Pressable
               key={cell.key}
+              isFocusRingInset
               accessibilityRole="button"
               accessibilityLabel={cellLabel}
               onPress={cell.onPress}

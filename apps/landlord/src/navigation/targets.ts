@@ -1,4 +1,9 @@
 import { can, type LandlordAction } from "../shared/access/can";
+import {
+  type NotificationData,
+  notificationTextField,
+  routedNotificationType,
+} from "../shared/api/adapters";
 import type { LandlordContext } from "../shared/bootstrap/landlordContext";
 import { routeRequiredActions } from "./guards";
 import { navigationRef } from "./navigationRef";
@@ -21,18 +26,7 @@ export type LandlordTarget =
   | { route: "YourData" }
   | { route: "Notifications" };
 
-/** The fields a notification's `data` can carry; all optional and untrusted. */
-export type NotificationData = Readonly<Record<string, unknown>>;
-
-function textField(data: NotificationData, ...fieldNames: string[]): string {
-  for (const fieldName of fieldNames) {
-    const fieldValue = data[fieldName];
-    if (typeof fieldValue === "string" && fieldValue.length > 0) {
-      return fieldValue;
-    }
-  }
-  return "";
-}
+export type { NotificationData };
 
 const INBOX: LandlordTarget = { route: "Notifications" };
 
@@ -44,12 +38,12 @@ export function targetFromNotification(
   notificationType: string,
   data: NotificationData = {},
 ): LandlordTarget {
-  switch (notificationType) {
+  switch (routedNotificationType(notificationType)) {
     // A payment taken back or refunded: its receipt shows what happened.
     case "PAYMENT_REVERSED_LANDLORD":
     case "PAYMENT_REFUNDED_LANDLORD":
     case "PAYMENT_RECEIVED": {
-      const reference = textField(data, "reference", "id");
+      const reference = notificationTextField(data, "reference", "id");
       return reference ? { route: "Receipt", reference } : { route: "Ledger" };
     }
     case "PAYOUT_SENT":
@@ -61,7 +55,7 @@ export function targetFromNotification(
     case "DISPUTE_OPENED":
     case "DISPUTE_RESOLVED":
     case "DISPUTE_ESCALATED": {
-      const disputeId = textField(data, "disputeId", "id");
+      const disputeId = notificationTextField(data, "disputeId", "id");
       return disputeId ? { route: "Dispute", disputeId } : INBOX;
     }
     case "OFFAPP_PAYMENT_CONFIRMED":
@@ -75,7 +69,7 @@ export function targetFromNotification(
     case "TERMS_REPLY_REMINDER":
     case "TENANCY_ENDING":
     case "RENT_LATE_SUMMARY": {
-      const unitId = textField(data, "unitId", "id");
+      const unitId = notificationTextField(data, "unitId", "id");
       return unitId ? { route: "UnitDetail", unitId } : INBOX;
     }
     case "REMINDER_COPY":
@@ -87,7 +81,7 @@ export function targetFromNotification(
     // data" (platform SYSTEM_DESIGN section 11).
     case "DATA_EXPORT_READY":
       return { route: "YourData" };
-    default:
+    case null:
       return INBOX;
   }
 }

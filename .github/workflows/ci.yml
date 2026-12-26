@@ -2,8 +2,10 @@
 #
 # The project is build-only: there are no test, Storybook or Maestro steps.
 # What runs: install, typecheck, lint, the route-coverage check, the
-# committed-secrets check, the console build, a JavaScript bundle of each
-# mobile app, and the contract-diff check of the generated API types.
+# committed-secrets check, the analytics-payload scan, the console build, a
+# JavaScript bundle of each mobile app with its size budget, and the
+# contract-diff check of the generated API types. Source maps of the mobile
+# bundles are uploaded on main once a crash-reporting vendor is configured.
 #
 # Affected-only (GRD-102): on a pull request Turborepo works out which
 # workspace packages the change touches (their own files, or a package they
@@ -121,6 +123,13 @@ jobs:
       - name: Route coverage (design screens 01–207)
         run: pnpm check:routes
 
+      # TEN-222 / LND-245: no analytics event of the three mobile apps
+      # carries a name, phone number, address, amount, code, token,
+      # reference or free text. A static scan of payload types and call
+      # sites (scripts/check-analytics-payloads.mjs).
+      - name: Analytics payloads carry no personal data
+        run: pnpm check:analytics
+
   console-build:
     name: Estate console build
     needs: affected
@@ -169,6 +178,9 @@ jobs:
       fail-fast: false
       matrix:
         app: ${{ fromJSON(needs.affected.outputs.mobile_apps) }}
+    env:
+      # Empty until a crash-reporting vendor is chosen (TEN-116).
+      SOURCE_MAP_UPLOAD_URL: ${{ vars.CRASH_REPORTING_SOURCE_MAP_UPLOAD_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -181,11 +193,46 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Proves that Metro can bundle the app. No native build, no publish.
+      # Source maps are written only when they will be uploaded (below).
       - name: Bundle for Android
         working-directory: apps/${{ matrix.app }}
-        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/export-${{ matrix.app }}"
+        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/export-${{ matrix.app }}" ${{ env.SOURCE_MAP_UPLOAD_URL != '' && github.event_name == 'push' && '--source-maps' || '' }}
         env:
           APP_VARIANT: preview
+
+      # TEN-216 / LND-244: the JavaScript bundle, the bundled assets and
+      # each bundled image stay within the budgets of
+      # scripts/check-mobile-bundle-size.mjs. Reads the export just written.
+      - name: Bundle-size budget
+        run: pnpm --filter ${{ matrix.app }} check:bundle "$RUNNER_TEMP/export-${{ matrix.app }}"
+
+      # TEN-116: source maps for crash reports. No crash-reporting vendor
+      # is chosen yet, so this step is skipped until the repository
+      # variable CRASH_REPORTING_SOURCE_MAP_UPLOAD_URL is set (with the
+      # secret CRASH_REPORTING_UPLOAD_TOKEN). It then posts each source map
+      # of a main-branch bundle with the commit as the release. The request
+      # below is a plain multipart upload: when a vendor is chosen, replace
+      # it with that vendor's upload command and field names, and make the
+      # release match what the app reports (lib/crashReport.ts).
+      - name: Upload source maps
+        if: ${{ env.SOURCE_MAP_UPLOAD_URL != '' && github.event_name == 'push' }}
+        run: |
+          find "$RUNNER_TEMP/export-${{ matrix.app }}" -name '*.map' -print0 |
+            while IFS= read -r -d '' source_map; do
+              curl --fail --silent --show-error \
+                --header "Authorization: Bearer $SOURCE_MAP_UPLOAD_TOKEN" \
+                --form-string "app=${{ matrix.app }}" \
+                --form-string "release=$GITHUB_SHA" \
+                --form "source_map=@$source_map" \
+                "$SOURCE_MAP_UPLOAD_URL"
+            done
+        env:
+          SOURCE_MAP_UPLOAD_TOKEN: ${{ secrets.CRASH_REPORTING_UPLOAD_TOKEN }}
+
+      - name: Source-map upload is not configured
+        if: ${{ env.SOURCE_MAP_UPLOAD_URL == '' && github.event_name == 'push' }}
+        run: |
+          echo "::notice title=Source maps not uploaded::Set the repository variable CRASH_REPORTING_SOURCE_MAP_UPLOAD_URL and the secret CRASH_REPORTING_UPLOAD_TOKEN once a crash-reporting vendor is chosen."
 
   contract:
     name: API contract diff

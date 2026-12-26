@@ -1,5 +1,6 @@
 import { type PressableProps, StyleSheet } from "react-native";
 import { FocusRingPressable as Pressable } from "./FocusRingPressable";
+import { useReduceMotion } from "../accessibility";
 import { useTheme } from "../theme/ThemeProvider";
 import { Icon, type IconName } from "./Icon";
 
@@ -19,6 +20,7 @@ export function IconButton({
   ...pressableProps
 }: IconButtonProps) {
   const theme = useTheme();
+  const isReduceMotionEnabled = useReduceMotion();
   const touchPadding = (theme.sizes.touchTarget - theme.sizes.iconButton) / 2;
   return (
     <Pressable
@@ -36,7 +38,12 @@ export function IconButton({
           borderColor:
             variant === "surface" ? theme.colors.border : "transparent",
           opacity: disabled ? 0.5 : 1,
-          transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
+          transform: [
+            {
+              scale:
+                pressed && !isReduceMotionEnabled ? theme.motion.pressScale : 1,
+            },
+          ],
         },
       ]}
       {...pressableProps}

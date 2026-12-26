@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { accentColors, statusColors } from "@gatepass/tokens";
+import { accentColors, radii, statusColors } from "@gatepass/tokens";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeProvider";
@@ -187,6 +187,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     maxWidth: 420,
   },
-  toneDot: { width: 8, height: 8, borderRadius: 4 },
+  toneDot: { width: 8, height: 8, borderRadius: radii.pill },
   text: { flexShrink: 1 },
 });

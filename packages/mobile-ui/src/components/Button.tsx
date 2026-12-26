@@ -139,6 +139,7 @@ export function Button({
           {leadingIcon}
           <Text
             numberOfLines={1}
+            maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
             style={[
               styles.label,
               {

@@ -415,6 +415,7 @@ export function GuardCalling() {
               accessibilityLabel={formatCountdown(elapsedSeconds)}
               style={{
                 fontFamily: theme.fonts.numeric.semiBold,
+                fontVariant: ["tabular-nums"],
                 color: guardDarkColors.warning.foreground,
               }}
             >

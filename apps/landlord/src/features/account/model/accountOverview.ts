@@ -1,5 +1,11 @@
 import type { Schema } from "@gatepass/api-client";
 import { formatNairaCompact, maskAccountLastFour } from "@gatepass/core";
+import {
+  type AccountRead,
+  currentCaretakersFromList,
+  inviteCountsFromList,
+  isReminderIntervalOn,
+} from "../../../shared/api/adapters";
 import { copy } from "../../../shared/copy/en";
 
 type AccountSummary = Schema<"LandlordAccount">;
@@ -33,11 +39,7 @@ export interface AccountOverviewLines {
 }
 
 /** What one of the five separate reads has to offer (gap G-13). */
-export interface AccountRead<ReadData> {
-  data: ReadData | undefined;
-  /** Still fetching for the first time. */
-  isPending: boolean;
-}
+export type { AccountRead };
 
 const LOADING: AccountSubLine = { state: "loading" };
 const HIDDEN: AccountSubLine = { state: "hidden" };
@@ -150,8 +152,8 @@ export function areRemindersOn(
   return (
     reminderSettings.daysBefore.length > 0 ||
     reminderSettings.onDueDate ||
-    reminderSettings.lateEveryDays !== null ||
-    reminderSettings.landlordSummaryAfterDays !== null
+    isReminderIntervalOn(reminderSettings.lateEveryDays) ||
+    isReminderIntervalOn(reminderSettings.landlordSummaryAfterDays)
   );
 }
 
@@ -239,16 +241,12 @@ export function linesFromSeparateReads(
       remindersLine(areRemindersOn(settings), settings.stats.tenantCount),
     ),
     areRemindersOn: reminderSettings ? areRemindersOn(reminderSettings) : null,
-    tenantInvites: lineFromRead(reads.tenantInvites, (invites) =>
-      invitesLine(
-        invites.filter((invite) => invite.status === "WAITING").length,
-        invites.filter((invite) => invite.status === "EXPIRED").length,
-      ),
-    ),
+    tenantInvites: lineFromRead(reads.tenantInvites, (invites) => {
+      const inviteCounts = inviteCountsFromList(invites);
+      return invitesLine(inviteCounts.waiting, inviteCounts.expired);
+    }),
     caretakers: lineFromRead(reads.caretakers, (caretakers) => {
-      const currentCaretakers = caretakers.filter(
-        (caretaker) => caretaker.status !== "REMOVED",
-      );
+      const currentCaretakers = currentCaretakersFromList(caretakers);
       const firstCaretaker = currentCaretakers[0];
       return caretakersLine(
         currentCaretakers.length,

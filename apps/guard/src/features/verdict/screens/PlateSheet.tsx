@@ -92,6 +92,7 @@ export function PlateSheet() {
               backgroundColor: guardDarkColors.background.app,
               color: guardDarkColors.text.primary,
               fontFamily: theme.fonts.numeric.semiBold,
+              fontVariant: ["tabular-nums"],
               fontSize: theme.fontSizes.heading,
             },
           ]}

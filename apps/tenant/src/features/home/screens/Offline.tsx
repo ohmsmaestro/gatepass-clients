@@ -1,5 +1,6 @@
 // 30 · No internet (Offline.dc.html)
 import { useSessionStore } from "@gatepass/mobile-shell";
+import { useDeviceIntegrity } from "@gatepass/mobile-shell/native";
 import {
   AppText,
   Avatar,
@@ -50,8 +51,12 @@ export function Offline() {
   const [isChecking, setChecking] = useState(false);
 
   const fullName = user ? `${user.firstName} ${user.lastName}` : "";
+  // A rooted or jailbroken phone signs no passes (TEN-217).
+  const isDeviceCompromised = useDeviceIntegrity() === "compromised";
   const canMakePassOffline =
-    IS_OFFLINE_PASS_CREATION_AVAILABLE && canManagePasses;
+    IS_OFFLINE_PASS_CREATION_AVAILABLE &&
+    canManagePasses &&
+    !isDeviceCompromised;
 
   function tryAgain() {
     setChecking(true);

@@ -196,7 +196,11 @@ export function NoteStrip({ tone, text, icon, onPress }: NoteStripProps) {
   const content = (
     <>
       {icon ? (
-        <Icon name={icon} size={theme.sizes.iconSmall} color={STRIP_TEXT[tone]} />
+        <Icon
+          name={icon}
+          size={theme.sizes.iconSmall}
+          color={STRIP_TEXT[tone]}
+        />
       ) : null}
       <AppText
         variant="bodySmall"
@@ -352,6 +356,7 @@ export function VisitorCard({
               style={{
                 color: guardDarkColors.verdict.cardText,
                 fontFamily: theme.fonts.numeric.semiBold,
+                fontVariant: ["tabular-nums"],
               }}
             >
               {codeChip}
@@ -546,7 +551,9 @@ export function PillAction({
         },
       ]}
     >
-      {icon ? <Icon name={icon} size={theme.sizes.iconSmall} color={color} /> : null}
+      {icon ? (
+        <Icon name={icon} size={theme.sizes.iconSmall} color={color} />
+      ) : null}
       <AppText variant="bodySmall" weight="semiBold" style={{ color }}>
         {label}
       </AppText>
@@ -592,7 +599,9 @@ export function ActionTile({
         },
       ]}
     >
-      {icon ? <Icon name={icon} size={theme.sizes.iconSmall} color={color} /> : null}
+      {icon ? (
+        <Icon name={icon} size={theme.sizes.iconSmall} color={color} />
+      ) : null}
       <View>
         <AppText variant="bodySmall" weight="bold" style={{ color }}>
           {label}

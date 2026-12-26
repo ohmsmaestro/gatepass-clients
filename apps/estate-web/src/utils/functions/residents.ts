@@ -54,14 +54,46 @@ export function isStaffRow(residentRow: ResidentRow): boolean {
   return residentRow.role.trim().toLowerCase() !== TENANT_ROLE;
 }
 
+const CLOCK_RANGE_PATTERN = /\b(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})\b/g;
+
+/** "08:00" as the design writes a time of day: "8 am", "8:30 am". */
+function shortTimeOfDay(hourText: string, minuteText: string): string {
+  const hour24 = Number(hourText) % 24;
+  const period = hour24 >= 12 ? "pm" : "am";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return minuteText === "00"
+    ? `${hour12} ${period}`
+    : `${hour12}:${minuteText} ${period}`;
+}
+
+/**
+ * A staff member's schedule as the artboards write it. The platform
+ * sends the days and a 24-hour window ("Mon, Wed, Fri · 08:00–16:00");
+ * the console shows 12-hour times everywhere ("Mon, Wed, Fri · 8 am – 4 pm").
+ * Text with no 24-hour window is shown as sent.
+ */
+export function staffScheduleText(schedule: string): string {
+  return schedule.replace(
+    CLOCK_RANGE_PATTERN,
+    (
+      _window,
+      startHour: string,
+      startMinute: string,
+      endHour: string,
+      endMinute: string,
+    ) =>
+      `${shortTimeOfDay(startHour, startMinute)} – ${shortTimeOfDay(endHour, endMinute)}`,
+  );
+}
+
 /**
  * Under the name: "Tenant · +234 803 412 7781",
- * "Driver · Mon, Wed, Fri · 08:00–14:00" (a staff row's `schedule`),
+ * "Driver · Mon, Wed, Fri · 8 am – 2 pm" (a staff row's `schedule`),
  * "Tenant · moved out", "Tenant · invited".
  */
 export function residentRowDescription(residentRow: ResidentRow): string {
   if (isStaffRow(residentRow) && residentRow.schedule) {
-    return `${residentRow.role} · ${residentRow.schedule}`;
+    return `${residentRow.role} · ${staffScheduleText(residentRow.schedule)}`;
   }
   if (residentRow.status === "ENDED") {
     return `${residentRow.role} · moved out`;

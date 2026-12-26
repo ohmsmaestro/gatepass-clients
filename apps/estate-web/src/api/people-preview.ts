@@ -66,6 +66,9 @@ const PREVIEW_ROWS_PER_PAGE = 6;
 
 /* The artboards' totals: 86 units and 41 landlords, of which six are drawn. */
 const ARTBOARD_UNIT_COUNT = 86;
+const ARTBOARD_HOUSE_COUNT = 52;
+/** ₦1.43m owed on service charge, in kobo. */
+const ARTBOARD_SERVICE_CHARGE_OWED_KOBO = 143_000_000;
 const ARTBOARD_OCCUPIED_COUNT = 78;
 const ARTBOARD_OWING_COUNT = 19;
 const ARTBOARD_RENT_OVERDUE_COUNT = 4;
@@ -713,6 +716,12 @@ export function previewUnitList(
       // 181 · Houses & units: "Rent overdue 4"; status only, no amount.
       rentOverdue: ARTBOARD_RENT_OVERDUE_COUNT,
       longestOverdueDays: ARTBOARD_LONGEST_OVERDUE_DAYS,
+      // 181 · Houses & units: "52 houses · 34 flats" and "₦1.43m".
+      houses: ARTBOARD_HOUSE_COUNT,
+      flats: ARTBOARD_UNIT_COUNT - ARTBOARD_HOUSE_COUNT,
+      ...(previewRoleSeesMoney()
+        ? { serviceChargeOwedKobo: ARTBOARD_SERVICE_CHARGE_OWED_KOBO }
+        : {}),
     } as UnitListResponse["stats"],
   };
 }
@@ -740,8 +749,29 @@ function serviceChargeBillsOf(unitRecord: PreviewUnitRecord): UnitEstateBill[] {
   ];
 }
 
+/**
+ * House 7 is the sample unit with records at the gate: one incident and
+ * the watchlist entry that came from it, so the "Gate access" card's
+ * links can be seen. Every other unit has none, as artboard 182 draws.
+ */
+const HOUSE_7_INCIDENT_LINKS = [
+  {
+    id: "00000000-0000-4000-8000-00001d000412",
+    reference: "INC-0412",
+    title: "Refused to give ID",
+    status: "OPEN",
+  },
+];
+const HOUSE_7_WATCHLIST_LINKS = [
+  {
+    id: "00000000-0000-4000-8000-0000a7000001",
+    label: "Dispatch rider (unknown)",
+  },
+];
+
 function unitDetailOf(unitRecord: PreviewUnitRecord): UnitDetail {
   const landlord = findLandlord(unitRecord.landlordId);
+  const hasGateRecords = unitRecord.unit.label === "House 7";
   return {
     people: {
       landlord: landlord
@@ -781,8 +811,14 @@ function unitDetailOf(unitRecord: PreviewUnitRecord): UnitDetail {
     },
     gateAccess: {
       activePasses: unitRecord.activePasses,
-      incidents: 0,
-      watchlist: 0,
+      incidents: hasGateRecords ? HOUSE_7_INCIDENT_LINKS.length : 0,
+      watchlist: hasGateRecords ? HOUSE_7_WATCHLIST_LINKS.length : 0,
+      ...(hasGateRecords
+        ? {
+            incidentLinks: HOUSE_7_INCIDENT_LINKS,
+            watchlistLinks: HOUSE_7_WATCHLIST_LINKS,
+          }
+        : {}),
       paused: unitRecord.suspension?.status === "ACTIVE",
       suspension: unitRecord.suspension ?? null,
     },

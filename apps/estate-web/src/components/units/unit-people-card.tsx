@@ -9,6 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { RecordLink } from "@/components/ui/text-link";
 import { formatMonthAndYear, formatPhone } from "@/utils/functions/format";
+import { staffScheduleText } from "@/utils/functions/residents";
 import type { StatusTone } from "@/utils/functions/status";
 
 interface UnitPeopleCardProps {
@@ -163,7 +164,7 @@ const UnitPeopleCard = ({ unitId, people }: UnitPeopleCardProps) => {
           <PersonRow
             key={`staff-${staffMember.name}`}
             name={staffMember.name}
-            description={`${staffMember.roleLabel} · ${staffMember.schedule}`}
+            description={`${staffMember.roleLabel} · ${staffScheduleText(staffMember.schedule)}`}
             role="Staff"
             tone="purple"
           />

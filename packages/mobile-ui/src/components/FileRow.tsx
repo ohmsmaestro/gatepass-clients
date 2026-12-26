@@ -1,5 +1,6 @@
 import { lineColors, statusColors } from "@gatepass/tokens";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./Icon";

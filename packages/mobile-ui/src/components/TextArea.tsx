@@ -82,7 +82,7 @@ export function TextArea({
               : isFocused
                 ? theme.colors.accent
                 : theme.colors.border,
-            borderWidth: isFocused || hasError ? 1.5 : 1,
+            borderWidth: isFocused ? 2 : hasError ? 1.5 : 1,
             backgroundColor: editable
               ? theme.colors.surface
               : theme.colors.surfaceAlternate,

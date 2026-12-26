@@ -35,6 +35,10 @@ import {
   useLandlordRoute,
 } from "../../../navigation/types";
 import { useLandlordContext } from "../../../shared/access/can";
+import {
+  attachUnitChanges,
+  occupancyKeptOnDevice,
+} from "../../../shared/api/adapters";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
@@ -187,7 +191,7 @@ export function AddUnitScreen() {
       {
         propertyId: propertyToExtend.id,
         version: propertyToExtend.version,
-        changes: { addUnitIds: [unitIdToAttach] },
+        changes: attachUnitChanges(unitIdToAttach),
       },
       {
         onSuccess: () => setChosenUnitId(unitIdToAttach),
@@ -581,7 +585,7 @@ function UnitListingForm({
             instalmentsAllowed: savedListing.instalmentsAllowed,
             instalmentCount: savedListing.instalmentCount,
             // Kept on the phone only (gap G-15): it words the next step.
-            isOccupied: formValues.occupancy === "OCCUPIED",
+            ...occupancyKeptOnDevice(formValues.occupancy),
           });
         },
         onError: (thrownValue) => showSaveError(toAppError(thrownValue)),

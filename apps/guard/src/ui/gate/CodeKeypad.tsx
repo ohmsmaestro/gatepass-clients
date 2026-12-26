@@ -83,6 +83,7 @@ export function CodeKeypad({
               <AppText
                 style={{
                   fontFamily: theme.fonts.numeric.bold,
+                  fontVariant: ["tabular-nums"],
                   fontSize: theme.fontSizes.heading,
                 }}
               >
@@ -130,6 +131,7 @@ export function CodeKeypad({
                 <AppText
                   style={{
                     fontFamily: theme.fonts.numeric.semiBold,
+                    fontVariant: ["tabular-nums"],
                     fontSize: KEY_DIGIT_FONT_SIZE,
                   }}
                 >

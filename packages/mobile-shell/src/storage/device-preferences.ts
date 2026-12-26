@@ -19,6 +19,11 @@ export interface DevicePreferences {
   /** "Hide balances on home" (tenant 52): amounts are masked until tapped. */
   hideBalances: boolean;
   /**
+   * True once the warning about a rooted or jailbroken phone has been
+   * shown on this phone (tenant SYSTEM_DESIGN section 12: "warns once").
+   */
+  deviceIntegrityWarningSeen: boolean;
+  /**
    * Tenant app: the account whose deletion was requested from this phone,
    * and when the platform will carry it out (ISO time, `null` when it did
    * not say). Kept across the sign-out that follows the request, so a
@@ -37,6 +42,7 @@ const DEFAULT_DEVICE_PREFERENCES: DevicePreferences = {
   firstRunSeenUserIds: [],
   lockOnLeave: true,
   hideBalances: false,
+  deviceIntegrityWarningSeen: false,
   pendingAccountDeletion: null,
 };
 
@@ -79,6 +85,7 @@ export function createDevicePreferencesStore(
         firstRunSeenUserIds: currentState.firstRunSeenUserIds,
         lockOnLeave: currentState.lockOnLeave,
         hideBalances: currentState.hideBalances,
+        deviceIntegrityWarningSeen: currentState.deviceIntegrityWarningSeen,
         pendingAccountDeletion: currentState.pendingAccountDeletion,
       };
       await storage.write("devicePreferences", JSON.stringify(preferences));

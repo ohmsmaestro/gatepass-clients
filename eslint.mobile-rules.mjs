@@ -1,8 +1,8 @@
 /**
  * Lint rules of the tenant and landlord apps and of `packages/mobile-ui`:
  * the layering rules of each app's ARCHITECTURE section 3 and the token
- * rules (no raw hex colour, no raw font family; in the landlord app also
- * no corner radius outside the listed ones). Spread into the root
+ * rules (no raw hex colour, no raw font family; in the landlord app and
+ * in `packages/mobile-ui` also no corner radius outside the listed ones). Spread into the root
  * `eslint.config.mjs`.
  */
 import path from "node:path";
@@ -160,9 +160,20 @@ export const mobileAppRules = [
     files: [
       "apps/tenant/**/*.{ts,tsx}",
       "apps/landlord/**/*.{ts,tsx}",
-      "packages/mobile-ui/**/*.{ts,tsx}",
     ],
     rules: { "no-restricted-syntax": ["error", HEX_COLOUR, RAW_FONT_FAMILY] },
+  },
+  {
+    // The shared components keep to the listed radii too (LND-102).
+    files: ["packages/mobile-ui/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        HEX_COLOUR,
+        RAW_FONT_FAMILY,
+        UNLISTED_RADIUS,
+      ],
+    },
   },
   {
     files: ["apps/landlord/**/*.{ts,tsx}"],

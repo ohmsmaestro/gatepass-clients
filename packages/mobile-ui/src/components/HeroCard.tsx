@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { FocusRingPressable as Pressable } from "./FocusRingPressable";
+import { useReduceMotion } from "../accessibility";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { ConcentricRings } from "./Brand";
@@ -322,6 +323,7 @@ export function QuickActionGrid({
   actions,
 }: QuickActionGridProps) {
   const theme = useTheme();
+  const isReduceMotionEnabled = useReduceMotion();
   const emptyColumnCount = Math.max(0, ACTION_COLUMN_COUNT - actions.length);
   return (
     <View accessibilityLabel={accessibilityLabel} style={styles.actions}>
@@ -339,7 +341,14 @@ export function QuickActionGrid({
               styles.action,
               {
                 opacity: action.isDisabled === true ? 0.4 : 1,
-                transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
+                transform: [
+                  {
+                    scale:
+                      pressed && !isReduceMotionEnabled
+                        ? theme.motion.pressScale
+                        : 1,
+                  },
+                ],
               },
             ]}
           >

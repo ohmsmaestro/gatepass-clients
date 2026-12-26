@@ -3,6 +3,21 @@
  * Spread into `copy` by `en.ts`; the rules of that file apply.
  */
 export const payoutAccountCopy = {
+  /** Not designed · rooted or jailbroken phone, before a payout account change (TICKETS LND-245). */
+  deviceIntegrity: {
+    // Proposed copy: the design has no warning for a rooted or jailbroken phone.
+    title: "This phone may not be secure",
+    // Proposed copy
+    body: "This phone looks rooted or jailbroken. Other apps on it may be able to see what you type here.",
+    // Proposed copy
+    payoutAdvice:
+      "If you can, change your payout account from a phone you trust.",
+    // Proposed copy
+    continueAnyway: "Continue anyway",
+    // Proposed copy
+    cancel: "Cancel",
+  },
+
   /** 133 · Payout account (Payout.dc.html) */
   s133: {
     title: "Payout account",

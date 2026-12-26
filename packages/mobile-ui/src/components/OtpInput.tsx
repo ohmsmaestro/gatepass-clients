@@ -81,7 +81,7 @@ export function OtpInput({
                     : isActiveBox
                       ? theme.colors.accent
                       : theme.colors.border,
-                  borderWidth: isActiveBox || hasError ? 1.5 : 1,
+                  borderWidth: isActiveBox ? 2 : hasError ? 1.5 : 1,
                   opacity: isDisabled ? 0.5 : 1,
                 },
               ]}
