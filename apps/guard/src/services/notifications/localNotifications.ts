@@ -40,14 +40,14 @@ export async function prepareLocalNotifications(channelNames: {
       await Notifications.setNotificationChannelAsync(ALARM_CHANNEL, {
         name: channelNames.alarms,
         importance: Notifications.AndroidImportance.HIGH,
+        // No `sound`: the channel then plays the phone's default sound.
+        // ("default" is taken for a bundled file and reported missing.)
         vibrationPattern: ALARM_VIBRATION,
-        sound: "default",
       });
       await Notifications.setNotificationChannelAsync(EMERGENCY_CHANNEL, {
         name: channelNames.emergency,
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: EMERGENCY_VIBRATION,
-        sound: "default",
         bypassDnd: true,
         lockscreenVisibility:
           Notifications.AndroidNotificationVisibility.PUBLIC,

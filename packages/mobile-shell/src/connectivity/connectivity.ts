@@ -81,6 +81,58 @@ export function noteRequestOutcome(
   ];
   if (recentFailureTimes.length >= FAILURES_FOR_OFFLINE) {
     applyOnline(false);
+    schedulePlatformProbe();
+  }
+}
+
+/** How often the platform is asked while only the heuristic says "offline". */
+const PLATFORM_PROBE_INTERVAL_MILLISECONDS = 5_000;
+const PLATFORM_PROBE_TIMEOUT_MILLISECONDS = 5_000;
+
+/** The address asked by the probe: the API origin, set by the wiring. */
+let platformProbeUrl: string | null = null;
+let platformProbeTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Offline by the heuristic pauses every query, so nothing would ever be
+ * answered again and the app would stay "offline" until the OS reported a
+ * network change (a platform outage changes none). While the OS still has
+ * a connection, the platform is asked every few seconds; an answer of any
+ * status brings the app back online and the paused queries resume.
+ */
+function schedulePlatformProbe(): void {
+  if (platformProbeUrl === null || platformProbeTimer !== null) {
+    return;
+  }
+  platformProbeTimer = setTimeout(() => {
+    platformProbeTimer = null;
+    void probePlatform();
+  }, PLATFORM_PROBE_INTERVAL_MILLISECONDS);
+}
+
+async function probePlatform(): Promise<void> {
+  if (
+    platformProbeUrl === null ||
+    !isReachableByOperatingSystem ||
+    useConnectivityStore.getState().isOnline
+  ) {
+    return;
+  }
+  const abortController = new AbortController();
+  const timeoutHandle = setTimeout(
+    () => abortController.abort(),
+    PLATFORM_PROBE_TIMEOUT_MILLISECONDS,
+  );
+  try {
+    await fetch(platformProbeUrl, {
+      method: "HEAD",
+      signal: abortController.signal,
+    });
+    noteRequestOutcome("answered");
+  } catch {
+    schedulePlatformProbe();
+  } finally {
+    clearTimeout(timeoutHandle);
   }
 }
 
@@ -105,9 +157,25 @@ export async function recheckConnectivity(): Promise<boolean> {
  * TanStack Query's `onlineManager` (paused queries resume on reconnect),
  * and `AppState` to its `focusManager` (stale queries refetch when the app
  * returns to the foreground). Mounted once, by the app root; pass the
- * query client to feed the heuristic from every query and mutation.
+ * query client to feed the heuristic from every query and mutation, and
+ * the API origin so that an "offline" declared by the heuristic ends when
+ * the platform answers again.
  */
-export function useConnectivityWiring(queryClient?: QueryClient): void {
+export function useConnectivityWiring(
+  queryClient?: QueryClient,
+  platformUrl?: string,
+): void {
+  useEffect(() => {
+    platformProbeUrl = platformUrl ?? null;
+    return () => {
+      platformProbeUrl = null;
+      if (platformProbeTimer !== null) {
+        clearTimeout(platformProbeTimer);
+        platformProbeTimer = null;
+      }
+    };
+  }, [platformUrl]);
+
   useEffect(() => {
     const stopListening = NetInfo.addEventListener((connection) => {
       isReachableByOperatingSystem = isReachable(connection);

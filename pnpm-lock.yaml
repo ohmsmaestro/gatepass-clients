@@ -6,6 +6,11 @@ settings:
 
 packageExtensionsChecksum: ad133327acc4fe9b59834487ce99eaf6
 
+patchedDependencies:
+  react-native-argon2@4.0.0:
+    hash: gfv2au3vkym22rr7xtnzslequq
+    path: patches/react-native-argon2@4.0.0.patch
+
 importers:
 
   .:
@@ -220,7 +225,7 @@ importers:
         version: 0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0)
       react-native-argon2:
         specifier: ^4.0.0
-        version: 4.0.0
+        version: 4.0.0(patch_hash=gfv2au3vkym22rr7xtnzslequq)
       react-native-libsodium:
         specifier: ^1.7.0
         version: 1.7.0(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
@@ -9107,7 +9112,7 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-argon2@4.0.0: {}
+  react-native-argon2@4.0.0(patch_hash=gfv2au3vkym22rr7xtnzslequq): {}
 
   react-native-gesture-handler@3.3.0(react-native@0.88.2(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0):
     dependencies:

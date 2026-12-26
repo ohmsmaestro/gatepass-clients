@@ -146,7 +146,7 @@ function SessionFoundation() {
   const queryClient = useQueryClient();
   const isOnline = useIsOnline();
   // Connection and foreground state feed the queries from the first frame.
-  useConnectivityWiring(queryClient);
+  useConnectivityWiring(queryClient, environment.apiUrl);
   useQueryCachePersistence({
     appVersion: RUNNING_APP_VERSION,
     maximumAgeMilliseconds: PERSISTED_CACHE_MAXIMUM_AGE_MILLISECONDS,

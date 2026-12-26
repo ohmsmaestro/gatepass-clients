@@ -2,8 +2,8 @@ import type { ColorSchemeName } from "@gatepass/tokens";
 import type { ReactNode } from "react";
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
+  StatusBar,
   type StyleProp,
   StyleSheet,
   View,
@@ -26,6 +26,21 @@ interface ScreenProps {
 }
 
 const DEFAULT_EDGES: readonly Edge[] = ["top", "bottom", "left", "right"];
+
+/**
+ * Whether a `#RRGGBB` colour is dark enough to need light status bar icons
+ * (relative luminance below one half).
+ */
+function isDarkColor(hexadecimalColor: string): boolean {
+  const colorDigits = /^#([0-9a-f]{6})$/i.exec(hexadecimalColor)?.[1];
+  if (colorDigits === undefined) {
+    return false;
+  }
+  const red = Number.parseInt(colorDigits.slice(0, 2), 16);
+  const green = Number.parseInt(colorDigits.slice(2, 4), 16);
+  const blue = Number.parseInt(colorDigits.slice(4, 6), 16);
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128;
+}
 
 /** Screen container: safe areas, scheme background and the design's side margins. */
 export function Screen({ scheme, ...screenProps }: ScreenProps) {
@@ -61,10 +76,19 @@ function ScreenFrame({
       edges={edges}
       style={[styles.frame, { backgroundColor: theme.colors.background }]}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.fill}
-      >
+      {/* The clock and icons stay readable on the dark schemes (brand,
+          success, power, guard). The screen on top decides. */}
+      <StatusBar
+        barStyle={
+          isDarkColor(theme.colors.background)
+            ? "light-content"
+            : "dark-content"
+        }
+      />
+      {/* Android draws edge to edge, so the window is not resized for the
+          keyboard: the padding keeps the focused field and the footer
+          above it on both platforms. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         {isScrollable ? (
           <ScrollView
             style={styles.fill}

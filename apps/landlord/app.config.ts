@@ -37,6 +37,17 @@ const APP_ENVIRONMENT: AppEnvironment =
 const MOCK_API_URL =
   process.env.EXPO_PUBLIC_MOCK_API_URL ?? "http://localhost:4010";
 
+/**
+ * The version of the app. A development build may be given another one
+ * with `APP_VERSION_OVERRIDE` (in `.env.local`), for a local platform whose
+ * minimum supported version is above this one: without it every call is
+ * answered `426 APP_UPDATE_REQUIRED`. Ignored outside development.
+ */
+const APP_VERSION =
+  (APP_VARIANT === "development"
+    ? process.env.APP_VERSION_OVERRIDE?.trim()
+    : undefined) || "0.1.0";
+
 const BASE_IDENTIFIER = "ng.gatepass.landlord";
 
 const VARIANT_SETTINGS: Record<
@@ -132,7 +143,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: `Gatepass Landlord${variantSettings.nameSuffix}`,
   slug: "gatepass-landlord",
-  version: "0.1.0",
+  version: APP_VERSION,
   scheme: "gatepass-landlord",
   orientation: "portrait",
   userInterfaceStyle: "light",

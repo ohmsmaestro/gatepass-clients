@@ -138,7 +138,7 @@ export function StaffPass() {
           <ErrorState title={staffCopy.notFoundTitle} />
           <Button
             label={staffCopy.backToPasses}
-            onPress={() => navigation.navigate("MainTabs", { screen: "Passes" })}
+            onPress={() => navigation.popTo("MainTabs", { screen: "Passes" })}
           />
         </View>
       ) : passQuery.isError ? (
@@ -443,7 +443,7 @@ function ManageStaffPass({
       onSuccess() {
         setEndSheetOpen(false);
         showToast(staffCopy.ended);
-        navigation.navigate("MainTabs", { screen: "Passes" });
+        navigation.popTo("MainTabs", { screen: "Passes" });
       },
       onError(thrownValue) {
         setEndSheetOpen(false);

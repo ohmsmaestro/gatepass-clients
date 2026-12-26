@@ -34,7 +34,7 @@ export function TermsAccepted() {
   function viewTenancy() {
     // The tenancy card lives in the Me tab; the result leaves the stack.
     navigation.popToTop();
-    navigation.navigate("MainTabs", {
+    navigation.popTo("MainTabs", {
       screen: "MeStack",
       params: { screen: "Tenancy", initial: false },
     });

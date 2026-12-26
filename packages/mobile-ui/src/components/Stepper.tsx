@@ -100,7 +100,7 @@ export function Stepper({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
   text: { flex: 1, gap: 2 },
   button: {
     width: STEP_BUTTON_EDGE,
@@ -109,5 +109,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
   },
-  value: { minWidth: 28 },
+  value: { minWidth: 24 },
 });

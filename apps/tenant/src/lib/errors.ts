@@ -5,6 +5,11 @@ const SERVICE_UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([502, 503]);
 
 /** Any thrown value as an `AppError`, so screens switch on one type. */
 export function toAppError(thrownValue: unknown): AppError {
+  if (__DEV__ && !(thrownValue instanceof AppError)) {
+    // A thrown value that is not the platform's answer is a defect in the
+    // app; a development build shows it in the Metro log.
+    console.warn("Unexpected error", thrownValue);
+  }
   return thrownValue instanceof AppError
     ? thrownValue
     : new AppError({

@@ -92,7 +92,7 @@ export function PassDetail() {
   }, [shouldAsk, passId, navigation]);
 
   const backToPasses = () =>
-    navigation.navigate("MainTabs", { screen: "Passes" });
+    navigation.popTo("MainTabs", { screen: "Passes" });
   const isGone =
     passQuery.isError && toAppError(passQuery.error).code === "NOT_FOUND";
 

@@ -1,5 +1,6 @@
 import { AppText, useTheme } from "@gatepass/mobile-ui";
 import { guardDarkColors, guardDarkSizes } from "@gatepass/tokens";
+import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { GuardIcon } from "../GuardIcon";
 
@@ -43,14 +44,25 @@ export function CodeKeypad({
 }: CodeKeypadProps) {
   const theme = useTheme();
 
+  // The digits as of the last key press: two keys pressed before the
+  // owner has drawn the first would otherwise lose a digit.
+  const latestValue = useRef(value);
+  useEffect(() => {
+    latestValue.current = value;
+  }, [value]);
+
   function handleKey(key: string) {
+    const currentValue = latestValue.current;
     if (key === CLEAR_KEY) {
-      onChangeValue("");
+      latestValue.current = "";
     } else if (key === DELETE_KEY) {
-      onChangeValue(value.slice(0, -1));
-    } else if (value.length < length) {
-      onChangeValue(`${value}${key}`);
+      latestValue.current = currentValue.slice(0, -1);
+    } else if (currentValue.length < length) {
+      latestValue.current = `${currentValue}${key}`;
+    } else {
+      return;
     }
+    onChangeValue(latestValue.current);
   }
 
   return (

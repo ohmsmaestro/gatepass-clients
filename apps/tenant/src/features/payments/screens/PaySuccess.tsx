@@ -63,7 +63,7 @@ export function PaySuccess() {
 
   function finish() {
     navigation.popToTop();
-    navigation.navigate("MainTabs", { screen: "Home" });
+    navigation.popTo("MainTabs", { screen: "Home" });
   }
 
   if (intent === undefined || intent.status !== "SUCCEEDED") {

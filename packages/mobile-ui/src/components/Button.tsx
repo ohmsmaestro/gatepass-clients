@@ -1,4 +1,4 @@
-import { statusColors } from "@gatepass/tokens";
+import { coreColors, statusColors } from "@gatepass/tokens";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -78,7 +78,9 @@ export function Button({
   const labelColor = {
     primary: theme.colors.actionText,
     secondary: theme.colors.textPrimary,
-    destructive: theme.colors.surface,
+    // White on the red fill in every theme: the dark guard theme's
+    // surface is near black, which cannot be read on red.
+    destructive: coreColors.white,
     destructiveOutline: theme.colors.status.deny.text,
     link: theme.colors.accent,
     text: theme.colors.textPrimary,

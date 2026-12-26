@@ -70,11 +70,10 @@ export interface WalkInDraft {
 
 /** The first name the copy uses for "the resident" of a unit. */
 export function hostFirstNameOf(unit: UnitHousehold | null): string | null {
-  return (
-    unit?.approvers[0]?.firstName ??
-    unit?.residentsLabel.trim().split(/\s+/)[0] ??
-    null
-  );
+  // The platform may send the gate display name ("Adaeze O."); the copy
+  // wants the first name alone ("Asking Adaeze to let Chinedu in").
+  const name = unit?.approvers[0]?.firstName ?? unit?.residentsLabel;
+  return name?.trim().split(/\s+/)[0] || null;
 }
 
 /** A new id for a walk-in form; it is also the request's idempotency key. */

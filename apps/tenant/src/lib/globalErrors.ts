@@ -126,6 +126,16 @@ export function noteRequestError(
   if (!(thrownValue instanceof AppError)) {
     return;
   }
+  if (__DEV__) {
+    // A development build names every refused request in the Metro log.
+    console.warn(
+      "Request failed",
+      thrownValue.status ?? "(no answer)",
+      thrownValue.code,
+      thrownValue.message,
+      thrownValue.cause ?? "",
+    );
+  }
   if (
     thrownValue.code === APP_UPDATE_REQUIRED_CODE ||
     thrownValue.status === 426

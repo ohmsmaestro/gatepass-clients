@@ -67,7 +67,8 @@ export function RecentPayments({
             );
             return (
               <ListRow
-                key={payment.reference}
+                // One payment can settle two charges under one reference.
+                key={`${payment.reference}:${payment.label}:${payment.at}`}
                 leading={
                   <View
                     style={[

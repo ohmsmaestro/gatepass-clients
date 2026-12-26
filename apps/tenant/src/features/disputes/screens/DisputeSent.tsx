@@ -66,7 +66,7 @@ export function DisputeSent() {
 
   function backToPayments() {
     navigation.popToTop();
-    navigation.navigate("MainTabs", { screen: "Payments" });
+    navigation.popTo("MainTabs", { screen: "Payments" });
   }
 
   function withdraw() {

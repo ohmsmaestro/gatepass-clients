@@ -124,7 +124,7 @@ export function Settings() {
               )}
               trailing={<Chevron />}
               onPress={() =>
-                navigation.navigate("MainTabs", {
+                navigation.popTo("MainTabs", {
                   screen: "MeStack",
                   params: { screen: "Tenancy" },
                 })

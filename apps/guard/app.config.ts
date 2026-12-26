@@ -11,6 +11,17 @@ type KioskEnforcement = "off" | "warn" | "on";
 
 const APP_VARIANT = (process.env.APP_VARIANT ?? "development") as AppVariant;
 
+/**
+ * The version of the app. A development build may be given another one
+ * with `APP_VERSION_OVERRIDE` (in `.env.local`), for a local platform whose
+ * minimum supported version is above this one: without it every call is
+ * answered `426 APP_UPDATE_REQUIRED`. Ignored outside development.
+ */
+const APP_VERSION =
+  (APP_VARIANT === "development"
+    ? process.env.APP_VERSION_OVERRIDE?.trim()
+    : undefined) || "0.1.0";
+
 const BASE_IDENTIFIER = "ng.gatepass.guard";
 
 /**
@@ -127,7 +138,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: `Gatepass Guard${variantSettings.nameSuffix}`,
   slug: "gatepass-guard",
-  version: "0.1.0",
+  version: APP_VERSION,
   scheme: "gatepass-guard",
   orientation: "portrait",
   userInterfaceStyle: "light",

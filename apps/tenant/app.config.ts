@@ -9,6 +9,17 @@ type AppVariant = "development" | "preview" | "production";
 
 const APP_VARIANT = (process.env.APP_VARIANT ?? "development") as AppVariant;
 
+/**
+ * The version of the app. A development build may be given another one
+ * with `APP_VERSION_OVERRIDE` (in `.env.local`), for a local platform whose
+ * minimum supported version is above this one: without it every call is
+ * answered `426 APP_UPDATE_REQUIRED`. Ignored outside development.
+ */
+const APP_VERSION =
+  (APP_VARIANT === "development"
+    ? process.env.APP_VERSION_OVERRIDE?.trim()
+    : undefined) || "0.1.0";
+
 const BASE_IDENTIFIER = "ng.gatepass.tenant";
 
 const VARIANT_SETTINGS: Record<
@@ -154,7 +165,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     ...config,
     name: `Gatepass${variantSettings.nameSuffix}`,
     slug: "gatepass-tenant",
-    version: "0.1.0",
+    version: APP_VERSION,
     scheme: "gatepass",
     orientation: "portrait",
     userInterfaceStyle: "light",
@@ -219,7 +230,15 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       "expo-background-task",
       [
         "expo-build-properties",
-        { android: { minSdkVersion: ANDROID_MINIMUM_SDK_VERSION } },
+        {
+          android: {
+            minSdkVersion: ANDROID_MINIMUM_SDK_VERSION,
+            // Plain HTTP only in a development build, which talks to Metro
+            // and to a local platform (`http://10.0.2.2:8080` from an
+            // emulator). Preview and production stay HTTPS-only.
+            usesCleartextTraffic: APP_VARIANT === "development",
+          },
+        },
       ],
       [
         "expo-contacts",

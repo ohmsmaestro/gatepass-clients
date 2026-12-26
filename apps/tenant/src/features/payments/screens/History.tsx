@@ -355,7 +355,9 @@ function YearSection({ yearGroup, filter, onItemPress }: YearSectionProps) {
       <ListCard accessibilityLabel={historyCopy.listLabel(yearGroup.year)}>
         {yearGroup.items.map((item) => (
           <HistoryRow
-            key={`${item.reference}:${item.at}`}
+            // One payment can settle two charges (rent and the deposit):
+            // same reference and time, so the charge tells the rows apart.
+            key={`${item.reference}:${item.chargeId ?? ""}:${item.at}`}
             item={item}
             filter={filter}
             onPress={() => onItemPress(item)}
@@ -430,7 +432,9 @@ function HistoryRow({ item, filter, onPress }: HistoryRowProps) {
 
 const styles = StyleSheet.create({
   content: { gap: 16 },
-  listContent: { paddingBottom: 32 },
+  // The top padding a scrolling `Screen` gives its content (16), so the
+  // title sits where it does on the loading and empty states.
+  listContent: { paddingTop: 16, paddingBottom: 32 },
   summary: { gap: 6 },
   summaryTitle: {
     flexDirection: "row",

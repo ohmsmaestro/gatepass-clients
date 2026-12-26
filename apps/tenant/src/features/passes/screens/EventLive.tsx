@@ -135,7 +135,7 @@ export function EventLive() {
           <ErrorState title={liveCopy.notFoundTitle} />
           <Button
             label={copy.passes.detail.backToPasses}
-            onPress={() => navigation.navigate("MainTabs", { screen: "Passes" })}
+            onPress={() => navigation.popTo("MainTabs", { screen: "Passes" })}
           />
         </View>
       ) : passQuery.isError ? (

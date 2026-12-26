@@ -140,7 +140,7 @@ export function PowerPurchase() {
   }, [livePurchase, activeTenancyId, queryClient]);
 
   function goHome() {
-    navigation.navigate("MainTabs", { screen: "Home" });
+    navigation.popTo("MainTabs", { screen: "Home" });
   }
 
   function goToBuyPower() {

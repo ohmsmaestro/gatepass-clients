@@ -89,7 +89,7 @@ export function PassShare() {
         }
         hasTick={route.params?.createdInSeconds !== undefined}
         onBackPress={() => navigation.goBack()}
-        onDonePress={() => navigation.navigate("MainTabs", { screen: "Home" })}
+        onDonePress={() => navigation.popTo("MainTabs", { screen: "Home" })}
       />
       {pass ? (
         <ShareBody pass={pass} queuedPass={queuedPass} />

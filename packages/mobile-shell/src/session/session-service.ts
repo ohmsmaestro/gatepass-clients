@@ -291,6 +291,41 @@ export async function restoreSession({
   return nextStatus;
 }
 
+/** Waits before the second and the third read of the account at sign-in. */
+const ACCOUNT_READ_RETRY_WAITS_MILLISECONDS = [1_000, 2_500] as const;
+
+/** Answers worth asking again: the platform was busy or restarting. */
+const TRANSIENT_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
+
+/**
+ * `GET /auth/me` straight after a sign-in. The one-time code is spent by
+ * then, so a passing failure (no answer, rate limit, a restarting
+ * platform) is asked again twice before the sign-in is given up: the
+ * person would otherwise be left with a code that no longer works.
+ */
+async function readAccountAfterSignIn(
+  apiClient: GatepassApiClient,
+): Promise<SessionAccount | undefined> {
+  for (const waitMilliseconds of ACCOUNT_READ_RETRY_WAITS_MILLISECONDS) {
+    try {
+      const { data: currentAccount } = await apiClient.GET("/auth/me");
+      return currentAccount;
+    } catch (thrownValue) {
+      const isTransient =
+        thrownValue instanceof AppError &&
+        (thrownValue.isNetworkError ||
+          (thrownValue.status !== undefined &&
+            TRANSIENT_STATUSES.has(thrownValue.status)));
+      if (!isTransient) {
+        throw thrownValue;
+      }
+      await new Promise((resolve) => setTimeout(resolve, waitMilliseconds));
+    }
+  }
+  const { data: currentAccount } = await apiClient.GET("/auth/me");
+  return currentAccount;
+}
+
 interface EstablishSessionOptions {
   apiClient: GatepassApiClient;
   /** The answer of login, new-device verification or sign-up. */
@@ -327,7 +362,7 @@ export async function establishSession({
   };
   if (pinSet === undefined) {
     try {
-      const { data: currentAccount } = await apiClient.GET("/auth/me");
+      const currentAccount = await readAccountAfterSignIn(apiClient);
       if (currentAccount) {
         account = currentAccount;
       }

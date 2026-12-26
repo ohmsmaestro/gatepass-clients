@@ -137,7 +137,7 @@ export function PassRevoked() {
       }
       primaryAction={{
         label: copy.passes.cancelled.backToPasses,
-        onPress: () => navigation.navigate("MainTabs", { screen: "Passes" }),
+        onPress: () => navigation.popTo("MainTabs", { screen: "Passes" }),
       }}
       secondaryAction={
         !isEvent && guestFirstName

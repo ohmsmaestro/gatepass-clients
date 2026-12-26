@@ -165,7 +165,9 @@ export function createGatepassApiClient(
       replayCopies.delete(request);
       reportServerDate(response);
       if (response.ok) {
-        return response;
+        // Nothing returned: the answer goes on unchanged. (Returning it
+        // would fail on React Native, see `asStandardResponse`.)
+        return undefined;
       }
 
       const responseError = appErrorFromResponse(
@@ -188,7 +190,7 @@ export function createGatepassApiClient(
         replayCopy.headers.set(REQUEST_ID_HEADER, createIdempotencyKey());
         const retryResponse = await fetchWithTimeout(replayCopy);
         if (retryResponse.ok) {
-          return retryResponse;
+          return asStandardResponse(retryResponse);
         }
         const retryError = appErrorFromResponse(
           await readJsonBody(retryResponse),
@@ -214,6 +216,30 @@ export function createGatepassApiClient(
   });
   apiClient.use(sessionMiddleware);
   return apiClient;
+}
+
+/** Statuses whose answer has no body; `Response` refuses one for them. */
+const BODILESS_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
+
+/**
+ * `openapi-fetch` accepts a replacement answer from a middleware only when
+ * it is an instance of the global `Response`. On React Native the runtime's
+ * `fetch` (Expo's) answers with its own class, which is not one, so the
+ * answer of a replayed request is copied into a standard `Response` there.
+ */
+async function asStandardResponse(response: Response): Promise<Response> {
+  if (response instanceof Response) {
+    return response;
+  }
+  const answer = response as Response;
+  const bodyText = BODILESS_STATUSES.has(answer.status)
+    ? null
+    : await answer.text();
+  return new Response(bodyText, {
+    status: answer.status,
+    statusText: answer.statusText,
+    headers: answer.headers,
+  });
 }
 
 async function readJsonBody(response: Response): Promise<unknown> {

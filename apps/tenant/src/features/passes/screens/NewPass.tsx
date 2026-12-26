@@ -663,9 +663,17 @@ const styles = StyleSheet.create({
   },
   whenWords: { flex: 1, gap: 2 },
   splitRow: { flexDirection: "row", alignItems: "stretch" },
-  entries: { flex: 1, padding: 16, gap: 2, justifyContent: "center" },
+  entries: {
+    flex: 1,
+    padding: 16,
+    paddingRight: 8,
+    gap: 2,
+    justifyContent: "center",
+  },
+  // Wide enough for "People" on one line beside the two buttons on a
+  // 360 pt wide phone.
   people: {
-    flex: 1.4,
+    flex: 1.7,
     padding: 12,
     justifyContent: "center",
     borderLeftWidth: StyleSheet.hairlineWidth,

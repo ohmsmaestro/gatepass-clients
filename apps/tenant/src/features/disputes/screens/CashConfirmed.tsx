@@ -57,7 +57,7 @@ export function CashConfirmed() {
         label: confirmedCopy.viewLedger,
         onPress: () => {
           navigation.popToTop();
-          navigation.navigate("MainTabs", { screen: "Payments" });
+          navigation.popTo("MainTabs", { screen: "Payments" });
         },
       }}
     />

@@ -150,7 +150,7 @@ export function Dispute() {
             // The platform flagged the record without opening a case.
             showToast(disputeCopy.answeredWithoutCase);
             navigation.popToTop();
-            navigation.navigate("MainTabs", { screen: "Payments" });
+            navigation.popTo("MainTabs", { screen: "Payments" });
           },
           onError: showSendError,
         },

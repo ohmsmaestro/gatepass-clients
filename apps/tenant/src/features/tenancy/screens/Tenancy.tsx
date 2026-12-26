@@ -325,7 +325,7 @@ function TenancyBody({ tenancy }: { tenancy: TenancyRecord }) {
                   />
                 }
                 onPress={() =>
-                  navigation.navigate("MainTabs", {
+                  navigation.popTo("MainTabs", {
                     screen: "Payments",
                     params: { kind: "RENT" },
                   })

@@ -28,6 +28,15 @@ export const GATE_REQUEST_SOUND = environment.hasGateRequestSound
   ? "gate_request.wav"
   : "default";
 
+/**
+ * The same for the Android channel, which takes a bundled file or nothing:
+ * left out, the channel plays the phone's default sound ("default" is not
+ * a file and is reported as a missing custom sound).
+ */
+const GATE_REQUEST_CHANNEL_SOUND = environment.hasGateRequestSound
+  ? { sound: GATE_REQUEST_SOUND }
+  : {};
+
 export type PushChannelId = (typeof PUSH_CHANNELS)[keyof typeof PUSH_CHANNELS];
 
 /** The category of the walk-in request and its two lock-screen actions. */
@@ -50,7 +59,7 @@ async function setUp(): Promise<void> {
         // The request is readable and answerable on the lock screen.
         lockscreenVisibility:
           Notifications.AndroidNotificationVisibility.PUBLIC,
-        sound: GATE_REQUEST_SOUND,
+        ...GATE_REQUEST_CHANNEL_SOUND,
         enableVibrate: true,
         bypassDnd: false,
       },

@@ -57,7 +57,7 @@ export function Approval() {
   const walkInQuery = useWalkInRequest(requestId);
   const walkInRequest = walkInQuery.data;
 
-  const goHome = () => navigation.navigate("MainTabs", { screen: "Home" });
+  const goHome = () => navigation.popTo("MainTabs", { screen: "Home" });
   const errorCode = walkInQuery.isError
     ? toAppError(walkInQuery.error).code
     : null;

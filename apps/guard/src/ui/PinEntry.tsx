@@ -66,13 +66,24 @@ export function PinEntry({
     ).start();
   }, [shakeSignal, shakeOffset, theme.motion]);
 
+  // The digits as of the last key press. Two keys pressed before the
+  // owner has drawn the first one would otherwise both start from the same
+  // `value`, and one digit would be lost.
+  const latestValue = useRef(value);
+  useEffect(() => {
+    latestValue.current = value;
+  }, [value]);
+
   function handleKeyPress(key: string) {
+    const currentValue = latestValue.current;
     if (key === DELETE_KEY) {
-      onChangeValue(value.slice(0, -1));
+      latestValue.current = currentValue.slice(0, -1);
+      onChangeValue(latestValue.current);
       return;
     }
-    if (value.length < GUARD_PIN_LENGTH) {
-      onChangeValue(`${value}${key}`);
+    if (currentValue.length < GUARD_PIN_LENGTH) {
+      latestValue.current = `${currentValue}${key}`;
+      onChangeValue(latestValue.current);
     }
   }
 

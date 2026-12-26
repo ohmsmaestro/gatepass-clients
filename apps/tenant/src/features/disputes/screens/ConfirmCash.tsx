@@ -62,7 +62,7 @@ export function ConfirmCash() {
 
   function viewLedger() {
     navigation.popToTop();
-    navigation.navigate("MainTabs", { screen: "Payments" });
+    navigation.popTo("MainTabs", { screen: "Payments" });
   }
 
   function confirm(recordedPayment: OffAppPayment) {
