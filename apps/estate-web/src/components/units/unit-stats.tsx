@@ -5,6 +5,7 @@ import {
   HomeIcon,
   HomeModernIcon,
 } from "@heroicons/react/24/outline";
+import { plural } from "@gatepass/core";
 import type { UnitListStats } from "@/api/interfaces/units";
 import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 
@@ -12,27 +13,38 @@ interface UnitStatsProps {
   stats: UnitListStats;
   /** Service-charge figures are for roles with the Money area. */
   canSeeMoney: boolean;
-  /**
-   * Tenancies whose rent is overdue: a count of units, never an amount.
-   * `undefined` until it is known (or when it cannot be read).
-   */
-  rentOverdueUnits: number | undefined;
 }
 
-/** Shown in place of a figure that is not known yet. */
+/** Shown in place of a figure the platform did not send. */
 const UNKNOWN_FIGURE = "—";
+const RENT_STATUS_CAPTION = "status only · landlords follow up";
+
+/**
+ * Under "Rent overdue": how long the longest overdue rent has been
+ * overdue, in days ("longest 23 days"). Never a naira figure.
+ */
+function rentOverdueCaption(stats: UnitListStats): string {
+  const { longestOverdueDays } = stats;
+  if (
+    !stats.rentOverdue ||
+    longestOverdueDays === undefined ||
+    longestOverdueDays === null ||
+    longestOverdueDays <= 0
+  ) {
+    return RENT_STATUS_CAPTION;
+  }
+  // Proposed copy
+  return `longest ${plural(longestOverdueDays, "day")} · status only`;
+}
 
 /**
  * "Units", "Occupied", "Owe service charge" and "Rent overdue". Rent is a
  * status only (estate PRD: the estate never sees rent amounts): the
- * fourth card counts the units whose rent is overdue and shows no naira
- * figure.
+ * fourth card shows the platform's count of homes whose rent is overdue
+ * (`stats.rentOverdue`) and the longest time overdue in days, and no
+ * naira figure.
  */
-const UnitStats = ({
-  stats,
-  canSeeMoney,
-  rentOverdueUnits,
-}: UnitStatsProps) => (
+const UnitStats = ({ stats, canSeeMoney }: UnitStatsProps) => (
   <StatCardGrid>
     <StatCard
       icon={HomeIcon}
@@ -58,11 +70,11 @@ const UnitStats = ({
       icon={ClockIcon}
       label="Rent overdue"
       figure={
-        rentOverdueUnits === undefined
+        stats.rentOverdue === undefined
           ? UNKNOWN_FIGURE
-          : String(rentOverdueUnits)
+          : String(stats.rentOverdue)
       }
-      caption="status only · landlords follow up"
+      caption={rentOverdueCaption(stats)}
     />
   </StatCardGrid>
 );

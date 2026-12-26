@@ -1,7 +1,7 @@
 import type { ApiError } from "@/api/client/request";
 
 /** What the console may upload: `EstateFileCreateRequest.purpose`. */
-export type FileUploadPurpose = "IMPORT" | "PROFILE_PHOTO";
+export type FileUploadPurpose = "IMPORT" | "PROFILE_PHOTO" | "ESTATE_RULES";
 
 interface FileRule {
   /** Lower-case file-name endings that are accepted. */
@@ -13,7 +13,10 @@ interface FileRule {
 
 const BYTES_PER_MEGABYTE = 1024 * 1024;
 
-/** Estate SYSTEM_DESIGN section 13: import ≤ 5 MB, photo ≤ 2 MB. */
+/**
+ * Estate SYSTEM_DESIGN section 13: import ≤ 5 MB, photo ≤ 2 MB; the
+ * estate rules document is a PDF of at most 10 MB.
+ */
 const FILE_RULES: Record<FileUploadPurpose, FileRule> = {
   IMPORT: {
     extensions: [".xlsx", ".csv"],
@@ -27,6 +30,14 @@ const FILE_RULES: Record<FileUploadPurpose, FileRule> = {
     sizeLimitBytes: 2 * BYTES_PER_MEGABYTE,
     wrongTypeMessage: "Use a JPG or PNG photo.",
     tooLargeMessage: "This photo is larger than 2 MB. Choose a smaller one.",
+  },
+  ESTATE_RULES: {
+    extensions: [".pdf"],
+    sizeLimitBytes: 10 * BYTES_PER_MEGABYTE,
+    // Proposed copy
+    wrongTypeMessage: "Use a PDF file.",
+    // Proposed copy
+    tooLargeMessage: "This file is larger than 10 MB. Choose a smaller PDF.",
   },
 };
 

@@ -134,9 +134,8 @@ export function ResetPasswordScreen() {
           onTokenRejected={() => restartWith(copy.s101.startAgain)}
           onSaved={(resetResult) =>
             navigation.replace("ResetPasswordDone", {
-              // Adopt when contract field lands (LND-124): the platform's
-              // times where the answer has them; otherwise the device time
-              // of the answer, and 102 counts the hold from it.
+              // The platform's times; should the answer have none, the
+              // device time of the answer, and 102 counts the hold from it.
               changedAt: resetResult.changedAt ?? new Date().toISOString(),
               payoutsResumeAt: resetResult.payoutHoldUntil ?? undefined,
             })

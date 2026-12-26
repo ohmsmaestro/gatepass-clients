@@ -68,6 +68,9 @@ const PREVIEW_ROWS_PER_PAGE = 6;
 const ARTBOARD_UNIT_COUNT = 86;
 const ARTBOARD_OCCUPIED_COUNT = 78;
 const ARTBOARD_OWING_COUNT = 19;
+const ARTBOARD_RENT_OVERDUE_COUNT = 4;
+/** Not on the artboard: the overdue days of the preview's overdue unit. */
+const ARTBOARD_LONGEST_OVERDUE_DAYS = 20;
 const ARTBOARD_LANDLORD_COUNT = 41;
 const ARTBOARD_ACTIVE_LANDLORD_COUNT = 38;
 const ARTBOARD_UNITS_COVERED = 84;
@@ -707,7 +710,10 @@ export function previewUnitList(
       vacant: ARTBOARD_UNIT_COUNT - ARTBOARD_OCCUPIED_COUNT + addedUnitCount,
       owesServiceCharge: ARTBOARD_OWING_COUNT,
       noLandlord: unassignedUnitCount(),
-    },
+      // 181 · Houses & units: "Rent overdue 4"; status only, no amount.
+      rentOverdue: ARTBOARD_RENT_OVERDUE_COUNT,
+      longestOverdueDays: ARTBOARD_LONGEST_OVERDUE_DAYS,
+    } as UnitListResponse["stats"],
   };
 }
 

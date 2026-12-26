@@ -5,8 +5,6 @@ import { plural } from "@gatepass/core";
 import { useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { Unit, UnitListTab } from "@/api/interfaces/units";
-import type { LandlordListStats } from "@/api/interfaces/landlords";
-import { getLandlordsApi } from "@/api/landlords";
 import { UNITS_PAGE_SIZE, getUnitsApi } from "@/api/units";
 import { useCan } from "@/components/hooks/use-can";
 import { useFetcher } from "@/components/hooks/use-fetcher";
@@ -46,32 +44,6 @@ import { RefetchHairline } from "@/components/ui/refetch-hairline";
 
 /** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
 const LIST_CACHE_TAGS: readonly string[] = ["units"];
-
-/** The landlords list carries the rent-status share the fourth card needs. */
-const RENT_STATUS_CACHE_TAGS: readonly string[] = ["landlords"];
-/**
- * The first page of the landlords list as the Landlords page opens it, so
- * both pages share one cache entry. Only its `stats` are used here.
- */
-const RENT_STATUS_QUERY = {
-  tab: "ALL",
-  search: "",
-  sort: "-invitedAt",
-  page: 1,
-} as const;
-
-/**
- * Units whose rent is overdue: the tenancies that are not up to date. The
- * platform sends the share of tenancies up to date and their number,
- * never a rent amount; the count is the remainder, as on 185 · Landlords
- * ("74 of 78 tenancies").
- */
-function rentOverdueUnitsOf(landlordStats: LandlordListStats): number {
-  const tenanciesUpToDate = Math.round(
-    (landlordStats.rentUpToDatePct * landlordStats.tenancies) / 100,
-  );
-  return Math.max(0, landlordStats.tenancies - tenanciesUpToDate);
-}
 
 const ADD_DRAWER = "add";
 const IMPORT_MODAL = "import";
@@ -124,16 +96,6 @@ const Units = () => {
   const unitList = unitsRequest.response;
   usePageWithinTotal(listState, unitList);
   const stats = unitList?.stats;
-
-  // "Rent overdue" is a count of units; no rent amount is requested.
-  const rentStatusRequest = useFetcher(getLandlordsApi, RENT_STATUS_QUERY, [], {
-    cacheKey: "landlords",
-    tags: RENT_STATUS_CACHE_TAGS,
-  });
-  const landlordStats = rentStatusRequest.response?.stats;
-  const rentOverdueUnits = landlordStats
-    ? rentOverdueUnitsOf(landlordStats)
-    : undefined;
 
   const tabs = useMemo((): SegmentedTab<UnitListTab>[] => {
     const statusTabs: SegmentedTab<UnitListTab>[] = [
@@ -250,7 +212,6 @@ const Units = () => {
         <UnitStats
           stats={stats}
           canSeeMoney={canSeeMoney}
-          rentOverdueUnits={rentOverdueUnits}
         />
       ) : unitsRequest.error ? null : (
         <StatCardSkeletons

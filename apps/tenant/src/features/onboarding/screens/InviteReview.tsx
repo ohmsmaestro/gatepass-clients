@@ -26,7 +26,11 @@ import { useOnboardingProgress } from "../../../app/onboardingProgress";
 import { findInvitedTenancy } from "../../../app/onboardingSteps";
 import { copy } from "../../../copy/en";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
-import { useProposalUpdatesStore } from "../../../state/proposalUpdates";
+import { useInviteProposalWatch } from "../../../data/realtime";
+import {
+  noteProposalUpdated,
+  useProposalUpdatesStore,
+} from "../../../state/proposalUpdates";
 import { useSignOut } from "../../auth";
 import {
   useConfirmTenancyInvite,
@@ -72,6 +76,16 @@ export function InviteReview() {
   // suggestion was made against.
   const proposalUpdateCount = useProposalUpdatesStore(
     (proposalUpdates) => proposalUpdates.updateCount,
+  );
+  // Before the home is confirmed the app's own live connection is not
+  // running (or follows another home), so this screen listens itself.
+  const invitedTenancyId = memberships?.tenancies.find(
+    (tenancy) => tenancy.inviteId === inviteId && tenancy.status === "INVITED",
+  )?.tenancyId;
+  useInviteProposalWatch(
+    invitedTenancyId,
+    hasPendingSuggestion,
+    noteProposalUpdated,
   );
   const waitingSince = useRef<{
     proposalUpdateCount: number;

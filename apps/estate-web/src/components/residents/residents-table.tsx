@@ -16,7 +16,7 @@ import {
   isStaffRow,
   residentHouseholdText,
   residentRowDescription,
-  residentStatusBadge,
+  residentRowStatusBadge,
   unitLabelAsDrawn,
 } from "@/utils/functions/residents";
 import type { StatusTone } from "@/utils/functions/status";
@@ -71,7 +71,7 @@ const ResidentsTable = ({ residentRows }: ResidentsTableProps) => {
       <TableBody>
         {residentRows.map((residentRow, rowNumber) => {
           const residentPath = `/residents/${residentRow.tenancyId}`;
-          const status = residentStatusBadge(residentRow.status);
+          const status = residentRowStatusBadge(residentRow);
           const hasVisits =
             !isStaffRow(residentRow) &&
             (residentRow.status === "ACTIVE" ||

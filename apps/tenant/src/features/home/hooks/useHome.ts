@@ -3,7 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { afterWalkInAnswered } from "../../../data/invalidate";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import { useIsRealtimeConnected } from "../../../data/realtime";
-import { decideWalkIn, fetchHome, fetchTenancies } from "../api/homeApi";
+import { noteGateAccess } from "../../passes";
+import {
+  decideWalkIn,
+  fetchHome,
+  fetchTenancies,
+  homeAccessOf,
+} from "../api/homeApi";
 
 /** Without the live connection, Home is re-read this often while it is on screen. */
 const HOME_REFRESH_MILLISECONDS = 30_000;
@@ -13,6 +19,7 @@ const WALK_IN_REFRESH_MILLISECONDS = 5_000;
 /**
  * Everything Home (16) draws: `GET /tenant/home`. Sections the caller may
  * not see are left out by the platform. Disabled without an active home.
+ * Its `access` block is the source of the "gate access paused" banner.
  * Live messages keep it current (data/realtimeActions.ts); the intervals
  * are the fallback while the live connection is down.
  */
@@ -33,7 +40,20 @@ export function useHome(options?: { isOnScreen?: boolean }) {
         ? WALK_IN_REFRESH_MILLISECONDS
         : HOME_REFRESH_MILLISECONDS;
     },
-    queryFn: () => fetchHome(apiClient),
+    queryFn: async () => {
+      const home = await fetchHome(apiClient);
+      // The platform's own word on whether the estate has paused the home's
+      // gate access (TEN-219): the banners on Home and Passes and the
+      // offline pass signer follow it. Refused passes, pushes and the live
+      // `access.updated` message only move it between two reads of Home.
+      const access = homeAccessOf(home);
+      if (access !== undefined && activeTenancyId !== null) {
+        await noteGateAccess(activeTenancyId, access.paused).catch(
+          () => undefined,
+        );
+      }
+      return home;
+    },
   });
 }
 

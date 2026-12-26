@@ -14,10 +14,10 @@ import { flushTelemetry } from "./telemetry";
  *
  * Best effort and last in the cycle: it never throws, so it cannot fail or
  * delay a cycle, and it has nothing to do with verification. While the
- * platform does not serve the endpoint (`404`) or refuses a batch, the
- * events stay queued and the phone asks again an hour later; the queue is
- * bounded (`ANALYTICS_QUEUE_LIMIT`, oldest dropped), so a platform that
- * never takes them costs a fixed amount of storage.
+ * platform refuses a batch, the events stay queued and the phone asks
+ * again an hour later; the queue is bounded (`ANALYTICS_QUEUE_LIMIT`,
+ * oldest dropped), so a platform that never takes them costs a fixed
+ * amount of storage.
  */
 const BATCH_EVENT_COUNT = 200;
 /** At most this many batches a cycle: a long backlog goes up over several. */
@@ -29,12 +29,15 @@ let isUploading = false;
 let refusedUntil = 0;
 
 function toUpload(event: {
+  eventId: string | null;
   name: string;
   atMilliseconds: number;
   guardHash: string | null;
   properties: GuardAnalyticsEventUpload["properties"];
 }): GuardAnalyticsEventUpload {
   return {
+    // The event's own id, the same on every try: the platform stores it once.
+    ...(event.eventId === null ? {} : { eventId: event.eventId }),
     name: event.name,
     at: new Date(event.atMilliseconds).toISOString(),
     guardHash: event.guardHash,
@@ -44,8 +47,9 @@ function toUpload(event: {
 
 /**
  * `createIdempotencyKey` gives one key per batch; a batch that is sent
- * again after a lost answer carries a new key, so the platform may see an
- * event twice. Analytics tolerate that; gate events never go this way.
+ * again after a lost answer carries a new key, and the platform still
+ * stores each event once, by its `eventId` (the answer's `stored` counts
+ * the new ones).
  */
 export async function uploadQueuedAnalytics(
   createIdempotencyKey: () => Promise<string>,
@@ -88,9 +92,8 @@ export async function uploadQueuedAnalytics(
       }
     }
   } catch (thrownValue) {
-    // No signal: the next cycle tries again. An answer of the platform
-    // (404 while the endpoint is not there, a refused batch): the events
-    // stay queued and the phone waits before asking again.
+    // No signal: the next cycle tries again. A batch the platform refused:
+    // the events stay queued and the phone waits before asking again.
     if (thrownValue instanceof AppError && !thrownValue.isNetworkError) {
       refusedUntil = globalThis.performance.now() + REFUSED_RETRY_MILLISECONDS;
     }

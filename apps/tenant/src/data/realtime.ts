@@ -10,7 +10,7 @@ import {
   ReconnectionTimeMode,
 } from "@stomp/stompjs";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
 import { environment } from "../app/env";
@@ -121,6 +121,11 @@ export interface RealtimeConnectionOptions {
   onMessage: (frameBody: string) => void;
   /** The connection is up and subscribed; `isReconnection` after the first. */
   onConnected: (isReconnection: boolean) => void;
+  /**
+   * `false` for a short-lived side connection (the invite watch), which
+   * must not say whether the app's own connection is up. Default `true`.
+   */
+  reportsConnectionState?: boolean;
 }
 
 /**
@@ -134,6 +139,12 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions) {
   let wantedDestinations: readonly string[] = [];
   let hasConnectedBefore = false;
   let wasRefused = false;
+  const reportsConnectionState = options.reportsConnectionState !== false;
+  function reportConnected(isConnected: boolean): void {
+    if (reportsConnectionState) {
+      useRealtimeStore.setState({ isConnected });
+    }
+  }
 
   function synchroniseSubscriptions(): void {
     if (!client.connected) {
@@ -186,7 +197,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions) {
       // A new socket has no subscriptions, whatever the old one had.
       subscriptions.clear();
       synchroniseSubscriptions();
-      useRealtimeStore.setState({ isConnected: true });
+      reportConnected(true);
       options.onConnected(hasConnectedBefore);
       hasConnectedBefore = true;
     },
@@ -197,7 +208,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions) {
     },
     onWebSocketClose() {
       subscriptions.clear();
-      useRealtimeStore.setState({ isConnected: false });
+      reportConnected(false);
     },
   });
 
@@ -209,7 +220,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions) {
     },
     stop(): void {
       subscriptions.clear();
-      useRealtimeStore.setState({ isConnected: false });
+      reportConnected(false);
       if (client.active) {
         void client.deactivate();
       }
@@ -334,6 +345,70 @@ export function useRealtimeConnection(): void {
     );
     activeConnection?.setDestinations(wantedDestinations);
   }, [tenancyId, hearsMoney, supportConversationIds]);
+}
+
+/**
+ * Listens to the money topic of a home the user is invited to, while a
+ * suggestion waits for the landlord (13 · Review your tenancy invite). The
+ * app's own connection (`useRealtimeConnection`) runs only in the
+ * signed-in stack and follows the active home, which an invited home is
+ * not; the platform lets the invited tenant subscribe. A
+ * `proposal.updated` message calls `onProposalUpdated`. The 30-second
+ * re-read of the invite stays as the fallback when the socket is blocked.
+ */
+export function useInviteProposalWatch(
+  tenancyId: string | undefined,
+  isWaiting: boolean,
+  onProposalUpdated: () => void,
+): void {
+  const apiClient = useApiClient();
+  const hasAccessToken = useSessionStore(
+    (session) => session.accessToken !== null,
+  );
+  const shouldRun = isWaiting && tenancyId !== undefined && hasAccessToken;
+  const onProposalUpdatedRef = useRef(onProposalUpdated);
+  useEffect(() => {
+    onProposalUpdatedRef.current = onProposalUpdated;
+  }, [onProposalUpdated]);
+
+  useEffect(() => {
+    if (!shouldRun || tenancyId === undefined) {
+      return undefined;
+    }
+    const connection = createRealtimeConnection({
+      reportsConnectionState: false,
+      readAccessToken: () => useSessionStore.getState().accessToken,
+      renewAccessToken: async () => {
+        await reloadAccount(apiClient);
+      },
+      onMessage(frameBody) {
+        if (parseRealtimeMessage(frameBody)?.type === "proposal.updated") {
+          onProposalUpdatedRef.current();
+        }
+      },
+      onConnected() {
+        // Nothing to re-read here: the screen reads the invite on its own timer.
+      },
+    });
+    connection.setDestinations([moneyTopic(tenancyId)]);
+    if (AppState.currentState === "active") {
+      connection.start();
+    }
+    const appStateSubscription = AppState.addEventListener(
+      "change",
+      (appState) => {
+        if (appState === "active") {
+          connection.start();
+        } else if (appState === "background") {
+          connection.stop();
+        }
+      },
+    );
+    return () => {
+      appStateSubscription.remove();
+      connection.stop();
+    };
+  }, [shouldRun, tenancyId, apiClient]);
 }
 
 /** The destinations the mounted hook wants; read when a connection is made. */

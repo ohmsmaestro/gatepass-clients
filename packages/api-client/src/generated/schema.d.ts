@@ -7264,6 +7264,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/estate/rules-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload or replace the estate rules document
+         * @description Sets the estate's house rules document to a PDF uploaded through `POST /estate/files` with purpose `ESTATE_RULES`, replacing the one before. From then `LandlordUnitDetail.estateHasRules` is true and a landlord's "Share estate rules" attaches this document to a new tenancy; a document already attached to a tenancy stays as it was attached. Written to the audit log. `GET /estate/profile` returns the document as `rulesDocument`.
+         *
+         *     Auth: Console[SETTINGS].
+         *
+         *     Screens: 199 · Settings — Estate & gates (WebSettings.dc.html).
+         */
+        put: operations["estatePutRulesDocument"];
+        post?: never;
+        /**
+         * Remove the estate rules document
+         * @description Removes the estate's house rules document: `estateHasRules` turns false for its landlords. Answers `204` also when there was none. A document already attached to a tenancy stays. Written to the audit log.
+         *
+         *     Auth: Console[SETTINGS].
+         *
+         *     Screens: 199 · Settings — Estate & gates (WebSettings.dc.html).
+         */
+        delete: operations["estateDeleteRulesDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/estate/settlement-account": {
         parameters: {
             query?: never;
@@ -10758,6 +10790,15 @@ export interface components {
             power?: {
                 kwhLeft: number;
                 daysLeft: number;
+            };
+            /** @description Whether the estate has paused gate access for the home ("Access paused"). The app shows its paused banner from this on every read of the home; `access.updated` on the realtime topic says when to read again. Sent to every resident of the home. Always present on a current server. */
+            access?: {
+                /** @description True while a pause is in force: the home's passes do not open the gate and new ones are refused `ACCESS_PAUSED`. */
+                paused: boolean;
+                /** @description When the pause in force began. Left out while access is not paused. */
+                pausedSince?: components["schemas"]["Timestamp"];
+                /** @description The estate that pauses and resumes access, for the banner. */
+                estateName: string;
             };
             /** @description True when more people are expected today than `expectedToday` lists (it holds the first 20). The app then shows "more" and opens the pass list. */
             expectedTodayMore?: boolean;
@@ -22974,7 +23015,8 @@ export interface components {
          *         "vacant": 25,
          *         "owesServiceCharge": 41,
          *         "noLandlord": 9,
-         *         "rentOverdue": 6
+         *         "rentOverdue": 6,
+         *         "longestOverdueDays": 23
          *       }
          *     }
          */
@@ -22990,6 +23032,8 @@ export interface components {
                 noLandlord: number;
                 /** @description Homes whose rent is overdue: a count, never an amount. */
                 rentOverdue?: number;
+                /** @description For how many days the longest overdue rent has been overdue: days, never an amount. Left out when no rent is overdue. */
+                longestOverdueDays?: number;
             };
         };
         /**
@@ -24950,6 +24994,36 @@ export interface components {
             officePhone?: string | null;
             officeHoursLabel?: string | null;
             version: components["schemas"]["Version"];
+            /** @description The estate's house rules document. Left out while the estate has published none. */
+            rulesDocument?: components["schemas"]["EstateRulesDocument"];
+        };
+        /**
+         * @description The estate's house rules document, which landlords share with a new tenant ("Share estate rules").
+         * @example {
+         *       "title": "Palm Estate house rules, 2026",
+         *       "updatedAt": "2026-12-26T10:15:00Z",
+         *       "downloadUrl": "https://files.gatepass.example/estate_rules/2026-12/0193f2a0-0000-7000-8000-000000000a01?X-Amz-Signature=5f1c"
+         *     }
+         */
+        EstateRulesDocument: {
+            /** @description How the document is named to people. */
+            title: string;
+            /** @description When the estate last set the document. Left out for a document set before this was kept. */
+            updatedAt?: components["schemas"]["Timestamp"];
+            /** @description Short-lived link to the PDF. Left out when the file cannot be read. */
+            downloadUrl?: string;
+        };
+        /**
+         * @example {
+         *       "fileId": "0193f2a0-0000-7000-8000-000000000a01",
+         *       "title": "Palm Estate house rules, 2026"
+         *     }
+         */
+        EstateRulesDocumentRequest: {
+            /** @description The PDF uploaded through POST /estate/files with purpose `ESTATE_RULES` by the caller. */
+            fileId: components["schemas"]["Id"];
+            /** @description How the document is named to people. */
+            title: string;
         };
         /**
          * @example MATCH
@@ -25457,10 +25531,10 @@ export interface components {
          */
         EstateFileCreateRequest: {
             /**
-             * @description Console uploads: unit import files and the profile photo (subset of FileObject.purpose).
+             * @description Console uploads: unit import files, the profile photo and the estate rules document (`ESTATE_RULES`: PDF only, up to 10 MB; an estate manager's upload).
              * @enum {string}
              */
-            purpose: "IMPORT" | "PROFILE_PHOTO";
+            purpose: "IMPORT" | "PROFILE_PHOTO" | "ESTATE_RULES";
             contentType: string;
             sizeBytes: number;
         };
@@ -35455,8 +35529,8 @@ export interface operations {
                 tab?: "ALL" | "ACTIVE" | "INVITES";
                 /** @description Free-text search. */
                 q?: components["parameters"]["Query"];
-                /** @description Assumption: sort key such as `name`, `units` or `-invitedAt`; the catalogue names the parameter only. */
-                sort?: string;
+                /** @description Sort key: `name` (the default), `-name`, `invitedAt`, `-invitedAt`, `units` (fewest units first) or `-units` (most units first; landlords with the same number by name). Any other value sorts by name. */
+                sort?: "name" | "-name" | "invitedAt" | "-invitedAt" | "units" | "-units";
                 page?: components["parameters"]["Page"];
                 size?: components["parameters"]["Size"];
             };
@@ -36544,6 +36618,70 @@ export interface operations {
                     "application/json": components["schemas"]["EstateProfile"];
                 };
             };
+            /** @description Error envelope. Notable codes: CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    estatePutRulesDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The estate the console user is acting in. */
+                "X-Estate-Id": components["parameters"]["EstateId"];
+                /** @description Echo of the XSRF-TOKEN cookie (console state-changing requests). */
+                "X-XSRF-TOKEN": components["parameters"]["XsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstateRulesDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstateRulesDocument"];
+                };
+            };
+            /** @description Error envelope. Notable codes: CSRF_INVALID; 422 VALIDATION_FAILED with `details: [{ field: fileId, issue: FILE_NOT_USABLE }]` when the file is not the caller's, not an `ESTATE_RULES` upload or not uploaded yet. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    estateDeleteRulesDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The estate the console user is acting in. */
+                "X-Estate-Id": components["parameters"]["EstateId"];
+                /** @description Echo of the XSRF-TOKEN cookie (console state-changing requests). */
+                "X-XSRF-TOKEN": components["parameters"]["XsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
             /** @description Error envelope. Notable codes: CSRF_INVALID. Standard codes on every endpoint: AUTH_REQUIRED, AUTH_TOKEN_EXPIRED, ACCESS_DENIED, NOT_FOUND, VALIDATION_FAILED, RATE_LIMITED, CONFLICT_STALE_VERSION, ESTATE_SUSPENDED. */
             default: {
                 headers: {

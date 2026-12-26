@@ -33,16 +33,36 @@ export function residentStatusBadge(status: ResidentStatus): BadgeContent {
 
 const TENANT_ROLE = "tenant";
 
+/**
+ * The Status cell of a row. A staff row whose pass is live says whether
+ * the person is in the estate now (`presence`: "Inside" / "Out"); every
+ * other row, and a paused staff pass, shows the resident status.
+ */
+export function residentRowStatusBadge(residentRow: ResidentRow): BadgeContent {
+  if (
+    isStaffRow(residentRow) &&
+    residentRow.status === "ACTIVE" &&
+    residentRow.presence
+  ) {
+    return staffPresenceBadge(residentRow.presence);
+  }
+  return residentStatusBadge(residentRow.status);
+}
+
 /** A row of the staff or paused tab that is a staff pass, not a tenancy. */
 export function isStaffRow(residentRow: ResidentRow): boolean {
   return residentRow.role.trim().toLowerCase() !== TENANT_ROLE;
 }
 
 /**
- * Under the name: "Tenant · +234 803 412 7781", "Driver · House 18",
+ * Under the name: "Tenant · +234 803 412 7781",
+ * "Driver · Mon, Wed, Fri · 08:00–14:00" (a staff row's `schedule`),
  * "Tenant · moved out", "Tenant · invited".
  */
 export function residentRowDescription(residentRow: ResidentRow): string {
+  if (isStaffRow(residentRow) && residentRow.schedule) {
+    return `${residentRow.role} · ${residentRow.schedule}`;
+  }
   if (residentRow.status === "ENDED") {
     return `${residentRow.role} · moved out`;
   }
@@ -61,10 +81,14 @@ export function unitLabelAsDrawn(unitLabel: string): string {
   return unitLabel.replace(", ", " · ");
 }
 
-/** "3 people", "1 person", "Staff"; a dash once nobody lives there. */
+/**
+ * "3 people", "1 person"; a staff row names the resident who made the
+ * pass ("Staff of Adaeze"); a dash once nobody lives there.
+ */
 export function residentHouseholdText(residentRow: ResidentRow): string {
   if (isStaffRow(residentRow)) {
-    return "Staff";
+    // Proposed copy
+    return residentRow.hostName ? `Staff of ${residentRow.hostName}` : "Staff";
   }
   const livesThere =
     residentRow.status === "ACTIVE" || residentRow.status === "PAUSED";

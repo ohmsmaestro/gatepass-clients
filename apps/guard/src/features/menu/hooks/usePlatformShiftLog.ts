@@ -1,3 +1,4 @@
+import { isInvalidCursorError } from "@gatepass/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { guardApi } from "../../../data/api/guardApi";
 import type { ShiftLogEntry } from "../../../data/repositories/gateCache";
@@ -21,10 +22,28 @@ export function usePlatformShiftLog(): ShiftLogEntry[] {
       if (!(await ensureGuardToken())) {
         return [];
       }
-      const entries: ShiftLogEntry[] = [];
+      let entries: ShiftLogEntry[] = [];
       let cursor: string | null = null;
+      let hasRestarted = false;
       for (let page = 0; page < MAXIMUM_PAGES; page += 1) {
-        const logPage = await guardApi.getShiftLog(cursor);
+        let logPage: Awaited<ReturnType<typeof guardApi.getShiftLog>>;
+        try {
+          logPage = await guardApi.getShiftLog(cursor);
+        } catch (thrownValue) {
+          // A cursor the platform no longer takes: once, from the first page.
+          if (
+            cursor === null ||
+            hasRestarted ||
+            !isInvalidCursorError(thrownValue)
+          ) {
+            throw thrownValue;
+          }
+          hasRestarted = true;
+          entries = [];
+          cursor = null;
+          page = -1;
+          continue;
+        }
         for (const item of logPage.items) {
           entries.push({
             eventId: item.id,

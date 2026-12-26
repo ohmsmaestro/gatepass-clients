@@ -45,12 +45,16 @@ export function targetFromNotification(
   data: NotificationData = {},
 ): LandlordTarget {
   switch (notificationType) {
+    // A payment taken back or refunded: its receipt shows what happened.
+    case "PAYMENT_REVERSED_LANDLORD":
+    case "PAYMENT_REFUNDED_LANDLORD":
     case "PAYMENT_RECEIVED": {
       const reference = textField(data, "reference", "id");
       return reference ? { route: "Receipt", reference } : { route: "Ledger" };
     }
     case "PAYOUT_SENT":
     case "PAYOUT_FAILED":
+    case "PAYOUT_REVERSED":
       return { route: "Settlements" };
     case "PAYOUT_ACCOUNT_CHANGED":
       return { route: "PayoutAccount" };
@@ -68,6 +72,7 @@ export function targetFromNotification(
     case "TERMS_ACCEPTED":
     case "TERMS_COUNTERED":
     case "TERMS_PROPOSED":
+    case "TERMS_REPLY_REMINDER":
     case "TENANCY_ENDING":
     case "RENT_LATE_SUMMARY": {
       const unitId = textField(data, "unitId", "id");

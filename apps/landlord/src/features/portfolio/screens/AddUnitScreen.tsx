@@ -85,7 +85,6 @@ import {
   unitListingRequest,
 } from "../model/unitListingForm";
 import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
-import { isServiceChargeLocked } from "../../../shared/api/pendingContractFields";
 
 type UnitDetail = Schema<"LandlordUnitDetail">;
 type PropertyDetail = Schema<"LandlordPropertyDetail">;
@@ -786,9 +785,9 @@ function UnitListingForm({
             name="serviceCharge"
             label={copy.s116.serviceChargeLabel}
             suffix={copy.s116.serviceChargeSuffix}
-            // Adopt when contract field lands (LND-151): read-only with a
-            // lock where the estate's band sets the service charge.
-            isLocked={areTermsLocked || isServiceChargeLocked(unit)}
+            // Read-only with a lock where the estate's band sets the
+            // service charge.
+            isLocked={areTermsLocked || unit?.serviceChargeLocked === true}
             isDisabled={isSaving}
           />
           <OptionalAmountField

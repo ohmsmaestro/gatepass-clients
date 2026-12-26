@@ -26,6 +26,14 @@ const EVENT_LABELS: Record<string, string> = {
   /* Rows the platform sends that are not on the artboard. */
   MONTHLY_REPORT: "Monthly report on the 1st",
   LEVY_LINE_PAID: "A bill was paid",
+  /*
+   * Always sent to estate managers; the platform does not list them as
+   * rows today. Named here so they read properly if it ever does.
+   */
+  // Proposed copy
+  TEAM_CHANGED: "Team member invited, changed or removed",
+  // Proposed copy
+  SETTLEMENT_ACCOUNT_CHANGED: "Estate account changed",
 };
 
 /**

@@ -116,7 +116,8 @@ function routePathOf(data: NotificationData): string | null {
  * | `PAYMENT_RECEIVED`, `PAYMENT_FAILED` | none | Levies & payments |
  * | `ANNOUNCEMENT` | none | Announcements |
  * | `DAILY_SUMMARY`, `MONTHLY_REPORT`, `DATA_EXPORT_READY` | none | Reports |
- * | `TEAM_INVITE` | none | Team & roles |
+ * | `TEAM_INVITE`, `TEAM_CHANGED` | none / `memberId`, `change` | Team & roles |
+ * | `SETTLEMENT_ACCOUNT_CHANGED` | `payoutAccountId`, `holdUntil?` | Settings — Estate & gates (the estate account) |
  * | `NEW_DEVICE_SIGNIN`, `PASSWORD_CHANGED`, `SESSION_REUSE_DETECTED` | none | My account |
  *
  * Every target is a console route, so the route guard still decides
@@ -175,7 +176,10 @@ function typePathOf(notificationType: string, data: NotificationData) {
     case "DATA_EXPORT_READY":
       return "/reports";
     case "TEAM_INVITE":
+    case "TEAM_CHANGED":
       return "/settings/team";
+    case "SETTLEMENT_ACCOUNT_CHANGED":
+      return "/settings/estate";
     case "NEW_DEVICE_SIGNIN":
     case "PASSWORD_CHANGED":
     case "SESSION_REUSE_DETECTED":

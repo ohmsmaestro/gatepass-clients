@@ -30,6 +30,23 @@ export const estateProfileSchema = yup.object({
   }),
 });
 
+/** Longest title of the estate rules document (`EstateRulesDocumentRequest`). */
+export const RULES_TITLE_MAX_LENGTH = 120;
+
+/** Settings — Estate & gates: "Estate rules" (not designed). */
+export const estateRulesDocumentSchema = yup.object({
+  title: yup
+    .string()
+    .trim()
+    // Proposed copy
+    .required("Enter a title for the rules")
+    .max(
+      RULES_TITLE_MAX_LENGTH,
+      // Proposed copy
+      `Keep the title to ${RULES_TITLE_MAX_LENGTH} characters`,
+    ),
+});
+
 export const GATE_TRAFFIC_OPTIONS: { value: GateTraffic; title: string }[] = [
   { value: "VEHICLES_AND_PEOPLE", title: "Vehicles and people" },
   { value: "VEHICLES", title: "Vehicles" },

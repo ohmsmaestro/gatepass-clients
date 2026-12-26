@@ -248,38 +248,12 @@ export interface SignedBatchUpload {
 }
 
 /**
- * One queued analytics event as it is uploaded (PRD section 9). The
- * estate, gate and device come from the device token and the app version
- * from `X-App-Version`; `guardHash` is the hashed guard id.
+ * One queued analytics event as it is uploaded (PRD section 9):
+ * `{eventId?, name, at, guardHash?, properties?}`. The estate, gate and
+ * device come from the device token and the app version from
+ * `X-App-Version`; `guardHash` is the hashed guard id.
  */
-// Adopt when contract field lands
-export interface GuardAnalyticsEventUpload {
-  name: string;
-  /** ISO-8601, trusted time. */
-  at: string;
-  guardHash: string | null;
-  properties: Record<string, string | number | boolean | null>;
-}
-
-// Adopt when contract field lands
-interface GuardAnalyticsBatchRequest {
-  events: GuardAnalyticsEventUpload[];
-}
-
-/**
- * `POST /guard/analytics/events` is not in the generated contract yet, so
- * the call goes through this narrow type instead of the typed paths.
- */
-// Adopt when contract field lands
-interface AnalyticsUploadClient {
-  POST(
-    path: "/guard/analytics/events",
-    init: {
-      params: { header: { "Idempotency-Key": string } };
-      body: GuardAnalyticsBatchRequest;
-    },
-  ): Promise<{ data?: unknown }>;
-}
+export type GuardAnalyticsEventUpload = Schema<"GuardAnalyticsEvent">;
 
 /** A body signed with the device key: the exact text and its signature headers. */
 export interface SignedBody {
@@ -485,23 +459,20 @@ export const guardApi = {
   /**
    * Device. Uploads a batch of queued analytics events (GRD-126). Like the
    * event upload it is accepted from any build, so its answer says nothing
-   * about whether the build is supported. Throws `AppError`; `404` while
-   * the platform does not serve the endpoint.
+   * about whether the build is supported. `events` holds 1 to 200 items;
+   * the answer is `{received, stored}`, `stored` counting the events the
+   * platform had not seen before (by `eventId`). Throws `AppError`.
    */
-  // Adopt when contract field lands
-  async uploadAnalyticsEvents(
+  uploadAnalyticsEvents(
     idempotencyKey: string,
     events: GuardAnalyticsEventUpload[],
-  ): Promise<void> {
-    await request<unknown>(
+  ) {
+    return request<Schema<"GuardAnalyticsEventsResponse">>(
       () =>
-        (uploadClient as unknown as AnalyticsUploadClient).POST(
-          "/guard/analytics/events",
-          {
-            params: { header: { "Idempotency-Key": idempotencyKey } },
-            body: { events },
-          },
-        ),
+        uploadClient.POST("/guard/analytics/events", {
+          params: { header: { "Idempotency-Key": idempotencyKey } },
+          body: { events },
+        }),
       false,
     );
   },

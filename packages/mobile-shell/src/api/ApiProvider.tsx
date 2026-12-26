@@ -3,8 +3,13 @@ import {
   type GatepassApiClientOptions,
   AppError,
   createGatepassApiClient,
+  isInvalidCursorError,
 } from "@gatepass/api-client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -20,7 +25,22 @@ const ApiClientContext = createContext<GatepassApiClient | null>(null);
 const MAXIMUM_QUERY_RETRIES = 2;
 
 function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const queryClient: QueryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError(error, query) {
+        // A paged list whose cursor the platform no longer takes (signed
+        // cursors: `422 VALIDATION_FAILED`, issue `INVALID_CURSOR`) starts
+        // again from its first page instead of showing an error. Only a
+        // list that has pages can have sent a cursor, and its first page is
+        // asked for without one, so this cannot repeat.
+        if (isInvalidCursorError(error) && query.state.data !== undefined) {
+          void queryClient.resetQueries({
+            queryKey: query.queryKey,
+            exact: true,
+          });
+        }
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -33,6 +53,7 @@ function createQueryClient(): QueryClient {
       mutations: { retry: false },
     },
   });
+  return queryClient;
 }
 
 interface ApiProviderProps {

@@ -11,6 +11,7 @@ import type {
   MethodOption,
   RentOption,
   RentOptions,
+  UssdBank,
 } from "../api/paymentsApi";
 
 /** The order the design lists the ways to pay in. */
@@ -244,4 +245,15 @@ export function plansOf(rentOptions: RentOptions): RentOption[] {
   return [fullOption, instalmentOption].filter(
     (option) => option !== undefined,
   );
+}
+
+/**
+ * How the PIN sheet (36) names the bank of a USSD payment: the code the
+ * payer dials ("USSD · *737# · fee ₦50 included"), or the bank's name when
+ * the platform sends no code.
+ */
+export function ussdBankLabel(bank: UssdBank): string {
+  return bank.ussdCode != null && bank.ussdCode !== ""
+    ? bank.ussdCode
+    : bank.name;
 }

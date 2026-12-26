@@ -164,7 +164,7 @@ export function inviteUnitTerms(
 }
 
 /** An amount in kobo as the text of an amount field; zero leaves it empty. */
-function amountFieldText(amountKobo: number): string {
+export function amountFieldText(amountKobo: number): string {
   return amountKobo > 0
     ? formatNairaInput(String(Math.round(amountKobo / KOBO_PER_NAIRA)))
     : "";

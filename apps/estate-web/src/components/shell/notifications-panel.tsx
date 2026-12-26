@@ -40,6 +40,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { TextButton, TextLink } from "@/components/ui/text-link";
 import AuthContext from "@/context/auth-context";
 import LiveCountsContext from "@/context/live-counts-context";
+import { isInvalidCursorError } from "@/utils/functions/api-error";
 import { track } from "@/utils/functions/track";
 import {
   NOTIFICATION_TABS,
@@ -356,6 +357,13 @@ const NotificationsPanel = () => {
       cursor: nextCursor,
     });
     if (laterError) {
+      if (isInvalidCursorError(laterError)) {
+        // The cursor is no longer accepted: start again from the first page.
+        setLaterNotifications([]);
+        setLaterCursor(undefined);
+        void firstPageRequest.makeRequest();
+        return;
+      }
       NotifyError(laterError.message);
       return;
     }

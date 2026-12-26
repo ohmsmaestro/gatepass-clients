@@ -1,7 +1,6 @@
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation } from "@tanstack/react-query";
 import { analytics } from "../../../shared/analytics/analytics";
-import { readPasswordResetResult } from "../../../shared/api/pendingContractFields";
 
 /**
  * Step 1 of 101 · Reset password: `POST /auth/password/forgot`. The platform
@@ -28,7 +27,8 @@ export function useRequestPasswordReset() {
 
 /**
  * Step 3: `POST /auth/password/reset` with the token from the verified
- * code. Resolves with the two times of 102 where the answer carries them.
+ * code. The answer is `200 {changedAt, payoutHoldUntil?}`: the two times of
+ * 102. An older platform answered `204` with no body; both are then `null`.
  */
 export function useSaveNewPassword() {
   const apiClient = useApiClient();
@@ -41,9 +41,10 @@ export function useSaveNewPassword() {
         "/auth/password/reset",
         { body: input },
       );
-      // Adopt when contract field lands (LND-124): today the answer is
-      // `204` with no body, and both times are `null`.
-      return readPasswordResetResult(resetResult);
+      return {
+        changedAt: resetResult?.changedAt ?? null,
+        payoutHoldUntil: resetResult?.payoutHoldUntil ?? null,
+      };
     },
   });
 }

@@ -40,7 +40,6 @@ import { useResidentApp } from "../../auth";
 import { useAcceptInviteOnAccount } from "../hooks/useAcceptInvite";
 import { type InviteLookup, useInvitePreview } from "../hooks/useInvitePreview";
 import { analytics } from "../../../shared/analytics/analytics";
-import { invitePropertyName } from "../../../shared/api/pendingContractFields";
 
 const BADGE_EDGE_LENGTH = 72;
 
@@ -289,10 +288,9 @@ function InviteSummary({
       <View style={styles.heading}>
         <AppText variant="eyebrow" tone="action">
           {isCaretakerInvite
-            ? // Adopt when contract field lands (LND-138): the property's
-              // name; the estate's while the preview carries none.
+            ? // The property's name; the estate's if the preview has none.
               copy.s103.caretakerEyebrow(
-                invitePropertyName(invite) ?? invite.estateName,
+                invite.propertyName ?? invite.estateName,
               )
             : copy.s103.eyebrow(invite.estateName)}
         </AppText>

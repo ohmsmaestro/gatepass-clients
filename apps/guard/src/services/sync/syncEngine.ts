@@ -1,4 +1,8 @@
-import { type Schema, AppError } from "@gatepass/api-client";
+import {
+  type Schema,
+  AppError,
+  isInvalidCursorError,
+} from "@gatepass/api-client";
 import { lagosDayKey } from "@gatepass/core";
 import { AppState } from "react-native";
 import { environment } from "../../app/env";
@@ -348,7 +352,10 @@ async function drainRequests(): Promise<void> {
   }
 }
 
-async function rememberClock(transaction: DatabaseTransaction, serverTime: string) {
+async function rememberClock(
+  transaction: DatabaseTransaction,
+  serverTime: string,
+) {
   await metaRepository.set(
     transaction,
     "clock_offset_ms",
@@ -376,11 +383,14 @@ async function pullChanges(): Promise<void> {
       page = await guardApi.pullSync(cursor);
     } catch (thrownValue) {
       // `410 SYNC_CURSOR_EXPIRED`: by code, or by status alone from a
-      // proxy that dropped the body.
+      // proxy that dropped the body. A cursor the platform cannot read
+      // (`INVALID_CURSOR`) is treated the same way.
       const isCursorExpired =
-        thrownValue instanceof AppError &&
-        (thrownValue.code === "SYNC_CURSOR_EXPIRED" ||
-          thrownValue.status === 410);
+        cursor !== null &&
+        (isInvalidCursorError(thrownValue) ||
+          (thrownValue instanceof AppError &&
+            (thrownValue.code === "SYNC_CURSOR_EXPIRED" ||
+              thrownValue.status === 410)));
       if (!isCursorExpired || hasRestarted) {
         throw thrownValue;
       }
@@ -406,7 +416,11 @@ async function pullChanges(): Promise<void> {
         }
         await stageSyncChanges(transaction, page.changes);
         if (page.hasMore) {
-          await metaRepository.set(transaction, "resync_cursor", page.nextCursor);
+          await metaRepository.set(
+            transaction,
+            "resync_cursor",
+            page.nextCursor,
+          );
         } else {
           // The swap: old cache out, complete snapshot in, one commit.
           await swapInStagedSnapshot(transaction, directoryApplier);
@@ -456,7 +470,11 @@ async function refreshGuardPicker(): Promise<void> {
 /** Lockouts the platform has not heard of yet (SYSTEM_DESIGN section 5.3). */
 function unreportedLockouts(guardId: string | null): HeartbeatLockout[] {
   const lockout = lockoutRepository.read();
-  if (lockout.isReported || lockout.lock === null || lockout.lock.lockedAt === "") {
+  if (
+    lockout.isReported ||
+    lockout.lock === null ||
+    lockout.lock.lockedAt === ""
+  ) {
     return [];
   }
   return [

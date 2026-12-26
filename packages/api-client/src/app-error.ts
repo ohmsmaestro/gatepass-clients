@@ -137,6 +137,21 @@ export class AppError extends Error {
   }
 }
 
+/**
+ * The platform refused a list cursor: `422 VALIDATION_FAILED` with the
+ * issue `INVALID_CURSOR` on the field `cursor`. Cursors are signed, so one
+ * that was kept across a change of the signing key, or was damaged, is no
+ * longer taken. Nothing is wrong with the list itself: the caller starts
+ * it again from the first page.
+ */
+export function isInvalidCursorError(error: unknown): boolean {
+  return (
+    error instanceof AppError &&
+    error.code === "VALIDATION_FAILED" &&
+    error.details.some((errorDetail) => errorDetail.issue === "INVALID_CURSOR")
+  );
+}
+
 function isErrorEnvelope(body: unknown): body is ApiErrorEnvelope {
   if (typeof body !== "object" || body === null || !("error" in body)) {
     return false;

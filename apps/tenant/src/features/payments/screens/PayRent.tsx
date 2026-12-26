@@ -53,6 +53,7 @@ import {
   rentLineLabel,
   rentNote,
   rentYearOf,
+  ussdBankLabel,
 } from "../model/checkoutView";
 
 const checkoutCopy = copy.payments.checkout;
@@ -363,10 +364,12 @@ function Checkout({
           )
         : feeKobo > 0
           ? checkoutCopy.ussdMethodLine(
-              ussdBank?.name ?? "",
+              ussdBank ? ussdBankLabel(ussdBank) : "",
               formatNaira(feeKobo),
             )
-          : checkoutCopy.ussdMethodLineFree(ussdBank?.name ?? "");
+          : checkoutCopy.ussdMethodLineFree(
+              ussdBank ? ussdBankLabel(ussdBank) : "",
+            );
     navigation.navigate("PaymentAuth", {
       title: payeeTitle,
       totalKobo,

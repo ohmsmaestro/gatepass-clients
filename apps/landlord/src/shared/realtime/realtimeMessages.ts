@@ -62,6 +62,12 @@ function invalidateAll(
 /**
  * Applies one message of `/topic/landlords/{profileId}` or
  * `/user/queue/notifications` to the cache of that landlord profile.
+ * The landlord topic's types are the platform's `payment.received`
+ * (`LandlordPaymentReceivedMessage`), `settlement.updated`
+ * (`LandlordSettlementUpdatedMessage`), `invite.updated`
+ * (`LandlordInviteUpdatedMessage`), `proposal.updated`
+ * (`LandlordProposalUpdatedMessage`), `offapp.answered`
+ * (`LandlordOffAppAnsweredMessage`) and `dispute.updated`.
  * Unknown types are ignored without a word: a newer platform may send more
  * than this build knows.
  */

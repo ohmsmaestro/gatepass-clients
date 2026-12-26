@@ -10,6 +10,8 @@ import type {
   Bank,
   EstateProfile,
   EstateProfileUpdate,
+  EstateRulesDocument,
+  EstateRulesDocumentRequest,
   Gate,
   GateCreateRequest,
   GateUpdate,
@@ -23,6 +25,8 @@ import type {
   VisitorRules,
   VisitorRulesUpdate,
 } from "@/api/interfaces/settings";
+
+const PREVIEW_RULES_LINK = "about:blank";
 
 /** `If-Match` carries the `version` the form was loaded with. */
 function versionHeaders(version: number) {
@@ -52,6 +56,11 @@ let previewProfile: EstateProfile = {
   timezone: "Africa/Lagos",
   status: "ACTIVE",
   version: 3,
+  rulesDocument: {
+    title: "Palm Estate RA house rules, 2026",
+    updatedAt: "2026-01-12T10:00:00+01:00",
+    downloadUrl: PREVIEW_RULES_LINK,
+  },
 };
 
 let previewSettlementAccount: SettlementAccountResponse = {
@@ -362,6 +371,38 @@ function updateEstateProfileApi({
 }
 
 /** Estate managers only (`x-roles`). */
+/**
+ * Publishes or replaces the estate rules document (estate managers only).
+ * The PDF is uploaded first with the purpose `ESTATE_RULES`
+ * (`uploadFileApi`); this names the stored file and its title.
+ * `VALIDATION_FAILED` on `fileId` (`FILE_NOT_USABLE`) or `title`.
+ */
+function putRulesDocumentApi(rulesDocumentRequest: EstateRulesDocumentRequest) {
+  if (IS_DESIGN_PREVIEW) {
+    const rulesDocument: EstateRulesDocument = {
+      title: rulesDocumentRequest.title,
+      updatedAt: new Date().toISOString(),
+      downloadUrl: PREVIEW_RULES_LINK,
+    };
+    previewProfile = { ...previewProfile, rulesDocument };
+    return designPreviewResponse(rulesDocument);
+  }
+  return handleRequest<EstateRulesDocument>(() =>
+    clientRequest().put("estate/rules-document", rulesDocumentRequest),
+  );
+}
+
+/** Takes the estate rules document down; answers 204 whether one was there or not. */
+function deleteRulesDocumentApi() {
+  if (IS_DESIGN_PREVIEW) {
+    previewProfile = { ...previewProfile, rulesDocument: undefined };
+    return designPreviewResponse<void>(undefined);
+  }
+  return handleRequest<void>(() =>
+    clientRequest().delete("estate/rules-document"),
+  );
+}
+
 function getSettlementAccountApi() {
   if (IS_DESIGN_PREVIEW) {
     return designPreviewResponse(previewSettlementAccount);
@@ -544,6 +585,8 @@ export {
   createTrainingRequestApi,
   getEstateProfileApi,
   updateEstateProfileApi,
+  putRulesDocumentApi,
+  deleteRulesDocumentApi,
   getSettlementAccountApi,
   getBanksApi,
   resolveSettlementAccountApi,

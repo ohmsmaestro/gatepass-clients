@@ -4,6 +4,7 @@ import { gateCacheMigration } from "./002_gate_cache";
 import { gateDeskMigration } from "./003_gate_desk";
 import { passCodeUniqueMigration } from "./004_pass_code_unique";
 import { telemetryMigration } from "./005_telemetry";
+import { analyticsEventIdMigration } from "./006_analytics_event_id";
 
 /** Every migration, in version order. Forward only. */
 export const gateDatabaseMigrations: readonly DatabaseMigration[] = [
@@ -12,4 +13,5 @@ export const gateDatabaseMigrations: readonly DatabaseMigration[] = [
   gateDeskMigration,
   passCodeUniqueMigration,
   telemetryMigration,
+  analyticsEventIdMigration,
 ];

@@ -4,7 +4,6 @@ import { AppText, Button, Card, Icon, useTheme } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
 import { OfflineWriteNotice } from "../../../shared/states/OfflineWriteNotice";
-import { refundPaidAt } from "../../../shared/api/pendingContractFields";
 
 interface TenancyEndingCardProps {
   /** The ending, or `undefined` for a role that cannot open the tenancy. */
@@ -42,8 +41,8 @@ function deductionsLine(
  * Shown on 118 while a tenancy is ending: "Moving out 5 Jan 2027", where
  * the deductions stand, the refund once it is pending or paid, "Edit
  * deductions" while the tenant has not agreed, and "Withdraw" before the
- * move-out day. "Refund paid {date}" once the tenancy end carries the day
- * the refund was paid; "Refund paid" alone until the contract has it.
+ * move-out day. "Refund paid {date}" from the tenancy end's `refundPaidAt`;
+ * "Refund paid" alone should it carry no date.
  */
 export function TenancyEndingCard({
   ending,
@@ -53,7 +52,7 @@ export function TenancyEndingCard({
   isOffline = false,
 }: TenancyEndingCardProps) {
   const theme = useTheme();
-  const paidAt = refundPaidAt(ending);
+  const paidAt = ending?.refundPaidAt ?? null;
   return (
     <Card
       style={{
@@ -81,8 +80,6 @@ export function TenancyEndingCard({
         ) : null}
         {ending?.refundStatus === "PAID" ? (
           <AppText variant="bodySmall" tone="allow" weight="semiBold">
-            {/* Adopt when contract field lands (LND-172): "Refund paid
-                {date}"; without the date, "Refund paid" alone. */}
             {paidAt === null
               ? copy.s118.refundPaid
               : copy.s118.refundPaidOn(formatDate(paidAt))}

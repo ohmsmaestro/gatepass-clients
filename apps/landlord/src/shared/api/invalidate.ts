@@ -216,6 +216,22 @@ export function afterPushReceived(
       properties,
     ]);
   }
+  // A payment taken back or refunded changes the ledger, its receipt, and
+  // the payout it was queued on.
+  if (
+    notificationType === "PAYMENT_REVERSED_LANDLORD" ||
+    notificationType === "PAYMENT_REFUNDED_LANDLORD"
+  ) {
+    return invalidateAll(queryClient, [
+      notifications,
+      dashboard,
+      ledger,
+      units,
+      properties,
+      queryKeys.receipts(landlordProfileId),
+      queryKeys.settlementLists(landlordProfileId),
+    ]);
+  }
   if (
     notificationType.startsWith("PAYOUT_") ||
     notificationType === "SETTLEMENT_UPDATED"

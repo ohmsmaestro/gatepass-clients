@@ -8,7 +8,15 @@ export type SetupCallRequest = Schema<"EstateSetupCallRequest">;
 export type TrainingRequestCreate = Schema<"EstateTrainingRequestCreate">;
 export type TrainingRequest = Schema<"EstateTrainingRequest">;
 
-/** `GET` · `PUT /estate/profile`: 199 · Settings — Estate & gates. */
+/**
+ * `GET` · `PUT /estate/profile`: 199 · Settings — Estate & gates.
+ * `PUT` · `DELETE /estate/rules-document`: the estate's house rules, the
+ * document a landlord shares with a tenancy ("Share estate rules"). The
+ * profile leaves `rulesDocument` out while the estate has none.
+ */
+export type EstateRulesDocument = Schema<"EstateRulesDocument">;
+export type EstateRulesDocumentRequest = Schema<"EstateRulesDocumentRequest">;
+
 export type EstateProfile = Schema<"EstateProfile">;
 export type EstateProfileUpdateRequest = Schema<"EstateProfileUpdateRequest">;
 

@@ -6,6 +6,11 @@ import type { Schema } from "@gatepass/api-client";
  */
 export type UnitListResponse = Schema<"EstateUnitListResponse">;
 export type UnitRow = Schema<"EstateUnitRow">;
+/**
+ * The figures above the list. `rentOverdue` is a count and
+ * `longestOverdueDays` days (left out when no rent is overdue): never an
+ * amount.
+ */
 export type UnitListStats = UnitListResponse["stats"];
 export type UnitListTab = "ALL" | "OCCUPIED" | "VACANT" | "OWES_SERVICE_CHARGE";
 

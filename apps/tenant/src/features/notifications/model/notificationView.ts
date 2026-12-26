@@ -113,6 +113,7 @@ const TYPE_ICONS: Record<string, NotificationIcon> = {
   TERMS_PROPOSED: { name: "document", tone: "check" },
   TERMS_COUNTERED: { name: "document", tone: "check" },
   TERMS_ACCEPTED: { name: "document", tone: "allow" },
+  TERMS_REPLY_REMINDER: { name: "clock", tone: "check" },
   PAYOUT_ACCOUNT_CHANGED: { name: "bank", tone: "neutral" },
   DISPUTE_RESOLVED: { name: "shieldCheck", tone: "allow" },
   DISPUTE_ESCALATED: { name: "shieldCheck", tone: "check" },
@@ -156,6 +157,7 @@ export function notificationCallToAction(
       return copy.notifications.inbox.payRent;
     case "TERMS_PROPOSED":
     case "TERMS_COUNTERED":
+    case "TERMS_REPLY_REMINDER":
     case "OFFAPP_PAYMENT_RECORDED":
       return copy.notifications.inbox.review;
     default:

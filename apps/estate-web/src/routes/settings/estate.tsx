@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type {
   EstateProfile,
+  EstateRulesDocument,
   Gate,
   SettlementAccountResponse,
 } from "@/api/interfaces/settings";
@@ -19,8 +20,11 @@ import { useOverlay } from "@/components/hooks/use-overlay";
 import { useRequest } from "@/components/hooks/use-request";
 import EstateAccountCard from "@/components/settings/estate-account-card";
 import EstateAccountModal from "@/components/settings/estate-account-modal";
+import EstateRulesCard from "@/components/settings/estate-rules-card";
+import EstateRulesModal from "@/components/settings/estate-rules-modal";
 import GateEditorModal from "@/components/settings/gate-editor-modal";
 import GatesTable from "@/components/settings/gates-table";
+import RemoveEstateRulesDialog from "@/components/settings/remove-estate-rules-dialog";
 import SettingsActions from "@/components/settings/settings-actions";
 import SettingsSection from "@/components/settings/settings-section";
 import {
@@ -50,6 +54,8 @@ import { track } from "@/utils/functions/track";
 const FORM_ID = "estate-profile-form";
 const GATE_MODAL = "gate";
 const ACCOUNT_MODAL = "account";
+const RULES_MODAL = "rules";
+const REMOVE_RULES_MODAL = "remove-rules";
 const NEW_GATE_ID = "new";
 
 function profileValuesOf(estateProfile: EstateProfile | undefined) {
@@ -74,9 +80,10 @@ const ProfileFieldsSkeleton = () => (
 );
 
 /**
- * Estate managers edit the profile, the estate account and the gates.
- * Every other role reads the profile and the gates; the estate account is
- * not shown to them at all (the platform only answers estate managers).
+ * Estate managers edit the profile, the estate rules document, the estate
+ * account and the gates. Every other role reads the profile, the rules
+ * and the gates; the estate account is not shown to them at all (the
+ * platform only answers estate managers).
  */
 const SettingsEstate = () => {
   const { can } = AuthContext.useContainer();
@@ -156,6 +163,23 @@ const SettingsEstate = () => {
     canEdit &&
     modal.value === GATE_MODAL &&
     (editedGateId === NEW_GATE_ID || editedGate !== null);
+
+  const rulesDocument = estateProfile?.rulesDocument ?? null;
+
+  /** The rules were published, replaced or removed: the profile carries them. */
+  function showRulesDocument(newRulesDocument: EstateRulesDocument | null) {
+    if (!estateProfile) {
+      return;
+    }
+    const updatedProfile = {
+      ...estateProfile,
+      rulesDocument: newRulesDocument ?? undefined,
+    };
+    setSavedProfile(updatedProfile);
+    estateReference.profile.set(updatedProfile);
+    track("settings_saved", { tab: "estate", changed: ["rulesDocument"] });
+    modal.close();
+  }
 
   function refreshGates() {
     void gatesRequest.makeRequest();
@@ -254,6 +278,22 @@ const SettingsEstate = () => {
           )}
         </SettingsSection>
 
+        {estateProfile ? (
+          <SettingsSection
+            // Proposed copy
+            title="Estate rules"
+            // Proposed copy
+            description="The house rules landlords share with their tenants."
+          >
+            <EstateRulesCard
+              rulesDocument={rulesDocument}
+              canEdit={canEdit}
+              onUpload={() => modal.open(RULES_MODAL)}
+              onRemove={() => modal.open(REMOVE_RULES_MODAL)}
+            />
+          </SettingsSection>
+        ) : null}
+
         {canEdit ? (
           <SettingsSection
             title="Estate account"
@@ -293,6 +333,21 @@ const SettingsEstate = () => {
           modal.close();
         }}
         onStale={refreshGates}
+      />
+
+      <EstateRulesModal
+        isOpen={canEdit && modal.value === RULES_MODAL}
+        currentDocument={rulesDocument}
+        onClose={modal.close}
+        onSaved={showRulesDocument}
+      />
+
+      <RemoveEstateRulesDialog
+        isOpen={
+          canEdit && modal.value === REMOVE_RULES_MODAL && rulesDocument !== null
+        }
+        onClose={modal.close}
+        onRemoved={() => showRulesDocument(null)}
       />
 
       <EstateAccountModal

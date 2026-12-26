@@ -6,9 +6,11 @@ interface GateAccessState {
 }
 
 /**
- * Whether the estate has paused gate access for a home (TEN-219). Told by
- * `noteGateAccess` (features/passes/offline) from every answer that says
- * so: `suspended` on an open pass, `ACCESS_PAUSED` on a refused pass, the
+ * Whether the estate has paused gate access for a home (TEN-219). The
+ * source is `access.paused` on `GET /tenant/home` (features/home/hooks/
+ * useHome.ts), which sets it on every read of Home. Between two reads it
+ * follows `noteGateAccess` (features/passes/offline) from every answer
+ * that says so: `suspended` on an open pass, `ACCESS_PAUSED` on a refused pass, the
  * `ACCESS_PAUSED` / `ACCESS_RESUMED` pushes and the live `access.updated`
  * message. Memory only; the copy that outlives the app is in the
  * encrypted offline pass store.

@@ -70,6 +70,24 @@ export function fieldErrorsOf(
   return fieldErrors;
 }
 
+const INVALID_CURSOR_ISSUE = "INVALID_CURSOR";
+
+/**
+ * Whether a list read was refused because its cursor is no longer
+ * accepted: `422 VALIDATION_FAILED` with the detail
+ * `{ field: "cursor", issue: "INVALID_CURSOR" }` (cursors are signed; one
+ * kept across a deploy or altered is refused). The list then starts
+ * again from its first page instead of showing an error.
+ */
+export function isInvalidCursorError(error: ApiError | null): boolean {
+  return (
+    error?.code === "VALIDATION_FAILED" &&
+    (error.details ?? []).some(
+      (errorDetail) => errorDetail.issue === INVALID_CURSOR_ISSUE,
+    )
+  );
+}
+
 const SECONDS_PER_MINUTE = 60;
 
 /**

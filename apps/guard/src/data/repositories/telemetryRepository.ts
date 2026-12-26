@@ -1,5 +1,6 @@
 import type { DatabaseTransaction, SqlRow } from "../db/database";
 import { getGateDatabase } from "../db/gateDatabaseHandle";
+import { RANDOM_UUID_SQL } from "../db/migrations/006_analytics_event_id";
 
 /** One line of the local log (SYSTEM_DESIGN section 21). No personal data. */
 export interface LogLine {
@@ -39,13 +40,16 @@ export interface QueuedAnalyticsEvent {
   properties: Record<string, string | number | boolean | null>;
 }
 
-/** A queued event with its place in the queue, for the upload. */
+/** A queued event with its place in the queue and its own id, for the upload. */
 export interface StoredAnalyticsEvent extends QueuedAnalyticsEvent {
   position: number;
+  /** Given once when the event is queued; the same on every upload. */
+  eventId: string | null;
 }
 
 interface AnalyticsRow extends SqlRow {
   position: number;
+  event_id: string | null;
   name: string;
   at: number;
   guard_hash: string | null;
@@ -180,8 +184,9 @@ export const telemetryRepository = {
   ): Promise<void> {
     for (const event of events) {
       await transaction.execute(
-        `INSERT INTO analytics_events (name, at, guard_hash, properties_json)
-         VALUES (?, ?, ?, ?)`,
+        `INSERT INTO analytics_events
+           (event_id, name, at, guard_hash, properties_json)
+         VALUES (${RANDOM_UUID_SQL}, ?, ?, ?, ?)`,
         [
           event.name,
           event.atMilliseconds,
@@ -203,7 +208,7 @@ export const telemetryRepository = {
     const analyticsRows =
       getGateDatabase()
         ?.prepareQuery<AnalyticsRow>(
-          `SELECT position, name, at, guard_hash, properties_json
+          `SELECT position, event_id, name, at, guard_hash, properties_json
            FROM analytics_events ORDER BY position LIMIT ?`,
         )
         .all([eventCount]) ?? [];
@@ -218,6 +223,7 @@ export const telemetryRepository = {
       }
       return {
         position: analyticsRow.position,
+        eventId: analyticsRow.event_id,
         name: analyticsRow.name,
         atMilliseconds: analyticsRow.at,
         guardHash: analyticsRow.guard_hash,

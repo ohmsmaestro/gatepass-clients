@@ -7,6 +7,17 @@ import { tenancyHeader } from "../../../data/tenancyHeader";
  */
 export type Home = Schema<"TenantHome">;
 
+/**
+ * Whether the estate has paused gate access for the home, as `GET
+ * /tenant/home` states it. An answer without the block (an older
+ * platform) is simply "not stated".
+ */
+export type HomeAccess = NonNullable<Home["access"]>;
+
+export function homeAccessOf(home: Home): HomeAccess | undefined {
+  return home.access ?? undefined;
+}
+
 /** Everything Home (16) draws: `GET /tenant/home`, in the active home. */
 export async function fetchHome(apiClient: GatepassApiClient): Promise<Home> {
   const { data: home } = await apiClient.GET("/tenant/home", {

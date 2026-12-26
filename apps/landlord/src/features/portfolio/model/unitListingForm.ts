@@ -164,7 +164,13 @@ export function unitListingFormFromUnit(
     furnishing: listing?.furnishing ?? "UNFURNISHED",
     rent: amountText(listing?.rentKobo),
     rentFrequency: listing?.rentFrequency ?? "YEARLY",
-    serviceCharge: amountText(listing?.serviceChargeKobo),
+    // Where the estate's band sets the service charge, the locked field
+    // shows the band's amount.
+    serviceCharge: amountText(
+      unit.serviceChargeLocked === true
+        ? (unit.estateServiceChargeKobo ?? listing?.serviceChargeKobo)
+        : listing?.serviceChargeKobo,
+    ),
     deposit: amountText(listing?.depositKobo),
     agencyFee: amountText(listing?.agencyFeeKobo),
     legalFee: amountText(listing?.legalFeeKobo),

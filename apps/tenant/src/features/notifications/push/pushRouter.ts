@@ -45,6 +45,7 @@ export const PUSH_TYPES = [
   "TERMS_PROPOSED",
   "TERMS_COUNTERED",
   "TERMS_ACCEPTED",
+  "TERMS_REPLY_REMINDER",
   "PAYOUT_ACCOUNT_CHANGED",
   "TENANCY_END_NOTICE",
   "DISPUTE_RESOLVED",
@@ -247,6 +248,12 @@ const PUSH_TYPE_RULES: Record<PushType, PushTypeRule> = {
   TERMS_ACCEPTED: {
     channel: PUSH_CHANNELS.money,
     link: always("gatepass://tenancy"),
+    effect: "tenancyChanged",
+  },
+  // An open proposal still waits for the tenant's answer (PLT-248).
+  TERMS_REPLY_REMINDER: {
+    channel: PUSH_CHANNELS.money,
+    link: withId("tenancy/proposals", "gatepass://tenancy"),
     effect: "tenancyChanged",
   },
   PAYOUT_ACCOUNT_CHANGED: {

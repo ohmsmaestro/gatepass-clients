@@ -64,7 +64,7 @@ import {
   type AcceptedFileKind,
   useFileUploads,
 } from "../../../shared/uploads/useFileUploads";
-import { useUnitList } from "../../portfolio";
+import { useUnitDetail, useUnitList } from "../../portfolio";
 import {
   InviteTenantUnitPickerSheet,
   inviteUnitSummaryLine,
@@ -83,12 +83,11 @@ import {
   type InviteRentFrequency,
   type InviteTenantFormValues,
   inviteTenantFormSchema,
+  amountFieldText,
   inviteUnitTerms,
   termFieldsFromUnit,
 } from "../model/inviteTenantForm";
 import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
-import { estateHasRules } from "../../../shared/api/pendingContractFields";
-import { isServiceChargeLocked } from "../../../shared/api/pendingContractFields";
 
 type UnitSummary = Schema<"LandlordUnitSummary">;
 type InviteRequest = Schema<"LandlordCreateTenantInviteRequest">;
@@ -158,8 +157,13 @@ export function InviteTenantScreen() {
     [unitsQuery.data, canEditTerms],
   );
   const selectedUnit = units.find((unit) => unit.unitId === unitId);
-  // Adopt when contract field lands (LND-164): whether the estate has rules.
-  const doesEstateHaveRules = estateHasRules(selectedUnit);
+  // The unit list does not say whether the estate has rules or sets the
+  // service charge; the unit's detail does. Until it is read, the rules
+  // toggle is not offered and the service charge stays editable.
+  const selectedUnitDetail = useUnitDetail(selectedUnit?.unitId ?? null).data;
+  const doesEstateHaveRules = selectedUnitDetail?.estateHasRules === true;
+  const isServiceChargeLocked =
+    selectedUnitDetail?.serviceChargeLocked === true;
   // The unit list carries the fees, the instalment rule and the bedrooms.
   const unitTerms = useMemo(
     () => inviteUnitTerms(selectedUnit?.listing),
@@ -212,6 +216,17 @@ export function InviteTenantScreen() {
       applyUnitTerms(inviteUnitTerms(requestedUnit.listing));
     }
   }, [units, requestedUnitId, setValue, applyUnitTerms]);
+
+  // Where the estate's band sets the service charge, the locked field
+  // shows the band's amount.
+  const estateServiceChargeKobo = isServiceChargeLocked
+    ? selectedUnitDetail?.estateServiceChargeKobo
+    : undefined;
+  useEffect(() => {
+    if (estateServiceChargeKobo !== undefined) {
+      setValue("serviceChargeAmount", amountFieldText(estateServiceChargeKobo));
+    }
+  }, [estateServiceChargeKobo, setValue]);
 
   // Instalments switched off by the unit or the frequency: back to full.
   useEffect(() => {
@@ -723,11 +738,9 @@ export function InviteTenantScreen() {
                   onBlur={field.onBlur}
                   ref={field.ref}
                   editable={!isSending}
-                  // Adopt when contract field lands (LND-164): read-only
-                  // where the estate's band sets the service charge.
-                  isLocked={
-                    !canEditTerms || isServiceChargeLocked(selectedUnit)
-                  }
+                  // Read-only where the estate's band sets the service
+                  // charge.
+                  isLocked={!canEditTerms || isServiceChargeLocked}
                   error={errors.serviceChargeAmount?.message}
                 />
               )}
@@ -793,9 +806,7 @@ export function InviteTenantScreen() {
           ) : null}
         </View>
         <Card isPadded={false} style={styles.toggles}>
-          {/* Adopt when contract field lands (LND-164): hidden when the
-              estate has no rules; shown, as before, while the unit does
-              not say. */}
+          {/* Hidden when the estate has published no rules. */}
           {doesEstateHaveRules ? (
             <Controller
               control={control}
@@ -804,9 +815,10 @@ export function InviteTenantScreen() {
                 <ToggleRow
                   title={copy.s119.shareRulesTitle}
                   detail={
-                    landlordContext
+                    selectedUnitDetail?.estateRulesTitle ??
+                    (landlordContext
                       ? copy.s119.shareRulesDetail(landlordContext.estateName)
-                      : undefined
+                      : undefined)
                   }
                   isOn={field.value}
                   onChangeOn={field.onChange}

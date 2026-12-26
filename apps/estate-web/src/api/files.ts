@@ -27,8 +27,12 @@ function contentTypeOf(file: File): string {
   if (file.type) {
     return file.type;
   }
-  return file.name.toLowerCase().endsWith(".csv")
-    ? "text/csv"
+  const fileName = file.name.toLowerCase();
+  if (fileName.endsWith(".csv")) {
+    return "text/csv";
+  }
+  return fileName.endsWith(".pdf")
+    ? "application/pdf"
     : "application/octet-stream";
 }
 

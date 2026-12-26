@@ -33,6 +33,7 @@ import { useIsGateAccessPaused } from "../../../state/gateAccess";
 import { PushHealthBanner } from "../../notifications";
 import { PendingPaymentBanner } from "../../payments";
 import { useTenancy } from "../../tenancy";
+import { homeAccessOf } from "../api/homeApi";
 import { EstateNoticeCard } from "../components/EstateNoticeCard";
 import { ExpectedToday } from "../components/ExpectedToday";
 import { HomeHeader } from "../components/HomeHeader";
@@ -125,6 +126,9 @@ export function Main() {
   const fullName = user ? `${user.firstName} ${user.lastName}` : "";
   const unitLabel = home?.unit.label ?? tenantContext?.unitLabel ?? "";
   const estateName = home?.estate.name ?? tenantContext?.estateName ?? "";
+  // The estate as the paused-access block names it, when Home states one.
+  const pausedEstateName =
+    (home ? homeAccessOf(home)?.estateName : undefined) || estateName;
   const homeLabel =
     unitLabel && estateName
       ? copy.home.header.unitChip(unitLabel, estateName)
@@ -336,8 +340,8 @@ export function Main() {
             icon="lock"
             announce="alert"
             message={
-              unitLabel && estateName
-                ? copy.home.banners.accessPaused(estateName, unitLabel)
+              unitLabel && pausedEstateName
+                ? copy.home.banners.accessPaused(pausedEstateName, unitLabel)
                 : copy.home.banners.accessPausedNoHome
             }
           />

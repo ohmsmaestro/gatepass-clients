@@ -26,7 +26,12 @@ import { UssdBankPickerSheet } from "../components/UssdBankPickerSheet";
 import { useRentOptions, useUssdBanks, useWallet } from "../hooks/useBills";
 import { usePaymentRouting } from "../hooks/usePaymentRouting";
 import { useStartPayment } from "../hooks/useStartPayment";
-import { type MethodCard, defaultMethodOf } from "../model/checkoutView";
+import type { UssdBank } from "../api/paymentsApi";
+import {
+  type MethodCard,
+  defaultMethodOf,
+  ussdBankLabel,
+} from "../model/checkoutView";
 
 const sheetCopy = copy.payments.methodSheet;
 const methodCopy = copy.payments.methods;
@@ -139,18 +144,19 @@ export function PaymentMethodSheet() {
     (methodCards.find((card) => card.method === selectedMethod)?.feeKobo ??
       params.feeKobo);
 
-  function payByUssd(bank: { code: string; name: string }) {
+  function payByUssd(bank: UssdBank) {
     const ussdFeeKobo = ussdOption?.feeKobo ?? 0;
+    const bankLabel = ussdBankLabel(bank);
     navigation.replace("PaymentAuth", {
       title: sheetCopy.authTitle,
       totalKobo: totalKobo + ussdFeeKobo,
       methodLine:
         ussdFeeKobo > 0
           ? copy.payments.checkout.ussdMethodLine(
-              bank.name,
+              bankLabel,
               formatNaira(ussdFeeKobo),
             )
-          : copy.payments.checkout.ussdMethodLineFree(bank.name),
+          : copy.payments.checkout.ussdMethodLineFree(bankLabel),
       method: "USSD",
       idempotencyKey: keyFor({ ...power, method: "USSD", bank: bank.code }),
       ussdBankCode: bank.code,

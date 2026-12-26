@@ -24,6 +24,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { KeyValueList } from "@/components/ui/key-value-list";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { TextLink } from "@/components/ui/text-link";
 import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
@@ -37,6 +38,79 @@ const UNITS_PATH = "/units";
 /** "None this year", "1", "3". */
 function countOrNone(count: number, noneText: string): string {
   return count === 0 ? noneText : String(count);
+}
+
+type GateAccess = UnitDetailResponse["gateAccess"];
+
+/**
+ * "Incidents" on the Gate access card: the count, then the newest
+ * incidents by reference ("INC-0412"), each opening the incident. The
+ * references are links only for roles with Gates & incidents.
+ */
+function incidentsValue(gateAccess: GateAccess, canOpenRecords: boolean) {
+  const incidentLinks = gateAccess.incidentLinks ?? [];
+  if (incidentLinks.length === 0) {
+    return countOrNone(gateAccess.incidents, "None this year");
+  }
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <span className="font-figure tabular-nums">{gateAccess.incidents}</span>
+      {incidentLinks.map((incidentLink) =>
+        canOpenRecords ? (
+          <TextLink
+            key={incidentLink.id}
+            to={`/incidents/${encodeURIComponent(incidentLink.id)}`}
+            className="text-sm"
+            title={incidentLink.title}
+          >
+            {incidentLink.reference}
+          </TextLink>
+        ) : (
+          <span
+            key={incidentLink.id}
+            className="text-sm text-content-secondary"
+          >
+            {incidentLink.reference}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+/**
+ * "Watchlist links": the count, then the people or vehicles on the
+ * watchlist because of those incidents, each opening the watchlist
+ * searched for that entry.
+ */
+function watchlistValue(gateAccess: GateAccess, canOpenRecords: boolean) {
+  const watchlistLinks = gateAccess.watchlistLinks ?? [];
+  if (watchlistLinks.length === 0) {
+    return countOrNone(gateAccess.watchlist, "None");
+  }
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <span className="font-figure tabular-nums">{gateAccess.watchlist}</span>
+      {watchlistLinks.map((watchlistLink) =>
+        canOpenRecords ? (
+          <TextLink
+            key={watchlistLink.id}
+            to={`/watchlist?q=${encodeURIComponent(watchlistLink.label)}`}
+            className="text-sm"
+          >
+            {watchlistLink.label}
+          </TextLink>
+        ) : (
+          <span
+            key={watchlistLink.id}
+            className="text-sm text-content-secondary"
+          >
+            {watchlistLink.label}
+          </span>
+        ),
+      )}
+    </span>
+  );
 }
 
 function unitRows(unit: UnitDetailResponse["unit"]) {
@@ -222,11 +296,11 @@ const UnitDetail = () => {
                 },
                 {
                   label: "Incidents",
-                  value: countOrNone(gateAccess.incidents, "None this year"),
+                  value: incidentsValue(gateAccess, canSeeGates),
                 },
                 {
                   label: "Watchlist links",
-                  value: countOrNone(gateAccess.watchlist, "None"),
+                  value: watchlistValue(gateAccess, canSeeGates),
                 },
                 ...(gateAccess.paused
                   ? [
