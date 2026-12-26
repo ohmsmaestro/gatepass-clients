@@ -32,6 +32,8 @@ const PREVIEW_ROWS_PER_PAGE = 7;
 
 /* The artboard's totals, of which seven rows are drawn. */
 const ARTBOARD_RESIDENT_COUNT = 212;
+/** "212 residents in 78 households" in the artboard's header. */
+const ARTBOARD_RESIDENT_TOTAL = 212;
 const ARTBOARD_HOUSEHOLD_COUNT = 78;
 const ARTBOARD_STAFF_COUNT = 46;
 const ARTBOARD_ENDED_COUNT = 12;
@@ -378,6 +380,10 @@ export function previewResidentList(
       staff: ARTBOARD_STAFF_COUNT,
       paused: pausedCount,
       ended: ARTBOARD_ENDED_COUNT,
+    },
+    summary: {
+      residents: ARTBOARD_RESIDENT_TOTAL,
+      households: ARTBOARD_HOUSEHOLD_COUNT,
     },
   };
 }

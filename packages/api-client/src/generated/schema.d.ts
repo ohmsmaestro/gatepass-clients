@@ -3914,7 +3914,7 @@ export interface paths {
         get?: never;
         /**
          * Configure a unit
-         * @description Saves the landlord-owned defaults of the unit. Refused while a tenancy is active (`UNIT_TERMS_LOCKED`): use a proposal.
+         * @description Saves the landlord-owned defaults of the unit. Refused while a tenancy is active (`UNIT_TERMS_LOCKED`): use a proposal. When the estate has set a service-charge amount for the band of the unit, that amount is saved whatever `serviceChargeKobo` was sent (the band lock); the answer carries the saved amount.
          *
          *     Auth: Landlord.
          *
@@ -4309,9 +4309,9 @@ export interface paths {
         put?: never;
         /**
          * Export a statement
-         * @description Starts a ledger or settlement statement export; poll `GET /landlord/exports/{id}`.
+         * @description Starts a ledger or settlement statement export; poll `GET /landlord/exports/{id}`. A caretaker with See-ledger may export `LANDLORD_STATEMENT`, which then holds only the properties they are assigned; a caretaker without it, and any caretaker asking for `SETTLEMENT_STATEMENT`, is answered `403 FORBIDDEN`.
          *
-         *     Auth: Landlord.
+         *     Auth: Landlord (owner, or caretaker with See-ledger).
          *
          *     Screens: 128 · Ledger (Ledger.dc.html); 133 · Payout account (Payout.dc.html); 135 · Settlements (Settlements.dc.html)
          */
@@ -4531,7 +4531,7 @@ export interface paths {
         };
         /**
          * Poll a payment
-         * @description Polls the payment intent; adds `receiptReference` on success or `failure` on failure. Payer only.
+         * @description Polls the payment intent; adds `receiptReference` on success or `failure` on failure. Payer only. Also reads the account for the rest of a deposit refund (`purpose: DEPOSIT_REFUND`).
          *
          *     Auth: Landlord.
          *
@@ -8868,6 +8868,8 @@ export interface components {
             /** @description The audience's top questions, each with the address of its public page (`https://gatepass.ng/help/{slug}`). */
             faqs?: {
                 question: string;
+                /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+                slug?: string;
                 /** Format: uri */
                 url: string;
             }[];
@@ -10331,13 +10333,15 @@ export interface components {
          *           "title": "Passes and visitors",
          *           "description": "Creating, sharing and revoking passes",
          *           "articles": 6,
-         *           "url": "https://gatepass.ng/help/passes-and-visitors"
+         *           "url": "https://gatepass.ng/help/passes-and-visitors",
+         *           "slug": "passes-and-visitors"
          *         }
          *       ],
          *       "faqs": [
          *         {
          *           "question": "How do I let a visitor in without a pass?",
-         *           "url": "https://gatepass.ng/help/walk-in-visitors"
+         *           "url": "https://gatepass.ng/help/walk-in-visitors",
+         *           "slug": "walk-in-visitors"
          *         }
          *       ],
          *       "contact": {
@@ -10353,11 +10357,15 @@ export interface components {
                 description: string;
                 /** @description Assumption: number of articles in the category. */
                 articles: number;
+                /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+                slug?: string;
                 /** Format: uri */
                 url: string;
             }[];
             faqs: {
                 question: string;
+                /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+                slug?: string;
                 /** Format: uri */
                 url: string;
             }[];
@@ -12126,17 +12134,23 @@ export interface components {
          *       "stats": {
          *         "thisWeek": 14,
          *         "onSiteNow": 1,
-         *         "deniedThisWeek": 0
+         *         "deniedThisWeek": 0,
+         *         "visits": 14,
+         *         "denied": 0
          *       }
          *     }
          */
         TenantVisitListResponse: components["schemas"]["CursorMeta"] & {
             items: components["schemas"]["TenantVisit"][];
-            /** @description Ignores the filters. */
+            /** @description `thisWeek`, `onSiteNow` and `deniedThisWeek` ignore the filters; `visits` and `denied` are for the selected period. */
             stats: {
                 thisWeek: number;
                 onSiteNow: number;
                 deniedThisWeek: number;
+                /** @description Visits let in within the selected period (`from` to `to`); with no period, the same as `thisWeek`. The category filter does not change it. */
+                visits?: number;
+                /** @description Times the gate turned someone away within the selected period; with no period, the same as `deniedThisWeek`. */
+                denied?: number;
             };
         };
         /**
@@ -12445,7 +12459,7 @@ export interface components {
                 reference: string;
                 label: string;
                 amountKobo: components["schemas"]["Kobo"];
-                /** @description Assumption: Payment status (`SUCCESSFUL`, `REVERSED`, `REFUNDED`) or, for power, the PowerPurchase status. */
+                /** @description `SUCCESSFUL`, `PENDING`, `REVERSED` or `REFUNDED`; for power, the PowerPurchase status. `PENDING` is a payment that was started and whose money is awaited or being processed: it has `intentId` and `chargeId`, no `paymentId`, `reference` is the provider's reference (may be empty), `amountKobo` leaves the fee out, and it is no part of `summary` or `onTime`. The row goes when the payment succeeds (a `SUCCESSFUL` row takes its place), fails or runs out. */
                 status: string;
                 /** @enum {string} */
                 method: "BANK_TRANSFER" | "USSD" | "WALLET" | "CASH" | "TRANSFER" | "CHEQUE";
@@ -12465,6 +12479,8 @@ export interface components {
                 offAppPaymentId?: components["schemas"]["Id"];
                 /** @description The bill the money went to; null for an electricity row. */
                 chargeId?: components["schemas"]["Id"] | null;
+                /** @description The payment still on its way of a `PENDING` row (`GET /tenant/payments/{intentId}`); left out on the other rows. */
+                intentId?: components["schemas"]["Id"];
                 /** @description The power purchase of an `ELECTRICITY` row (`GET /tenant/power/purchases/{id}`); left out on the other rows. An electricity row carries its `GP-PWR-…` reference, the amount with the fee, status `SUCCESSFUL` (token delivered) or `REFUNDED` (refunded to the wallet) and has no `paymentId`: it cannot be reported as a dispute. */
                 powerPurchaseId?: components["schemas"]["Id"];
             }[];
@@ -13809,13 +13825,15 @@ export interface components {
          *           "title": "Getting paid",
          *           "description": "Payouts, settlement dates and bank accounts",
          *           "articles": 6,
-         *           "url": "https://gatepass.ng/help/landlord-getting-paid"
+         *           "url": "https://gatepass.ng/help/landlord-getting-paid",
+         *           "slug": "landlord-getting-paid"
          *         }
          *       ],
          *       "faqs": [
          *         {
          *           "question": "When does rent reach my bank?",
-         *           "url": "https://gatepass.ng/help/when-does-rent-reach-my-bank"
+         *           "url": "https://gatepass.ng/help/when-does-rent-reach-my-bank",
+         *           "slug": "when-does-rent-reach-my-bank"
          *         }
          *       ],
          *       "contact": {
@@ -13831,11 +13849,15 @@ export interface components {
                 description: string;
                 /** @description Number of articles in the category. */
                 articles: number;
+                /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+                slug?: string;
                 /** Format: uri */
                 url: string;
             }[];
             faqs: {
                 question: string;
+                /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+                slug?: string;
                 /** Format: uri */
                 url: string;
             }[];
@@ -16422,8 +16444,11 @@ export interface components {
                 code: string;
                 message: string;
             };
-            /** @enum {string} */
-            purpose?: "BILLS";
+            /**
+             * @description `DEPOSIT_REFUND` is the account Gatepass opens for what the landlord's payouts have not covered of a deposit refund seven days after it was agreed (the notification `DEPOSIT_REFUND_TOP_UP` carries the id as `data.intentId`); it is paid by bank transfer and stays open seven days.
+             * @enum {string}
+             */
+            purpose?: "BILLS" | "DEPOSIT_REFUND";
             /** @description The bills' amount; `totalKobo` adds the fee. */
             amountKobo?: components["schemas"]["Kobo"];
             warnings?: string[];
@@ -25449,13 +25474,15 @@ export interface components {
          *           "title": "Gate phones",
          *           "description": "Enrol, replace and troubleshoot the phones at your gates.",
          *           "articles": 7,
-         *           "url": "https://gatepass.ng/help/estate-gate-phones"
+         *           "url": "https://gatepass.ng/help/estate-gate-phones",
+         *           "slug": "estate-gate-phones"
          *         }
          *       ],
          *       "faqs": [
          *         {
          *           "question": "A gate phone was stolen. What do I do?",
-         *           "url": "https://gatepass.ng/help/estate-lost-gate-phone"
+         *           "url": "https://gatepass.ng/help/estate-lost-gate-phone",
+         *           "slug": "estate-lost-gate-phone"
          *         }
          *       ],
          *       "contact": [
@@ -25477,11 +25504,15 @@ export interface components {
                 title: string;
                 description: string;
                 articles: number;
+                /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+                slug?: string;
                 /** Format: uri */
                 url: string;
             }[];
             faqs: {
                 question: string;
+                /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+                slug?: string;
                 /** Format: uri */
                 url: string;
             }[];
@@ -25501,7 +25532,8 @@ export interface components {
          *       "kind": "ARTICLE",
          *       "title": "Replace a gate phone",
          *       "snippet": "…generate a new enrolment code for the gate and enter it on the new phone…",
-         *       "url": "https://gatepass.ng/help/estate-replace-gate-phone"
+         *       "url": "https://gatepass.ng/help/estate-replace-gate-phone",
+         *       "slug": "estate-replace-gate-phone"
          *     }
          */
         EstateHelpSearchResult: {
@@ -25509,6 +25541,8 @@ export interface components {
             kind: "ARTICLE" | "FAQ";
             title: string;
             snippet: string;
+            /** @description Stable name of the item: the last part of `url` (`https://gatepass.ng/help/{slug}`). */
+            slug?: string;
             /** Format: uri */
             url: string;
         };
@@ -25518,7 +25552,8 @@ export interface components {
          *         "kind": "ARTICLE",
          *         "title": "Replace a gate phone",
          *         "snippet": "…generate a new enrolment code for the gate and enter it on the new phone…",
-         *         "url": "https://gatepass.ng/help/estate-replace-gate-phone"
+         *         "url": "https://gatepass.ng/help/estate-replace-gate-phone",
+         *         "slug": "estate-replace-gate-phone"
          *       }
          *     ]
          */
