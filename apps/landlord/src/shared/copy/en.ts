@@ -456,9 +456,9 @@ export const copy = {
     continueLabel: "Continue",
     // Proposed.
     consentRequired: "Tick the box to agree before you continue.",
-    // Proposed: the Privacy notice changed while the person was signing up.
+    // Proposed: the Terms or the Privacy notice changed while the person was signing up.
     consentOutdated:
-      "Our Privacy notice has just been updated. Read it, then tap Continue again.",
+      "Our Terms or Privacy notice have just been updated. Read them, then tap Continue again.",
     signupExpired: "Your sign-up took too long. Open your invite again.",
     openInvite: "Open invite",
     nameRequired: "Go back and enter your first and last name.",

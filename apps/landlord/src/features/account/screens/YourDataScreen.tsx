@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   HeaderBar,
+  PickerField,
   Screen,
   SkeletonBlock,
   SkeletonGroup,
@@ -20,6 +21,7 @@ import {
   useLandlordDestinations,
 } from "../../../navigation/destinations";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
+import { OptionListSheet } from "../../../shared/components/OptionListSheet";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import {
@@ -30,6 +32,7 @@ import { useRequireStepUp } from "../../../shared/stepUp/StepUpProvider";
 import { useSignOut } from "../../auth";
 import {
   type ClosureBlocker,
+  type ClosureReason,
   closureBlockersOf,
   useCloseAccount,
   useDataExport,
@@ -37,6 +40,7 @@ import {
 } from "../hooks/useYourData";
 import {
   CLOSURE_CONFIRM_WORD,
+  CLOSURE_REASON_OPTIONS,
   closureBlockerMessages,
   dataExportView,
   isClosureConfirmed,
@@ -50,10 +54,11 @@ import {
  *
  * - "Copy of your data": `POST /landlord/privacy/export`, then the state
  *   of the request and, once ready, the PDF and CSV links.
- * - "Close your account": the typed word DELETE, the app PIN, then
- *   `POST /landlord/account/deletion`. A landlord with tenancies that are
- *   invited, active or ending is refused (`DELETION_BLOCKED`,
- *   `ACTIVE_TENANCIES`) and told why. A scheduled closure signs the phone
+ * - "Close your account": an optional reason, the typed word DELETE, the
+ *   app PIN, then `POST /landlord/account/deletion`. A landlord with
+ *   tenancies that are invited, active or ending, a payout on its way or
+ *   an open payment report is refused (`DELETION_BLOCKED`:
+ *   `ACTIVE_TENANCIES`, `UNPAID_SETTLEMENT`, `OPEN_DISPUTE`) and told why. A scheduled closure signs the phone
  *   out; signing in again within the seven days offers to keep the account.
  *
  * Back → 142.
@@ -69,6 +74,8 @@ export function YourDataScreen() {
   const requireStepUp = useRequireStepUp();
   const signOut = useSignOut();
   const [confirmText, setConfirmText] = useState("");
+  const [reason, setReason] = useState<ClosureReason | null>(null);
+  const [isReasonSheetOpen, setIsReasonSheetOpen] = useState(false);
   const [isAskingForPin, setIsAskingForPin] = useState(false);
   const [blockers, setBlockers] = useState<readonly ClosureBlocker[]>([]);
 
@@ -110,7 +117,7 @@ export function YourDataScreen() {
 
   function close(stepUpToken: string, mayAskAgain: boolean) {
     closeAccount.mutate(
-      { stepUpToken },
+      { stepUpToken, reason },
       {
         onSuccess(closure) {
           if (closure.status === "BLOCKED" || closure.blockers.length > 0) {
@@ -262,6 +269,17 @@ export function YourDataScreen() {
                   ].join("\n")}
                 />
               ) : null}
+              <PickerField
+                label={copy.yourData.reasonLabel}
+                value={
+                  CLOSURE_REASON_OPTIONS.find(
+                    (reasonOption) => reasonOption.value === reason,
+                  )?.label
+                }
+                placeholder={copy.yourData.reasonPlaceholder}
+                isDisabled={isClosing}
+                onPress={() => setIsReasonSheetOpen(true)}
+              />
               <TextField
                 label={copy.yourData.confirmLabel(CLOSURE_CONFIRM_WORD)}
                 value={confirmText}
@@ -281,6 +299,14 @@ export function YourDataScreen() {
           </Card>
         </View>
       </View>
+      <OptionListSheet
+        isOpen={isReasonSheetOpen}
+        onClose={() => setIsReasonSheetOpen(false)}
+        title={copy.yourData.reasonLabel}
+        options={CLOSURE_REASON_OPTIONS}
+        selectedValue={reason}
+        onSelect={setReason}
+      />
     </Screen>
   );
 }

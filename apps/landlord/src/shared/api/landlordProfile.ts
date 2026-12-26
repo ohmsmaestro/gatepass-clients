@@ -18,8 +18,33 @@ export function useLandlordProfileId(): string | null {
   );
 }
 
-/** `X-Landlord-Profile-Id` for every request, read outside React by `ApiProvider`. */
-export function landlordProfileHeaders(): Record<string, string> {
+/**
+ * The calls about the person, not a profile: the account closure
+ * (`GET`, `POST` and `DELETE /landlord/account/deletion`). The platform
+ * does not read the header there, but refuses a request that carries a
+ * profile the caller no longer acts for, so it is left off.
+ */
+const PERSON_PATH_PATTERN = /\/landlord\/account\/deletion$/;
+
+/** Whether a request is one of the calls that carry no landlord profile. */
+export function isPersonRequest(requestUrl: string): boolean {
+  const queryStart = requestUrl.indexOf("?");
+  const requestPath =
+    queryStart === -1 ? requestUrl : requestUrl.slice(0, queryStart);
+  return PERSON_PATH_PATTERN.test(requestPath);
+}
+
+/**
+ * `X-Landlord-Profile-Id` for every request, read outside React by
+ * `ApiProvider`. Pass the request's URL to leave the header off the calls
+ * that are about the person.
+ */
+export function landlordProfileHeaders(
+  requestUrl?: string,
+): Record<string, string> {
+  if (requestUrl !== undefined && isPersonRequest(requestUrl)) {
+    return {};
+  }
   const landlordContext = resolveLandlordContext(
     useSessionStore.getState().memberships,
   );

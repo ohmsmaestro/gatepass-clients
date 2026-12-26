@@ -132,41 +132,53 @@ export function closureBlockersOf(error: AppError): ClosureBlocker[] {
   return Array.isArray(blockers) ? blockers.filter(isClosureBlocker) : [];
 }
 
+/** Why the account is closed: the values the landlord app offers. */
+export type ClosureReason = Extract<
+  NonNullable<Schema<"LandlordAccountDeletionRequest">["reason"]>,
+  | "SOLD_PROPERTY"
+  | "TENANTS_NOT_ON_IT"
+  | "USING_ANOTHER_SERVICE"
+  | "TOO_MANY_NOTIFICATIONS"
+  | "PRIVACY"
+  | "OTHER"
+>;
+
 interface CloseAccountInput {
   /** From `requireStepUp("ACCOUNT_DELETION")`. */
   stepUpToken: string;
+  /** The reason the person chose; left out when they chose none. */
+  reason: ClosureReason | null;
 }
 
 /**
  * `POST /landlord/account/deletion` with `X-Step-Up-Token`: asks for the
  * account to be closed. The platform schedules the closure seven days
  * ahead and ends every session; until then the person may sign in and
- * cancel. Throws `DELETION_BLOCKED` (`details.blockers`, for a landlord
- * `ACTIVE_TENANCIES`) and `STEP_UP_REQUIRED`. Never retried automatically.
+ * cancel. Throws `DELETION_BLOCKED` (`details.blockers`: for a landlord
+ * `ACTIVE_TENANCIES`, `UNPAID_SETTLEMENT`, `OPEN_DISPUTE`) and
+ * `STEP_UP_REQUIRED`. Never retried automatically.
  *
- * `reason` is required by the contract, but its values are the tenant
- * app's ("I moved out", "Landlord not on it"); no landlord screen asks for
- * one, so `OTHER` is sent. The refund fields are left out: a landlord has
- * no wallet.
+ * `reason` is optional for a landlord (left out, the platform records
+ * `OTHER`). The refund fields are left out: a landlord has no wallet. The
+ * three closure calls are about the person, not a profile, so they carry
+ * no `X-Landlord-Profile-Id`.
  */
 export function useCloseAccount() {
   const apiClient = useApiClient();
-  const landlordProfileId = useLandlordProfileId();
   return useMutation({
     retry: false,
     mutationFn: async ({
       stepUpToken,
+      reason,
     }: CloseAccountInput): Promise<AccountClosure> => {
       const { data: closure } = await apiClient.POST(
         "/landlord/account/deletion",
         {
-          params: {
-            header: {
-              ...requireLandlordProfileHeader(landlordProfileId),
-              "X-Step-Up-Token": stepUpToken,
-            },
+          params: { header: { "X-Step-Up-Token": stepUpToken } },
+          body: {
+            confirmText: "DELETE",
+            ...(reason === null ? {} : { reason }),
           },
-          body: { confirmText: "DELETE", reason: "OTHER" },
         },
       );
       if (!closure) {
@@ -178,18 +190,72 @@ export function useCloseAccount() {
 }
 
 /**
+ * `GET /landlord/account/deletion`: the closure that waits on the account
+ * (`status: SCHEDULED` with `scheduledFor`), or `status: NONE`. Read once
+ * the person is signed in, so the countdown and "Keep my account" show on
+ * any phone they sign in on. Never kept across visits.
+ */
+export function useAccountClosure(isEnabled: boolean) {
+  const apiClient = useApiClient();
+  return useQuery({
+    queryKey: queryKeys.accountClosure(),
+    enabled: isEnabled,
+    staleTime: 0,
+    queryFn: async (): Promise<AccountClosure> => {
+      const { data: closure } = await apiClient.GET(
+        "/landlord/account/deletion",
+      );
+      if (!closure) {
+        throw new Error("The account closure answer was empty.");
+      }
+      return closure;
+    },
+  });
+}
+
+/** When a waiting closure takes effect; `null` when none waits. */
+export function scheduledClosureDate(
+  closure: AccountClosure | undefined,
+  sessionScheduledFor: string | null,
+): string | null {
+  if (closure !== undefined) {
+    return closure.status === "SCHEDULED" ? closure.scheduledFor : null;
+  }
+  return sessionScheduledFor;
+}
+
+/** Whether a closure waits on the account, with or without a known date. */
+export function isClosureWaiting(
+  closure: AccountClosure | undefined,
+  sessionScheduledFor: string | null,
+): boolean {
+  return closure !== undefined
+    ? closure.status === "SCHEDULED"
+    : sessionScheduledFor !== null;
+}
+
+/**
  * `DELETE /landlord/account/deletion`: "Keep my account" during the seven
- * days before a closure. `/auth/me` is read again afterwards, which clears
- * `user.deletionScheduledFor` and with it the sheet that offered this.
+ * days before a closure. The closure and `/auth/me` are read again
+ * afterwards, which clears the sheet that offered this. A closure that no
+ * longer waits (`404 NOT_FOUND`) is the same outcome: the account stays.
  */
 export function useCancelAccountClosure() {
   const apiClient = useApiClient();
-  const landlordProfileId = useLandlordProfileId();
+  const queryClient = useQueryClient();
   return useMutation({
     retry: false,
     mutationFn: async () => {
-      await apiClient.DELETE("/landlord/account/deletion", {
-        params: { header: requireLandlordProfileHeader(landlordProfileId) },
+      try {
+        await apiClient.DELETE("/landlord/account/deletion");
+      } catch (thrownValue) {
+        const error = toAppError(thrownValue);
+        if (error.status !== 404 && error.code !== "NOT_FOUND") {
+          throw error;
+        }
+      }
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.accountClosure(),
       });
       await reloadAccount(apiClient).catch(() => null);
     },

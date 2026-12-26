@@ -19,12 +19,13 @@ import type {
   UnitImportJob,
   UnitImportTemplate,
 } from "@/api/interfaces/unit-imports";
+import { fileNameOfContentDisposition } from "@/utils/functions/files";
 
 /**
- * The name the template is saved under (estate SYSTEM_DESIGN section 13).
- * The platform answers a CSV or a spreadsheet; the extension follows the
- * `Content-Type` of the answer (`Content-Disposition` is not readable
- * across origins).
+ * The name the template is saved under when the answer names none
+ * (estate SYSTEM_DESIGN section 13). The platform sends the name in
+ * `Content-Disposition`; without it the extension follows the
+ * `Content-Type` of the answer (a CSV or a spreadsheet).
  */
 const TEMPLATE_FILE_STEM = "gatepass-units-template";
 const PREVIEW_TEMPLATE_FILE_NAME = `${TEMPLATE_FILE_STEM}.csv`;
@@ -67,7 +68,10 @@ async function getUnitImportTemplateApi(): Promise<
       ...templateResponse,
       data: {
         file: templateResponse.data,
-        fileName: templateFileNameOf(templateResponse.data),
+        fileName:
+          fileNameOfContentDisposition(
+            String(templateResponse.headers["content-disposition"] ?? ""),
+          ) ?? templateFileNameOf(templateResponse.data),
       },
     };
   });

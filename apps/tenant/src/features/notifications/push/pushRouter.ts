@@ -31,6 +31,9 @@ export const PUSH_TYPES = [
   "PAYMENT_RECEIVED",
   "LEVY_PAID",
   "PAYMENT_FAILED",
+  "PAYMENT_MISMATCH",
+  "PAYMENT_REVERSED",
+  "PAYMENT_REFUNDED",
   "RENT_REMINDER",
   "RENT_LATE_REMINDER",
   "LEVY_BILLED",
@@ -174,6 +177,23 @@ const PUSH_TYPE_RULES: Record<PushType, PushTypeRule> = {
     link: withId("payments", "gatepass://payments"),
     effect: "none",
   },
+  // Money that arrived in the wrong amount: 38 or 39 by the intent.
+  PAYMENT_MISMATCH: {
+    channel: PUSH_CHANNELS.money,
+    link: withId("payments", "gatepass://payments"),
+    effect: "homeOnly",
+  },
+  // A payment taken back or refunded: its receipt, now marked so.
+  PAYMENT_REVERSED: {
+    channel: PUSH_CHANNELS.money,
+    link: withId("receipts", "gatepass://payments"),
+    effect: "homeOnly",
+  },
+  PAYMENT_REFUNDED: {
+    channel: PUSH_CHANNELS.money,
+    link: withId("receipts", "gatepass://payments"),
+    effect: "homeOnly",
+  },
   RENT_REMINDER: {
     channel: PUSH_CHANNELS.money,
     link: always("gatepass://pay/rent"),
@@ -310,6 +330,21 @@ const TARGET_ID_NAMES = [
   "disputeId",
 ] as const;
 
+/**
+ * Types whose `data` names more than one of those, and whose screen takes
+ * a particular one: a receipt opens by its reference (the data also
+ * carries `intentId`), a case by its id (the data also carries its
+ * `GP-CASE-…` reference).
+ */
+const TYPE_TARGET_ID_NAMES: Readonly<Record<string, readonly string[]>> = {
+  PAYMENT_RECEIVED: ["reference"],
+  LEVY_PAID: ["reference"],
+  PAYMENT_REVERSED: ["reference"],
+  PAYMENT_REFUNDED: ["reference"],
+  DISPUTE_RESOLVED: ["disputeId"],
+  DISPUTE_ESCALATED: ["disputeId"],
+};
+
 /** Reads the `data` of a notification; `null` when it carries no type. */
 export function readPushData(rawData: unknown): PushData | null {
   if (typeof rawData !== "object" || rawData === null) {
@@ -329,9 +364,9 @@ export function readPushData(rawData: unknown): PushData | null {
   }
   return {
     type,
-    id: TARGET_ID_NAMES.map((name) => values[name]).find(
-      (value) => value !== undefined && value !== "",
-    ),
+    id: [...(TYPE_TARGET_ID_NAMES[type] ?? []), ...TARGET_ID_NAMES]
+      .map((name) => values[name])
+      .find((value) => value !== undefined && value !== ""),
     deepLink: values.deepLink,
     tenancyId: values.tenancyId,
     values,

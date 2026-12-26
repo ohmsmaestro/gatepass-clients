@@ -7,7 +7,7 @@ export type DisputesRouteParameters = {
     caseReference: string;
     /** The corrected amount, or the landlord's record when disagreeing. */
     amountKobo: number;
-    /** `null`: the dispute does not carry the tenant's name. */
+    /** `null` when the case came without the tenant's name. */
     tenantFirstName: string | null;
   };
 };

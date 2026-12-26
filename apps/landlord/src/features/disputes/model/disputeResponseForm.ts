@@ -33,8 +33,10 @@ export const disputeResponseFormSchema = z
     if (formValues.response !== "CORRECT_RECORD") {
       return;
     }
+    // Zero is an answer: it withdraws an off-app record the tenant says
+    // was never paid, and agrees to no deductions at all.
     const correctedAmountKobo = parseNairaInput(formValues.correctedAmount);
-    if (correctedAmountKobo === null || correctedAmountKobo <= 0) {
+    if (correctedAmountKobo === null) {
       refinement.addIssue({
         code: "custom",
         path: ["correctedAmount"],
@@ -56,14 +58,26 @@ export const DISPUTE_RESPONSE_OPTIONS: readonly {
   { value: "DISAGREE", label: copy.s131.response.DISAGREE },
 ];
 
+/** The reasons that say no money changed hands at all. */
+const NOTHING_PAID_REASONS: readonly DisputeDetail["tenantSays"]["reason"][] = [
+  "NOT_PAID",
+  "NOT_RECEIVED",
+];
+
 /**
  * What the form opens with: "Correct my record", the corrected amount
- * pre-filled with what the tenant says (empty when they state none), no note.
+ * pre-filled with what the tenant says, no note. Without a stated amount
+ * the field is empty, except for an off-app record the tenant says was not
+ * paid or not received: correcting that record means ₦0 (it is withdrawn),
+ * which is what the platform would take were the amount left out.
  */
 export function disputeResponseDefaultValues(
   dispute: DisputeDetail,
 ): DisputeResponseFormValues {
   const tenantAmountKobo = dispute.tenantSays.amountKobo;
+  const saysNothingWasPaid =
+    dispute.subjectType === "OFF_APP_PAYMENT" &&
+    NOTHING_PAID_REASONS.includes(dispute.tenantSays.reason);
   return {
     response: "CORRECT_RECORD",
     correctedAmount:
@@ -71,7 +85,9 @@ export function disputeResponseDefaultValues(
         ? formatNairaInput(
             String(Math.round(tenantAmountKobo / KOBO_PER_NAIRA)),
           )
-        : "",
+        : saysNothingWasPaid
+          ? "0"
+          : "",
     note: "",
   };
 }

@@ -64,6 +64,12 @@ function meterErrorMessage(thrownValue: unknown, disco: Disco): string {
   if (appError.status === 409) {
     return copy.power.addMeter.duplicate;
   }
+  // The home already holds its five meters (`meterNumber`, issue
+  // `LIMIT_REACHED`): the platform's sentence says so.
+  const meterNumberMessage = appError.fieldMessage("meterNumber");
+  if (meterNumberMessage !== undefined) {
+    return meterNumberMessage;
+  }
   return generalErrorMessage(appError);
 }
 

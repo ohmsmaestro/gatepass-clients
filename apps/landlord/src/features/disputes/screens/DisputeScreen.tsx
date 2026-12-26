@@ -67,6 +67,7 @@ import {
   type DisputeDetail,
   captionedEvidence,
   disputeHeaderPill,
+  disputeNoteLabel,
   disputeOutcome,
   isAwaitingLandlord,
 } from "../model/disputeView";
@@ -392,7 +393,7 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
         name="note"
         render={({ field, fieldState }) => (
           <TextArea
-            label={`${copy.s131.noteToTenant} *`}
+            label={`${disputeNoteLabel(dispute)} *`}
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}

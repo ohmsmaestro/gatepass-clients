@@ -24,7 +24,7 @@ function getMonthlyReportApi({ month }: { month: string }) {
 
 /**
  * The two emailed reports: whether each is on and who receives it.
- * Estate manager only (`x-roles`).
+ * Any role reads them; only an estate manager saves (`x-roles`).
  */
 function getScheduledReportsApi() {
   if (IS_DESIGN_PREVIEW) {

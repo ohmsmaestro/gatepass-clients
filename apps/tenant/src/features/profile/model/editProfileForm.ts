@@ -55,7 +55,8 @@ export function editProfileDefaults(
 
 /**
  * Only what differs from the saved profile, as `PATCH /auth/me` takes it.
- * An emptied email is left out: the contract has no way to remove one.
+ * An emptied email is sent as `null`, which takes the address off the
+ * account; an email that was never set and stays empty is left out.
  */
 export function profileChangesFrom(
   formValues: EditProfileFormValues,
@@ -70,8 +71,8 @@ export function profileChangesFrom(
   if (formValues.lastName !== savedValues.lastName) {
     changes.lastName = formValues.lastName;
   }
-  if (formValues.email !== "" && formValues.email !== savedValues.email) {
-    changes.email = formValues.email;
+  if (formValues.email !== savedValues.email) {
+    changes.email = formValues.email === "" ? null : formValues.email;
   }
   if (
     formValues.guardDisplayName !== (user?.guardDisplayName ?? "") &&

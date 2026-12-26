@@ -36,6 +36,7 @@ import type { Receipt } from "../api/paymentsApi";
 import { useReceipt } from "../hooks/usePaymentHistory";
 import { useReceiptActions } from "../hooks/useReceiptActions";
 import {
+  isEstateBillReceipt,
   isOffAppReceipt,
   isVoidedReceipt,
   payeeLineOf,
@@ -73,13 +74,15 @@ export function ReceiptDetail() {
   }
 
   // A case is about the payment behind the receipt. A payment made
-  // outside the app has none (it is answered on 44), and a voided receipt
-  // has nothing left to report.
+  // outside the app has none (it is answered on 44), a voided receipt has
+  // nothing left to report, and a payment of estate bills is not the
+  // landlord's to answer (the platform refuses that report).
   const reportablePaymentId =
     receipt !== undefined &&
     receipt.dispute === undefined &&
     !isOffAppReceipt(receipt) &&
-    !isVoidedReceipt(receipt)
+    !isVoidedReceipt(receipt) &&
+    !isEstateBillReceipt(receipt)
       ? (receipt.paymentId ?? undefined)
       : undefined;
   const header = (

@@ -422,7 +422,7 @@ export interface paths {
         get: operations["authListConsents"];
         /**
          * Change consents
-         * @description Grants or withdraws consents. Terms and privacy cannot be withdrawn while the account is active. Screens: 11 · Create a password (CreatePassword.dc.html); 60 · Privacy & data (Privacy.dc.html); 106 · Create a password (LandlordPassword.dc.html).
+         * @description Grants or withdraws consents. Terms and privacy cannot be withdrawn while the account is active. A `version` that is no longer in force answers `422 VALIDATION_FAILED` with field `consents[i].version`, issue `OUTDATED` (see `AuthConsentChange.version`; a landlord sends the version of `LANDLORD_TERMS` with the `TERMS` consent). Screens: 11 · Create a password (CreatePassword.dc.html); 60 · Privacy & data (Privacy.dc.html); 106 · Create a password (LandlordPassword.dc.html).
          */
         put: operations["authUpdateConsents"];
         post?: never;
@@ -741,7 +741,7 @@ export interface paths {
         };
         /**
          * Minimum supported version and feature flags
-         * @description Minimum supported version and remote feature flags for a mobile or guard app build. A build below `minVersion` gets `426 APP_UPDATE_REQUIRED` on every call except `/public/**`. Certificate pins are not delivered here: they ship in the binary (section 13; D-60). Screens: 01 · Splash (Splash.dc.html); 67 · Set up gate phone (GuardActivate.dc.html).
+         * @description Minimum supported version and remote feature flags for a mobile or guard app build. A build below `minVersion` gets `426 APP_UPDATE_REQUIRED` with the store link in `error.details[0].updateUrl` on every call under `/tenant/**`, `/landlord/**` and `/guard/**` except `POST /guard/events/batch` (the response `AppUpdateRequired` of the shared components; `/public/**`, `/auth/**` and `/me/**` are never refused). Certificate pins are not delivered here: they ship in the binary (section 13; D-60). Screens: 01 · Splash (Splash.dc.html); 67 · Set up gate phone (GuardActivate.dc.html).
          */
         get: operations["publicGetAppConfig"];
         put?: never;
@@ -1061,7 +1061,7 @@ export interface paths {
         };
         /**
          * List escalated disputes
-         * @description Disputes that reached support (`ESCALATED`, `IN_REVIEW`). Screens: 43 · Report sent (DisputeSent.dc.html); 131 · Payment dispute (LandlordDispute.dc.html); 132 · Dispute resolved (DisputeResolved.dc.html).
+         * @description Disputes that reached support (`ESCALATED`, `IN_REVIEW`; left out, `status` lists those two), the case whose update is due first at the top. `q` searches the case reference, the tenant, the landlord and the receipt reference. Screens: 43 · Report sent (DisputeSent.dc.html); 131 · Payment dispute (LandlordDispute.dc.html); 132 · Dispute resolved (DisputeResolved.dc.html).
          */
         get: operations["opsListDisputes"];
         put?: never;
@@ -1083,7 +1083,7 @@ export interface paths {
         put?: never;
         /**
          * Take an escalated dispute
-         * @description Assigns the dispute to the calling agent (`ESCALATED` → `IN_REVIEW`). Screens: 43 · Report sent (DisputeSent.dc.html); 131 · Payment dispute (LandlordDispute.dc.html); 132 · Dispute resolved (DisputeResolved.dc.html).
+         * @description Assigns the dispute to the calling agent (`ESCALATED` → `IN_REVIEW`) and records support's first update. A case that support does not hold (neither `ESCALATED` nor `IN_REVIEW`) answers `409 DISPUTE_NOT_AWAITING_YOU`. Audited. Screens: 43 · Report sent (DisputeSent.dc.html); 131 · Payment dispute (LandlordDispute.dc.html); 132 · Dispute resolved (DisputeResolved.dc.html).
          */
         post: operations["opsTakeDispute"];
         delete?: never;
@@ -1103,7 +1103,7 @@ export interface paths {
         put?: never;
         /**
          * Decide an escalated dispute
-         * @description Decides `RECORD_CORRECTED` (with the corrected amount) or `RECORD_STANDS`; the dispute becomes `CLOSED`. Screens: 43 · Report sent (DisputeSent.dc.html); 131 · Payment dispute (LandlordDispute.dc.html); 132 · Dispute resolved (DisputeResolved.dc.html).
+         * @description Decides `RECORD_CORRECTED` (with the corrected amount) or `RECORD_STANDS`; the dispute becomes `RESOLVED` and closes (`CLOSED`) thirty days later. Both sides are told (`DISPUTE_RESOLVED`). What a correction does: an in-app payment is refunded whole to the tenant's wallet (there is no part refund, `correctedAmountKobo` is recorded only); an off-app payment counts with `correctedAmountKobo` (nothing, and it is withdrawn); the deductions of a tenancy end become one deduction of `correctedAmountKobo`, agreed. `RECORD_STANDS` leaves an in-app payment as it is and makes an off-app payment count as recorded. A case that support does not hold (`ESCALATED` or `IN_REVIEW`) answers `409 DISPUTE_NOT_AWAITING_YOU`. Audited. Screens: 43 · Report sent (DisputeSent.dc.html); 131 · Payment dispute (LandlordDispute.dc.html); 132 · Dispute resolved (DisputeResolved.dc.html).
          */
         post: operations["opsDecideDispute"];
         delete?: never;
@@ -1311,7 +1311,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a levy bill
-         * @description Correction with a reason, audited. The levy becomes `CANCELLED` and its open charges are cancelled. Screens: 192 · Levies & payments (WebLevies.dc.html).
+         * @description Correction with a reason, audited. The levy becomes `CANCELLED` and its open charges are cancelled. The reason is read from the `X-Ops-Reason` header, as on the other `/ops/**` changes; a caller that sends no header may still send it as the body's `reason`. Neither: `422 VALIDATION_FAILED` on `reason`. Screens: 192 · Levies & payments (WebLevies.dc.html).
          */
         post: operations["opsCancelLevy"];
         delete?: never;
@@ -1331,9 +1331,29 @@ export interface paths {
         put?: never;
         /**
          * Refund a payment
-         * @description Correction with a reason, audited. Moves money, so `Idempotency-Key` is required (section 3). Screens: 192 · Levies & payments (WebLevies.dc.html).
+         * @description Correction with a reason, audited. Moves money, so `Idempotency-Key` is required (section 3). The reason is read from the `X-Ops-Reason` header, as on the other `/ops/**` changes; a caller that sends no header may still send it as the body's `reason`. Neither: `422 VALIDATION_FAILED` on `reason`. Only the whole payment can be refunded: `amountKobo`, when sent, must be the payment's amount. Screens: 192 · Levies & payments (WebLevies.dc.html).
          */
         post: operations["opsRefundPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/reconciliation/differences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the nightly ledger reconciliation found different
+         * @description The differences stored by the job `payments-reconciliation` (02:30 Lagos time), newest run first. Kinds: `LEDGER_IMBALANCE` (debits less credits over the whole ledger, `actualKobo`; expected 0), `UNBALANCED_JOURNALS` (`actualKobo` is the number of journals whose entries do not balance), `WALLET_BALANCE` (a wallet's stored balance, `actualKobo`, was not the sum of its movements, `expectedKobo`; the job corrected it and wrote an audit record, `repaired: true`) and `WALLET_LEDGER` (a wallet that changed in the last two days, `actualKobo`, against its ledger account, `expectedKobo`; listed only). `reference` is `ledger` or `wallet:<userId>`. An empty list means the books agree. The provider statement is not compared yet.
+         */
+        get: operations["opsListReconciliationDifferences"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1691,7 +1711,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The account deletion that is waiting
+         * @description The caller's scheduled deletion (`status: SCHEDULED` with `scheduledFor`, seven days after the request), so that the app can show the countdown and the cancel button after the person signs in again. Nothing waiting: `200` with `status: NONE`, never `404`. The call is about the person, not a home: `X-Tenancy-Id` is not read.
+         *
+         *     Auth: User.
+         *
+         *     Screens: 62 · Delete account (DeleteAccount.dc.html); 63 · Account deleted (AccountDeleted.dc.html).
+         */
+        get: operations["tenantGetAccountDeletion"];
         put?: never;
         /**
          * Request account deletion
@@ -1755,7 +1783,9 @@ export interface paths {
         };
         /**
          * Home aggregate
-         * @description `rent` is sent to the tenant only. A household member without the Passes permission gets `stats.activePasses: 0` and an empty `expectedToday`. `expectedToday` lists the live passes whose window touches today (Africa/Lagos), soonest first, paused ones left out; `at` is the pass's `validFrom`.
+         * @description `rent` is sent to the tenant only. A household member without the Passes permission gets `stats.activePasses: 0` and an empty `expectedToday`. `expectedToday` lists the live passes whose window touches today (Africa/Lagos), soonest first, paused ones left out; `at` is the pass's `validFrom`. `rent.periodStartsOn` and `rent.periodEndsOn` are those of the rent period in force today (the bill whose period holds today), not of the first period of the tenancy. `power` is an estimate from the home's latest token (its units less an ordinary home's daily use since it was delivered); it is left out until the home has had a token.
+         *
+         *     Every operation under `/tenant/**` can answer `426 APP_UPDATE_REQUIRED` (listed here once, see the response) and reads the correlation header `X-Trace-Id`.
          *
          *     Auth: Resident.
          *
@@ -2813,7 +2843,9 @@ export interface paths {
         put?: never;
         /**
          * Report a problem
-         * @description Auth: Tenant.
+         * @description Opens a case about a payment (`subjectType: PAYMENT`, `subjectId` = the `paymentId` of a payment-history item or of a receipt), a payment the landlord recorded off the app (`OFF_APP_PAYMENT`, `subjectId` = its `offAppPaymentId`; rejecting it with `POST /tenant/off-app-payments/{id}/reject` opens the same case) or the deductions of a tenancy end (`DEDUCTIONS`, `subjectId` = the tenancy id; same as `POST /tenant/tenancy/end/deductions/dispute`). Only the tenant of the home reports, not a household member. A payment of an estate bill cannot be reported here: `422 VALIDATION_FAILED` with `details: [{ field: subjectId, issue: ESTATE_BILL }]`. One open case per subject: a second report answers `409 DISPUTE_ALREADY_OPEN` with the open case. Accepts `Idempotency-Key`: a repeat with the same key answers the first case. While the case is open the bill carries the flag, rent reminders about it pause and the tenant's account cannot be deleted (`OPEN_DISPUTE` blocker).
+         *
+         *     Auth: Tenant.
          *
          *     Screens: 41 · Receipt (ReceiptDetail.dc.html); 42 · Report a problem (Dispute.dc.html); 43 · Report sent (DisputeSent.dc.html).
          */
@@ -2859,7 +2891,7 @@ export interface paths {
         put?: never;
         /**
          * Withdraw a dispute case
-         * @description List cases / follow / withdraw.
+         * @description The tenant takes the report back while it waits for the landlord (status `WAITING_FOR_LANDLORD`): the case becomes `RESOLVED` with `resolution: WITHDRAWN`, the flag comes off the bill and reminders resume. An off-app payment whose rejection is withdrawn goes back to `AWAITING_TENANT`, to be confirmed or rejected again. A case that support holds (`ESCALATED`, `IN_REVIEW`) or that has ended answers `409 DISPUTE_NOT_AWAITING_YOU`; a case with support is taken back in the support chat.
          *
          *     Auth: Tenant.
          *
@@ -3006,6 +3038,8 @@ export interface paths {
          * @description Buy power · Idem · +PIN for wallet.
          *
          *     Errors as `POST /tenant/payments`, plus the vending codes.
+         *
+         *     All three methods are offered for power. `USSD` needs `ussdBankCode` (a bank of `GET /tenant/banks` that offers USSD), as for `POST /tenant/payments`; without it: `422 VALIDATION_FAILED` on `ussdBankCode`. The answer carries the purchase (`AWAITING_PAYMENT`) and the payment intent (`purpose: POWER`) to pay; a wallet purchase is paid at once. Once the money is in, the token is asked for: `VENDING`, then `DELIVERED` with `token`, or `RETRYING` while the distribution company does not answer (`attempt` of `maxAttempts`, by default 5 attempts over about four minutes), and `REFUNDED` to the wallet, fee included, when no token came. Follow it with `GET /tenant/power/purchases/{id}` or the realtime event `power.updated`. The same `Idempotency-Key` answers the first purchase.
          *
          *     Auth: Resident[BUY_POWER].
          *
@@ -3481,11 +3515,19 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The account closure that is waiting
+         * @description The caller's scheduled closure (`status: SCHEDULED` with `scheduledFor`, seven days after the request), so that the app can show the countdown and the cancel button after the person signs in again. Nothing waiting: `200` with `status: NONE`, never `404`. `X-Landlord-Profile-Id` is not read.
+         *
+         *     Auth: User.
+         *
+         *     Screens: 62 · Delete account (DeleteAccount.dc.html); 63 · Account deleted (AccountDeleted.dc.html)
+         */
+        get: operations["landlordGetAccountDeletion"];
         put?: never;
         /**
          * Request account closure
-         * @description Requests closure of the landlord account. Needs a step-up token with purpose `ACCOUNT_DELETION`. Blocked while tenancies are active (`DELETION_BLOCKED`, `details.blockers`).
+         * @description Requests closure of the landlord account. Needs a step-up token with purpose `ACCOUNT_DELETION`. Blocked while tenancies are active, while a payout is still on its way or while a payment report is open (`DELETION_BLOCKED`, `details.blockers` with codes `ACTIVE_TENANCIES`, `UNPAID_SETTLEMENT`, `OPEN_DISPUTE`). `reason` is optional (left out it is recorded as `OTHER`). The closure is scheduled for seven days later and every session ends; the person can sign in again and cancel. The landlord's memberships (the landlord profile and its properties) stay as they are during those seven days and are removed when the account is erased, so `GET /auth/me` still lists them after signing in again. The three closure calls are about the person, not a profile: `X-Landlord-Profile-Id` is not read and may be left out.
          *
          *     Auth: User +PIN (`ACCOUNT_DELETION`) on POST.
          *
@@ -3494,7 +3536,7 @@ export interface paths {
         post: operations["landlordRequestAccountDeletion"];
         /**
          * Cancel account closure
-         * @description Cancels a pending closure request.
+         * @description Cancels a pending closure request: the account is back as it was, with its landlord profile and properties. Works without `X-Landlord-Profile-Id` (the header is not read). Nothing waiting: `404 NOT_FOUND`.
          *
          *     Auth: User +PIN (`ACCOUNT_DELETION`) on POST.
          *
@@ -3667,7 +3709,7 @@ export interface paths {
         };
         /**
          * Dashboard aggregate
-         * @description Collection for the cycle, unit counts, next payout, items that need the landlord and units due this cycle (item shapes in section 7.4.1).
+         * @description Collection for the cycle, unit counts, next payout, items that need the landlord and units due this cycle (item shapes in section 7.4.1). `needsYou` leads with the payment reports that wait for the landlord's answer (`type: DISPUTE`, with `daysLeft`); a case is announced as `dispute.updated` `{disputeId, reference, status}` on `/topic/landlords/{profileId}` (schema `LandlordDisputeUpdatedMessage`). Every operation under `/landlord/**` can answer `426 APP_UPDATE_REQUIRED` (listed here once, see the response) and reads the correlation header `X-Trace-Id`.
          *
          *     Auth: Landlord / Caretaker (without `SEE_LEDGER` the answer carries no amounts: `moneyVisible` is false).
          *
@@ -4325,7 +4367,7 @@ export interface paths {
         put?: never;
         /**
          * Respond to a dispute
-         * @description Corrects the record or disagrees (which escalates to support).
+         * @description Corrects the record or disagrees (which escalates to support). Only the owner answers, not a caretaker. `CORRECT_RECORD` takes `correctedAmountKobo` for an off-app payment or deductions (0 withdraws an off-app payment). Left out, the amount the tenant stated is used, or 0 for an off-app payment the tenant says was not paid or not received; with neither: `422 VALIDATION_FAILED` on `correctedAmountKobo`, issue `REQUIRED`. The case is then `RESOLVED` with `resolution: RECORD_CORRECTED`: an off-app payment counts with the corrected amount, the deductions become one agreed deduction of that amount, and an in-app payment is refunded whole to the tenant's wallet (there is no part refund). `DISAGREE` makes the case `ESCALATED`: support answers within two working days. The answer is the case as `GET /landlord/disputes/{id}` shows it. A case that no longer waits for the landlord answers `409 DISPUTE_NOT_AWAITING_YOU`.
          *
          *     Auth: Landlord.
          *
@@ -4741,7 +4783,7 @@ export interface paths {
         put?: never;
         /**
          * Guard signs in, or upgrades an offline sign-in
-         * @description Send `guardId` with `pin`, or with `offlineAssertion` when the guard signed in offline and signal has returned (no PIN is asked again). The assertion is accepted once per `deviceSeq`, with `verifiedAt` at most 24 h old, and only while the guard is still `ACTIVE` and has not had a PIN reset since `verifiedAt`. `GUARD_PIN_INVALID` carries `details.triesLeft`; `DEVICE_LOCKED` carries `details: [{ lockedUntil, retryAfterSeconds }]` like the other lock errors (`lockedUntil` is a Timestamp; the lock is on the phone, not the guard) with a `Retry-After` header in seconds. Screens: 71 · Enter PIN (GuardLoginPin.dc.html); 72 · Device locked (GuardLocked.dc.html).
+         * @description Send `guardId` with `pin`, or with `offlineAssertion` when the guard signed in offline and signal has returned (no PIN is asked again). The assertion is accepted once per `deviceSeq`, with `verifiedAt` at most 24 h old, and only while the guard is still `ACTIVE` and has not had a PIN reset since `verifiedAt`. `GUARD_PIN_INVALID` carries `details.triesLeft`; `DEVICE_LOCKED` carries `details: [{ lockedUntil, retryAfterSeconds }]` like the other lock errors (`lockedUntil` is a Timestamp; the lock is on the phone, not the guard) with a `Retry-After` header in seconds. The lock is also sent to the phone as `device.locked` on `/topic/gate-devices/{deviceId}` with the payload `{ lockedUntil, level }` (schema `GuardDeviceLockedMessage`), so a phone that was restarted still shows the locked screen. A new sign-in on the phone ends the session that was open on it (end reason `REPLACED`). A guard whose PIN is reset or who is removed is signed out on every phone at once: the phone hears `guard.signed_out` (topic and data push) with `{ guardId, reason }`, reason `PIN_RESET` or `GUARD_REMOVED` (schema `GuardSignedOutMessage`), drops the guard token and shows the sign-in screen; the guard token is refused from then on. `426 APP_UPDATE_REQUIRED` (see the response) can answer every operation under `/guard/**` except `POST /guard/events/batch`, which an outdated app may still call so that no gate event is lost. The app sends the correlation header `X-Trace-Id` on every call. Screens: 71 · Enter PIN (GuardLoginPin.dc.html); 72 · Device locked (GuardLocked.dc.html).
          */
         post: operations["guardCreateSession"];
         delete?: never;
@@ -4921,7 +4963,7 @@ export interface paths {
         put?: never;
         /**
          * Upload queued gate events
-         * @description Sections 9.5 and 9.8. Up to 100 events, oldest `deviceSeq` first (a check-out is never sent before its check-in). The batch is signed with the gate device key: `X-Device-Signature` over the exact raw request body bytes. The whole batch is rejected when the device is not `ACTIVE` (`401 DEVICE_REVOKED`) or the signature is missing or fails (`403 ACCESS_DENIED` with `details: [{ field: "X-Device-Signature", issue: "DEVICE_SIGNATURE_INVALID" }]`); otherwise each event gets its own result. A rejected event carries `code` (`VALIDATION_FAILED`, `VISIT_ID_CONFLICT`, `PASS_NOT_FOUND`) and `details: [{ field, issue }]` and is not stored, so it can be corrected and sent again under the same `eventId`. A check-out whose check-in has not arrived is accepted and matched when the check-in comes. `eventId` is the server's primary key, so a retry returns `DUPLICATE` with the original result. A missing required payload field rejects that event only; unknown payload fields are ignored. As built, a batch sent with a revoked token is refused whole with `401 DEVICE_REVOKED` and nothing is kept; quarantine for the security lead is not built yet. Screens: 75 · Pass valid (GuardResult.dc.html); 77 · Entry denied (GuardDeny.dc.html); 78 · Delivery pass (GuardDelivery.dc.html); 79 · Staff pass (GuardStaffResult.dc.html); 80 · Event pass (GuardEvent.dc.html); 83 · Checked in (GuardCheckedIn.dc.html); 87 · Visitor turned away (GuardWalkInDeclined.dc.html); 89 · Check out (GuardCheckOut.dc.html); 94 · Offline sync (GuardSync.dc.html).
+         * @description Sections 9.5 and 9.8. Up to 100 events, oldest `deviceSeq` first (a check-out is never sent before its check-in). The batch is signed with the gate device key: `X-Device-Signature` over the exact raw request body bytes. The whole batch is rejected when the device is not `ACTIVE` (`401 DEVICE_REVOKED`) or the signature is missing or fails (`403 ACCESS_DENIED` with `details: [{ field: "X-Device-Signature", issue: "DEVICE_SIGNATURE_INVALID" }]`); otherwise each event gets its own result. A rejected event carries `code` (`VALIDATION_FAILED`, `VISIT_ID_CONFLICT`, `PASS_NOT_FOUND`) and `details: [{ field, issue }]` and is not stored, so it can be corrected and sent again under the same `eventId`. A check-out whose check-in has not arrived is accepted and matched when the check-in comes. `eventId` is the server's primary key, so a retry returns `DUPLICATE` with the original result. A missing required payload field rejects that event only; unknown payload fields are ignored. As built, a batch sent with a revoked token is refused whole with `401 DEVICE_REVOKED` and nothing is kept; quarantine for the security lead is not built yet. This operation is never answered `426 APP_UPDATE_REQUIRED`: an app below the supported version still uploads its queue. Screens: 75 · Pass valid (GuardResult.dc.html); 77 · Entry denied (GuardDeny.dc.html); 78 · Delivery pass (GuardDelivery.dc.html); 79 · Staff pass (GuardStaffResult.dc.html); 80 · Event pass (GuardEvent.dc.html); 83 · Checked in (GuardCheckedIn.dc.html); 87 · Visitor turned away (GuardWalkInDeclined.dc.html); 89 · Check out (GuardCheckOut.dc.html); 94 · Offline sync (GuardSync.dc.html).
          */
         post: operations["guardUploadEvents"];
         delete?: never;
@@ -5507,7 +5549,9 @@ export interface paths {
         };
         /**
          * Global search across people, houses, plates and pass codes
-         * @description Auth: Console (sections filtered by area).
+         * @description Every console call reads the correlation header `X-Trace-Id` (see the parameter): the console sends one per request and the answer carries it back in the `X-Trace-Id` response header and in `error.traceId`.
+         *
+         *     Auth: Console (sections filtered by area).
          *
          *     Screens: 162 · Global search over the overview (WebSearch.dc.html).
          */
@@ -5577,7 +5621,7 @@ export interface paths {
         put?: never;
         /**
          * Start an export
-         * @description Auth: Console (the role must hold the area of the data being exported; see ExportKind). As built (M6): MONTHLY_REPORT, DAY_REPORT, GATE_ACTIVITY, RESIDENTS and AUDIT_LOG are made in PDF, CSV and XLSX. LEVY_LINES and ESTATE_STATEMENT are answered 422 VALIDATION_FAILED (field `kind`, issue KIND_NOT_AVAILABLE) until billing provides them. A filter that cannot be read is 422 on `params.<name>`. Every request is written to the activity log.
+         * @description Auth: Console (the role must hold the area of the data being exported; see ExportKind). Every kind is made in PDF, CSV and XLSX. LEVY_LINES is the lines of one levy as the levy screen lists them: `params` `{levyId, tab, streetId, q}`, `levyId` required (left out: 422 on `params.levyId`, issue REQUIRED), the others as the query parameters of `GET /estate/levies/{id}/lines`. ESTATE_STATEMENT is the payments made to the estate: `params` `{month, levyId, q}`, all optional (`month` as `YYYY-MM`), as the payments list filters them. A filter that cannot be read is 422 on `params.<name>`. Every request is written to the activity log.
          *
          *     Screens: 160 · Good afternoon, Funmi — Overview dashboard (WebOverview.dc.html); 164 · Gate activity (WebGateActivity.dc.html); 189 · Residents (WebResidents.dc.html); 192 · Levies & payments (WebLevies.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 198 · Reports (WebReports.dc.html); 206 · Settings — Activity log (WebAuditLog.dc.html).
          */
@@ -7075,7 +7119,7 @@ export interface paths {
         };
         /**
          * Monthly report data
-         * @description Auth: Console[GATES] or Console[MONEY] (sections by area; the Estate manager sees all).
+         * @description Auth: Console[GATES] or Console[MONEY] (sections by area; the Estate manager sees all). The gate sections are sent to a role that holds GATES and `collection` to a role that holds MONEY; a section the role does not hold is left out.
          *
          *     Screens: 198 · Reports (WebReports.dc.html).
          */
@@ -7097,14 +7141,18 @@ export interface paths {
         };
         /**
          * Scheduled report switches
-         * @description Auth: Console[SETTINGS].
+         * @description Read by every console role, so that the Reports screen can show which reports are sent; only the Estate manager changes them (PUT).
+         *
+         *     Auth: Console (all four roles).
          *
          *     Screens: 198 · Reports (WebReports.dc.html).
          */
         get: operations["estateGetScheduledReports"];
         /**
          * Replace the scheduled report switches
-         * @description Auth: Console[SETTINGS].
+         * @description Estate manager only; the other roles read the switches with GET and get `403 ACCESS_DENIED` here.
+         *
+         *     Auth: Console[SETTINGS].
          *
          *     Screens: 198 · Reports (WebReports.dc.html).
          */
@@ -8025,7 +8073,7 @@ export interface components {
             pendingConsents: components["schemas"]["AuthConsentType"][];
         };
         /**
-         * @description Partial update. Landlord names are locked after the identity check (`PROFILE_FIELD_LOCKED`).
+         * @description Partial update. Landlord names are locked after the identity check (`PROFILE_FIELD_LOCKED`). A field left out is kept; `email` is the one field that can be cleared, by sending it as `null`.
          * @example {
          *       "email": "adaeze.obi@example.com",
          *       "guardDisplayName": "Adaeze O."
@@ -8034,8 +8082,11 @@ export interface components {
         AuthUpdateMeRequest: {
             firstName?: string;
             lastName?: string;
-            /** Format: email */
-            email?: string;
+            /**
+             * Format: email
+             * @description An address sets or replaces the email; an explicit `null` takes the address off the account (the answer then carries `email: null`). Left out, the email is kept.
+             */
+            email?: string | null;
             guardDisplayName?: string;
             photoFileId?: components["schemas"]["Id"];
         };
@@ -8048,12 +8099,48 @@ export interface components {
             newPhone: components["schemas"]["Phone"];
         };
         /**
+         * @description Payload of the realtime message `notification.created` on the person's own queue: the inbox row (the same fields as a row of the app's notification list) with the app whose inbox it belongs to. A person who uses more than one client gets every row on the queue; each client keeps the rows whose `app` is its own. `estateId` is there for a console row only; the console's event stream forwards the `CONSOLE` rows of the estate it was opened for.
          * @example {
-         *       "challengeId": "01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e06"
+         *       "id": "0193f2a0-7c1e-7a3b-9d4e-0000000000a1",
+         *       "type": "PAYMENT_RECEIVED",
+         *       "category": "MONEY",
+         *       "title": "Payment received",
+         *       "body": "Your rent payment of ₦1,800,000 was received.",
+         *       "data": {
+         *         "reference": "GP-RNT-8K4Q2M"
+         *       },
+         *       "readAt": null,
+         *       "createdAt": "2026-12-24T13:14:00Z",
+         *       "app": "TENANT"
+         *     }
+         */
+        AuthNotificationCreatedMessage: {
+            id: components["schemas"]["Id"];
+            /** @description Notification catalogue code. */
+            type: string;
+            /** @enum {string} */
+            category: "GATE" | "MONEY" | "SECURITY" | "PEOPLE" | "SYSTEM";
+            title: string;
+            body: string;
+            data: {
+                [key: string]: unknown;
+            };
+            readAt: components["schemas"]["Timestamp"] | null;
+            createdAt: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            app: "TENANT" | "LANDLORD" | "CONSOLE" | "GUARD";
+            estateId?: components["schemas"]["Id"];
+        };
+        /**
+         * @example {
+         *       "challengeId": "01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e06",
+         *       "resendAt": "2026-12-24T13:15:00Z"
          *     }
          */
         AuthPhoneChangeResponse: {
             challengeId: components["schemas"]["Id"];
+            /** @description When the code may be sent again (`POST /auth/otp/resend` with this `challengeId`); the app counts down to it. */
+            resendAt?: components["schemas"]["Timestamp"];
         };
         /**
          * @example {
@@ -8217,7 +8304,7 @@ export interface components {
         AuthConsentChange: {
             type: components["schemas"]["AuthConsentType"];
             granted: boolean;
-            /** @description The version of the legal document the person read (`TERMS`, `PRIVACY`), as `GET /auth/legal/{type}` returned it. Optional. When sent it must be the version in force, otherwise `422` with field `version`, issue `OUTDATED`. Ignored for consents that accept no document. */
+            /** @description The version of the legal document the person read (`TERMS`, `PRIVACY`), as `GET /auth/legal/{type}` returned it. Optional. When sent it must be the version in force, otherwise `422 VALIDATION_FAILED` with `details: [{ field: "consents[i].version", issue: OUTDATED, message }]`, where `i` is the position of the entry in the array sent (from 0; the same path for the `consents` array of sign-up and for the bare array of `PUT /auth/consents`). The `TERMS` consent is checked per app: it accepts the version in force of the resident terms (`TERMS`), of the landlord terms (`LANDLORD_TERMS`) or of the estate terms (`ESTATE_TERMS`), whichever document `GET /auth/legal/{type}` gave the person; all three are recorded as the `TERMS` consent. `PRIVACY` accepts the version in force of the privacy notice. Ignored for consents that accept no document. */
             version?: string;
         };
         /**
@@ -8920,6 +9007,10 @@ export interface components {
             by: "TENANT" | "LANDLORD" | "SUPPORT";
             file?: components["schemas"]["FileRef"];
             note?: string | null;
+            /** @description The file once more, flat; left out for a note. */
+            fileId?: components["schemas"]["Id"];
+            /** @description Short-lived link to the file; left out for a note. */
+            url?: string;
         };
         /**
          * @description Dispute as staff see it (data model 5.13). Assumption: response shape derived from `dsp_dispute` and `dsp_evidence`.
@@ -8975,6 +9066,18 @@ export interface components {
             resolvedAt?: components["schemas"]["Timestamp"] | null;
             supportAgentId?: components["schemas"]["Id"] | null;
             nextUpdateBy?: components["schemas"]["Timestamp"] | null;
+            tenantName?: string | null;
+            landlordName?: string | null;
+            unitLabel?: string | null;
+            /** @description What the landlord's record is called ("Rent · House 12"). */
+            recordLabel?: string;
+            /** @description The amount of the landlord's record when the case was opened. */
+            recordAmountKobo?: components["schemas"]["Kobo"];
+            /** @description What the tenant says the amount was; null when they did not say. */
+            tenantAmountKobo?: components["schemas"]["Kobo"] | null;
+            /** @description Two working days after the escalation (public holidays skipped) - support's first update is due. */
+            supportDueBy?: components["schemas"]["Timestamp"] | null;
+            firstSupportUpdateAt?: components["schemas"]["Timestamp"] | null;
             evidence: components["schemas"]["OpsDisputeEvidence"][];
         };
         /**
@@ -9383,11 +9486,52 @@ export interface components {
         };
         /**
          * @example {
+         *       "id": "01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e77",
+         *       "runAt": "2026-12-27T01:30:00Z",
+         *       "kind": "WALLET_BALANCE",
+         *       "reference": "wallet:01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e01",
+         *       "expectedKobo": 250000,
+         *       "actualKobo": 200000,
+         *       "repaired": true
+         *     }
+         */
+        OpsReconciliationDifference: {
+            id: components["schemas"]["Id"];
+            runAt: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            kind: "LEDGER_IMBALANCE" | "UNBALANCED_JOURNALS" | "WALLET_BALANCE" | "WALLET_LEDGER";
+            /** @description `ledger`, or `wallet:<userId>` for a wallet. */
+            reference: string;
+            /** Format: int64 */
+            expectedKobo: number;
+            /**
+             * Format: int64
+             * @description Signed. For `UNBALANCED_JOURNALS` a number of journals, not money.
+             */
+            actualKobo: number;
+            /** @description True when the job corrected the stored value. */
+            repaired: boolean;
+        };
+        /**
+         * @example {
+         *       "items": [],
+         *       "page": 1,
+         *       "size": 25,
+         *       "total": 0
+         *     }
+         */
+        OpsReconciliationDifferenceListResponse: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["OpsReconciliationDifference"][];
+        };
+        /**
+         * @description The body may be left out when the reason travels in `X-Ops-Reason`.
+         * @example {
          *       "reason": "Billed twice by mistake; the estate asked us to cancel the duplicate."
          *     }
          */
         OpsLevyCancelRequest: {
-            reason: string;
+            /** @description Used only when the `X-Ops-Reason` header is absent. */
+            reason?: string;
         };
         /**
          * @description Assumption: a summary of the cancelled `bil_levy`.
@@ -9412,13 +9556,15 @@ export interface components {
             reason?: string;
         };
         /**
+         * @description The body may be left out when the reason travels in `X-Ops-Reason`.
          * @example {
          *       "reason": "Paid twice for the same levy line.",
          *       "amountKobo": 1500000
          *     }
          */
         OpsPaymentRefundRequest: {
-            reason: string;
+            /** @description Used only when the `X-Ops-Reason` header is absent. */
+            reason?: string;
             /** @description Assumption: omit to refund the whole payment. */
             amountKobo?: components["schemas"]["Kobo"];
         };
@@ -9534,7 +9680,7 @@ export interface components {
          * @description Stable code clients switch on. Source: docs/00-platform-backend/ARCHITECTURE.md section 4.1.
          * @enum {string}
          */
-        ErrorCode: "VALIDATION_FAILED" | "AUTH_REQUIRED" | "AUTH_TOKEN_EXPIRED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_ACCOUNT_LOCKED" | "AUTH_REFRESH_INVALID" | "AUTH_REFRESH_REUSED" | "STEP_UP_REQUIRED" | "CSRF_INVALID" | "APP_UPDATE_REQUIRED" | "ESTATE_SUSPENDED" | "CAPTCHA_FAILED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OTP_RESEND_TOO_SOON" | "PIN_INVALID" | "PIN_LOCKED" | "PIN_WEAK" | "PASSWORD_POLICY" | "PASSWORD_REUSED" | "RESET_TOKEN_INVALID" | "LINK_EXPIRED" | "LINK_USED" | "ACCESS_DENIED" | "NOT_FOUND" | "CONFLICT_STALE_VERSION" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_KEY_REUSED" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "PHONE_IN_USE" | "PHONE_CHANGE_NOT_ALLOWED" | "PROFILE_FIELD_LOCKED" | "CONSENT_REQUIRED" | "NAME_REQUIRED" | "INVITE_NOT_FOUND" | "INVITE_EXPIRED" | "INVITE_PHONE_MISMATCH" | "INVITE_ALREADY_WAITING" | "INVITE_NOT_RESENDABLE" | "ESTATE_REQUEST_DUPLICATE" | "GATE_NAME_TAKEN" | "GATE_CLOSED" | "RULE_LOCKED" | "PREFERENCE_LOCKED" | "TEAM_EMAIL_IN_USE" | "CANNOT_CHANGE_OWN_ROLE" | "LAST_ESTATE_MANAGER" | "UNIT_LABEL_TAKEN" | "UNIT_HAS_LANDLORD" | "UNIT_NOT_ASSIGNED_TO_YOU" | "UNIT_OCCUPIED" | "UNIT_TERMS_LOCKED" | "IMPORT_FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "IMPORT_NOT_CHECKED" | "KYC_REQUIRED" | "KYC_MISMATCH" | "KYC_ATTEMPTS_EXCEEDED" | "KYC_PROVIDER_UNAVAILABLE" | "HOUSEHOLD_LIMIT" | "PHONE_ALREADY_MEMBER" | "CARETAKER_IS_TENANT_OF_UNIT" | "CARETAKER_TERMS_FIXED" | "ACCESS_PAUSED" | "ACCESS_ALREADY_PAUSED" | "TENANCY_NOT_ACTIVE" | "TENANCY_ALREADY_CONFIRMED" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_EXPIRED" | "PROPOSAL_ALREADY_OPEN" | "DEDUCTIONS_EXCEED_DEPOSIT" | "DEDUCTIONS_ALREADY_AGREED" | "PASS_LIMIT_DURATION" | "PASS_EVENT_LIMIT_EXCEEDED" | "PASS_STAFF_NOT_ALLOWED" | "PASS_NOT_EDITABLE" | "PASS_UNDO_WINDOW_PASSED" | "PASS_SIGNATURE_INVALID" | "PASS_CODE_NOT_RESERVED" | "PASS_NOT_FOUND" | "ENROL_CODE_INVALID" | "ENROL_CODE_EXPIRED" | "ENROL_CODE_USED" | "DEVICE_REVOKED" | "DEVICE_LOCKED" | "GUARD_PIN_INVALID" | "GUARD_PIN_RESET_REQUIRED" | "GUARD_CODE_INVALID" | "GUARD_CODE_EXPIRED" | "GUARD_PHONE_IN_USE" | "GUARD_ON_SHIFT" | "OFFLINE_ASSERTION_INVALID" | "SYNC_CURSOR_EXPIRED" | "EVENTS_PENDING_UPLOAD" | "VISIT_ID_CONFLICT" | "WALKIN_ALREADY_DECIDED" | "WALKIN_EXPIRED" | "WALKIN_NOT_APPROVED" | "WALKIN_PHOTO_REQUIRED" | "WALKIN_ID_REQUIRED" | "CALL_BRIDGE_UNAVAILABLE" | "WATCHLIST_NEEDS_IDENTIFIER" | "ROSTER_CONSECUTIVE_HOURS" | "ROSTER_OVERLAP" | "ROSTER_NOTHING_TO_PUBLISH" | "INCIDENT_ALREADY_CLOSED" | "UNDO_WINDOW_PASSED" | "CHARGE_NOT_PAYABLE" | "CHARGE_UNDER_DISPUTE" | "OFFAPP_EXCEEDS_BALANCE" | "OFFAPP_ALREADY_ANSWERED" | "REMINDER_PAUSED" | "LEVY_DUE_DATE_PAST" | "LEVY_NO_UNITS" | "LEVY_COMPLETE" | "SETTLEMENT_ACCOUNT_REQUIRED" | "WALLET_INSUFFICIENT" | "PAYMENT_METHOD_UNAVAILABLE" | "PAYMENT_NOT_CANCELLABLE" | "PAYMENTS_PROVIDER_UNAVAILABLE" | "ACCOUNT_NOT_FOUND" | "ACCOUNT_NAME_MISMATCH" | "REFUND_ACCOUNT_NAME_MISMATCH" | "METER_NOT_FOUND" | "POWER_AMOUNT_OUT_OF_RANGE" | "VENDING_UNAVAILABLE" | "DISPUTE_ALREADY_OPEN" | "DISPUTE_NOT_AWAITING_YOU" | "ANNOUNCEMENT_NO_AUDIENCE" | "ANNOUNCEMENT_ALREADY_SENT" | "EXPORT_ALREADY_REQUESTED" | "EXPORT_TOO_LARGE" | "DELETION_BLOCKED" | "FILE_TOO_LARGE" | "FILE_TYPE_NOT_ALLOWED" | "PROPERTY_PHOTO_LIMIT" | "RECEIPT_NOT_FOUND" | "EXPORT_FAILED" | "TRAINING_ALREADY_REQUESTED" | "METHOD_NOT_ALLOWED" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_FAILED" | "AUTH_REQUIRED" | "AUTH_TOKEN_EXPIRED" | "AUTH_INVALID_CREDENTIALS" | "AUTH_ACCOUNT_LOCKED" | "AUTH_REFRESH_INVALID" | "AUTH_REFRESH_REUSED" | "STEP_UP_REQUIRED" | "CSRF_INVALID" | "APP_UPDATE_REQUIRED" | "ESTATE_SUSPENDED" | "CAPTCHA_FAILED" | "OTP_INVALID" | "OTP_EXPIRED" | "OTP_ATTEMPTS_EXCEEDED" | "OTP_RESEND_TOO_SOON" | "PIN_INVALID" | "PIN_LOCKED" | "PIN_WEAK" | "PASSWORD_POLICY" | "PASSWORD_REUSED" | "RESET_TOKEN_INVALID" | "LINK_EXPIRED" | "LINK_USED" | "ACCESS_DENIED" | "NOT_FOUND" | "CONFLICT_STALE_VERSION" | "INVALID_STATE_TRANSITION" | "IDEMPOTENCY_KEY_REUSED" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "PHONE_IN_USE" | "PHONE_CHANGE_NOT_ALLOWED" | "PROFILE_FIELD_LOCKED" | "CONSENT_REQUIRED" | "NAME_REQUIRED" | "INVITE_NOT_FOUND" | "INVITE_EXPIRED" | "INVITE_PHONE_MISMATCH" | "INVITE_ALREADY_WAITING" | "INVITE_NOT_RESENDABLE" | "ESTATE_REQUEST_DUPLICATE" | "GATE_NAME_TAKEN" | "GATE_CLOSED" | "RULE_LOCKED" | "PREFERENCE_LOCKED" | "TEAM_EMAIL_IN_USE" | "CANNOT_CHANGE_OWN_ROLE" | "LAST_ESTATE_MANAGER" | "UNIT_LABEL_TAKEN" | "UNIT_HAS_LANDLORD" | "UNIT_NOT_ASSIGNED_TO_YOU" | "UNIT_OCCUPIED" | "UNIT_TERMS_LOCKED" | "IMPORT_FILE_INVALID" | "IMPORT_TOO_MANY_ROWS" | "IMPORT_NOT_CHECKED" | "KYC_REQUIRED" | "KYC_MISMATCH" | "KYC_ATTEMPTS_EXCEEDED" | "KYC_PROVIDER_UNAVAILABLE" | "HOUSEHOLD_LIMIT" | "PHONE_ALREADY_MEMBER" | "CARETAKER_IS_TENANT_OF_UNIT" | "CARETAKER_TERMS_FIXED" | "ACCESS_PAUSED" | "ACCESS_ALREADY_PAUSED" | "TENANCY_NOT_ACTIVE" | "TENANCY_ALREADY_CONFIRMED" | "PROPOSAL_NOT_OPEN" | "PROPOSAL_EXPIRED" | "PROPOSAL_ALREADY_OPEN" | "DEDUCTIONS_EXCEED_DEPOSIT" | "DEDUCTIONS_ALREADY_AGREED" | "PASS_LIMIT_DURATION" | "PASS_EVENT_LIMIT_EXCEEDED" | "PASS_STAFF_NOT_ALLOWED" | "PASS_NOT_EDITABLE" | "PASS_UNDO_WINDOW_PASSED" | "PASS_SIGNATURE_INVALID" | "PASS_CODE_NOT_RESERVED" | "PASS_NOT_FOUND" | "ENROL_CODE_INVALID" | "ENROL_CODE_EXPIRED" | "ENROL_CODE_USED" | "DEVICE_REVOKED" | "DEVICE_LOCKED" | "GUARD_PIN_INVALID" | "GUARD_PIN_RESET_REQUIRED" | "GUARD_CODE_INVALID" | "GUARD_CODE_EXPIRED" | "GUARD_PHONE_IN_USE" | "GUARD_ON_SHIFT" | "OFFLINE_ASSERTION_INVALID" | "SYNC_CURSOR_EXPIRED" | "EVENTS_PENDING_UPLOAD" | "VISIT_ID_CONFLICT" | "WALKIN_ALREADY_DECIDED" | "WALKIN_EXPIRED" | "WALKIN_NOT_APPROVED" | "WALKIN_PHOTO_REQUIRED" | "WALKIN_ID_REQUIRED" | "CALL_BRIDGE_UNAVAILABLE" | "WATCHLIST_NEEDS_IDENTIFIER" | "ROSTER_CONSECUTIVE_HOURS" | "ROSTER_OVERLAP" | "ROSTER_NOTHING_TO_PUBLISH" | "INCIDENT_ALREADY_CLOSED" | "UNDO_WINDOW_PASSED" | "CHARGE_NOT_PAYABLE" | "CHARGE_UNDER_DISPUTE" | "OFFAPP_EXCEEDS_BALANCE" | "OFFAPP_ALREADY_ANSWERED" | "REMINDER_PAUSED" | "LEVY_DUE_DATE_PAST" | "LEVY_NO_UNITS" | "LEVY_COMPLETE" | "SETTLEMENT_ACCOUNT_REQUIRED" | "WALLET_INSUFFICIENT" | "PAYMENT_METHOD_UNAVAILABLE" | "PAYMENT_NOT_CANCELLABLE" | "PAYMENTS_PROVIDER_UNAVAILABLE" | "ACCOUNT_NOT_FOUND" | "ACCOUNT_NAME_MISMATCH" | "REFUND_ACCOUNT_NAME_MISMATCH" | "METER_NOT_FOUND" | "METER_ALREADY_SAVED" | "POWER_AMOUNT_OUT_OF_RANGE" | "VENDING_UNAVAILABLE" | "DISPUTE_ALREADY_OPEN" | "DISPUTE_NOT_AWAITING_YOU" | "ANNOUNCEMENT_NO_AUDIENCE" | "ANNOUNCEMENT_ALREADY_SENT" | "EXPORT_ALREADY_REQUESTED" | "EXPORT_TOO_LARGE" | "DELETION_BLOCKED" | "FILE_TOO_LARGE" | "FILE_TYPE_NOT_ALLOWED" | "PROPERTY_PHOTO_LIMIT" | "RECEIPT_NOT_FOUND" | "EXPORT_FAILED" | "TRAINING_ALREADY_REQUESTED" | "METHOD_NOT_ALLOWED" | "INTERNAL_ERROR";
         /**
          * Format: date-time
          * @description ISO-8601 UTC with Z.
@@ -9559,6 +9705,7 @@ export interface components {
                 code: components["schemas"]["ErrorCode"];
                 message: string;
                 details?: components["schemas"]["ErrorDetail"][];
+                /** @description The request's `X-Trace-Id`: the value the client sent, or one made by the server. */
                 traceId: string;
             };
         };
@@ -9590,6 +9737,37 @@ export interface components {
             url?: string;
         };
         /**
+         * @description Payload of the realtime message `power.updated` on the money topic of the tenancy: a power purchase moved on. `attempt` counts the vending tries (1 to `maxAttempts`); `token` is there once the purchase is `DELIVERED`. The app reads `GET /tenant/power/purchases/{id}` for the rest.
+         * @example {
+         *       "purchaseId": "0193f2a0-7c1e-7a3b-9d4e-000000000071",
+         *       "status": "RETRYING",
+         *       "attempt": 2,
+         *       "maxAttempts": 5
+         *     }
+         */
+        TenantPowerUpdatedMessage: {
+            purchaseId: components["schemas"]["Id"];
+            /** @enum {string} */
+            status: "AWAITING_PAYMENT" | "VENDING" | "RETRYING" | "DELIVERED" | "REFUNDED";
+            attempt: number;
+            maxAttempts: number;
+            token?: string;
+        };
+        /**
+         * @description Payload of the realtime message `dispute.updated` on the money topic of the tenancy: a case of the tenant was answered, escalated, decided or withdrawn. The app reads `GET /tenant/disputes/{id}` again.
+         * @example {
+         *       "disputeId": "0193f2a0-7c1e-7a3b-9d4e-000000000091",
+         *       "reference": "GP-CASE-5521",
+         *       "status": "ESCALATED"
+         *     }
+         */
+        TenantDisputeUpdatedMessage: {
+            disputeId: components["schemas"]["Id"];
+            reference: string;
+            /** @enum {string} */
+            status: "WAITING_FOR_LANDLORD" | "RESOLVED" | "ESCALATED" | "IN_REVIEW" | "CLOSED";
+        };
+        /**
          * @description Short pointer to an open or past dispute case.
          * @example {
          *       "id": "0193f2a0-7c1e-7a3b-9d4e-000000000046",
@@ -9602,6 +9780,10 @@ export interface components {
             reference: string;
             /** @enum {string} */
             status: "WAITING_FOR_LANDLORD" | "RESOLVED" | "ESCALATED" | "IN_REVIEW" | "CLOSED";
+            /** @description Only on the answer to the request that opened the case (off-app reject, deductions dispute): the landlord answers by then. */
+            respondBy?: components["schemas"]["Timestamp"];
+            /** @description Only on the answer to the request that opened the case: when the tenant is next told something. */
+            nextUpdateBy?: components["schemas"]["Timestamp"];
         };
         /**
          * @example {
@@ -9622,7 +9804,7 @@ export interface components {
          */
         TenantNotification: {
             id: components["schemas"]["Id"];
-            /** @description Notification catalogue code (PRD section 5). */
+            /** @description Notification catalogue code (PRD section 5). Money codes added with disputes and refunds: `PAYMENT_REVERSED` and `PAYMENT_REFUNDED` (a payment was taken back or refunded; sent to the payer, `data: {paymentId, reference}`) and `PAYMENT_MISMATCH` (money that arrived in the wrong amount went to the payer's wallet). They are always sent and are not rows of the notification settings. */
             type: string;
             /** @enum {string} */
             category: "GATE" | "MONEY" | "SECURITY" | "PEOPLE" | "SYSTEM";
@@ -10056,8 +10238,11 @@ export interface components {
         TenantAccountDeletionRequest: {
             /** @enum {string} */
             confirmText: "DELETE";
-            /** @enum {string} */
-            reason: "MOVED_OUT" | "TOO_MANY_NOTIFICATIONS" | "LANDLORD_NOT_ON_IT" | "PRIVACY" | "OTHER";
+            /**
+             * @description The tenant app offers `MOVED_OUT`, `TOO_MANY_NOTIFICATIONS`, `LANDLORD_NOT_ON_IT`, `PRIVACY` and `OTHER`; the three landlord reasons are accepted too.
+             * @enum {string}
+             */
+            reason: "MOVED_OUT" | "TOO_MANY_NOTIFICATIONS" | "LANDLORD_NOT_ON_IT" | "PRIVACY" | "SOLD_PROPERTY" | "TENANTS_NOT_ON_IT" | "USING_ANOTHER_SERVICE" | "OTHER";
             /** @description Needed when the wallet holds a balance. */
             refundBankCode?: string;
             refundAccountNumber?: string;
@@ -10071,11 +10256,14 @@ export interface components {
          *     }
          */
         TenantAccountDeletion: {
-            /** @enum {string} */
-            status: "REQUESTED" | "BLOCKED" | "REFUND_PENDING" | "SCHEDULED" | "COMPLETED" | "CANCELLED";
+            /**
+             * @description `NONE` is the answer of `GET /tenant/account/deletion` when no deletion waits (`walletRefundKobo: 0`, `scheduledFor: null`, `blockers: []`).
+             * @enum {string}
+             */
+            status: "NONE" | "REQUESTED" | "BLOCKED" | "REFUND_PENDING" | "SCHEDULED" | "COMPLETED" | "CANCELLED";
             walletRefundKobo: components["schemas"]["Kobo"];
             scheduledFor: components["schemas"]["Timestamp"] | null;
-            /** @description Assumption: `{code, message}` items; empty when nothing blocks deletion. */
+            /** @description `{code, message}` items; empty when nothing blocks deletion. Codes: `ACTIVE_TENANCIES`, `UNPAID_SETTLEMENT` (money still on its way to the person), `OPEN_DISPUTE` (a payment report that is not settled). */
             blockers: {
                 code: string;
                 message: string;
@@ -12019,6 +12207,7 @@ export interface components {
                 /** @enum {string} */
                 method: "BANK_TRANSFER" | "USSD" | "WALLET" | "CASH" | "TRANSFER" | "CHEQUE";
                 at: components["schemas"]["Timestamp"];
+                /** @description The latest case about the payment (open or past); left out when it was never reported. To report a row, send `POST /tenant/disputes` with `subjectType: PAYMENT` and the row's `paymentId`, or `OFF_APP_PAYMENT` and its `offAppPaymentId`. */
                 dispute?: components["schemas"]["TenantDisputeRef"];
                 /**
                  * @description What was paid for: an electricity row opens Buy power, any other row its receipt.
@@ -12031,8 +12220,10 @@ export interface components {
                 paymentId?: components["schemas"]["Id"];
                 /** @description The recorded payment of an off-app row. */
                 offAppPaymentId?: components["schemas"]["Id"];
-                /** @description The bill the money went to. */
-                chargeId?: components["schemas"]["Id"];
+                /** @description The bill the money went to; null for an electricity row. */
+                chargeId?: components["schemas"]["Id"] | null;
+                /** @description The power purchase of an `ELECTRICITY` row (`GET /tenant/power/purchases/{id}`); left out on the other rows. An electricity row carries its `GP-PWR-…` reference, the amount with the fee, status `SUCCESSFUL` (token delivered) or `REFUNDED` (refunded to the wallet) and has no `paymentId`: it cannot be reported as a dispute. */
+                powerPurchaseId?: components["schemas"]["Id"];
             }[];
             onTime: {
                 count: number;
@@ -12114,7 +12305,12 @@ export interface components {
             /** @enum {string} */
             recordedAs: "LANDLORD" | "CARETAKER";
             recordedAt: components["schemas"]["Timestamp"];
+            /** @description The case opened by rejecting the record; left out when there is none. */
             dispute?: components["schemas"]["TenantDisputeRef"];
+            /** @description Short-lived link to the landlord's proof; left out without one. */
+            proofUrl?: string;
+            /** @description The receipt issued once the payment counts (`CONFIRMED`, `CORRECTED`); left out before. */
+            receiptReference?: string;
         };
         /**
          * @example [
@@ -12160,7 +12356,7 @@ export interface components {
             evidenceFileIds?: components["schemas"]["Id"][];
         };
         /**
-         * @description `dispute` is present after a reject.
+         * @description `dispute` is present after a reject: the case that was opened, `{id, reference, status}` with `respondBy` and `nextUpdateBy`.
          * @example {
          *       "status": "CONFIRMED"
          *     }
@@ -12190,7 +12386,10 @@ export interface components {
             /** @enum {string} */
             reason: "WRONG_AMOUNT" | "NOT_RECEIVED" | "CHARGED_TWICE" | "NOT_PAID" | "DEDUCTIONS_NOT_AGREED" | "OTHER";
             statement: string;
+            /** @description Files uploaded with purpose `EVIDENCE` (`POST /tenant/files`); at most 5. */
             evidenceFileIds: components["schemas"]["Id"][];
+            /** @description Optional: what the tenant says the amount was. The landlord sees it beside their record (`tenantSays.amountKobo`). */
+            amountKobo?: components["schemas"]["Kobo"] | null;
         };
         /**
          * @example {
@@ -12235,6 +12434,12 @@ export interface components {
             status: "WAITING_FOR_LANDLORD" | "RESOLVED" | "ESCALATED" | "IN_REVIEW" | "CLOSED";
             respondBy: components["schemas"]["Timestamp"];
             nextUpdateBy: components["schemas"]["Timestamp"];
+            /** @description The landlord the report went to ("Emeka Okafor"). Left out when the home has no landlord on Gatepass. */
+            landlordName?: string;
+            /** @description What the landlord's record is called ("Rent · House 12"). */
+            recordLabel?: string;
+            /** @description The amount of the landlord's record when the case was opened. */
+            recordAmountKobo?: components["schemas"]["Kobo"];
         };
         /**
          * @description Assumption: the catalogue shows a bare list with `?cursor`; wrapped in the section 3 cursor envelope `{items, nextCursor}`.
@@ -12259,7 +12464,7 @@ export interface components {
             items: components["schemas"]["TenantDisputeSummary"][];
         };
         /**
-         * @description Dispute case. Assumption: detail fields derived from Dispute and DisputeEvidence (section 5.13).
+         * @description Dispute case. Fields without a value are left out of the answer (`response`, `correctedAmountKobo`, `responseNote`, `resolution`, `resolvedAt` before the landlord or support has answered); read an absent field as null. The list (`GET /tenant/disputes`) carries the same fields per case.
          * @example {
          *       "id": "0193f2a0-7c1e-7a3b-9d4e-000000000046",
          *       "reference": "GP-CASE-5521",
@@ -12300,6 +12505,13 @@ export interface components {
                 by: "TENANT" | "LANDLORD" | "SUPPORT";
                 fileId?: components["schemas"]["Id"] | null;
                 note?: string | null;
+                /** @description Short-lived link to the file; left out for a note. */
+                url?: string;
+                /** @description The file once more as `{fileId, url}`; left out for a note. */
+                file?: {
+                    fileId: components["schemas"]["Id"];
+                    url?: string;
+                };
             }[];
             createdAt: components["schemas"]["Timestamp"];
         };
@@ -12404,13 +12616,19 @@ export interface components {
          * @example {
          *       "feeKobo": 10000,
          *       "estimatedKwh": 47.6,
-         *       "rateKoboPerKwh": 20950
+         *       "rateKoboPerKwh": 20950,
+         *       "minimumKobo": 50000,
+         *       "maximumKobo": 10000000
          *     }
          */
         TenantPowerQuote: {
             feeKobo: components["schemas"]["Kobo"];
             estimatedKwh: number;
             rateKoboPerKwh: number;
+            /** @description The least that can be bought at once; an amount below it answers `POWER_AMOUNT_OUT_OF_RANGE`. */
+            minimumKobo?: components["schemas"]["Kobo"];
+            /** @description The most that can be bought at once. */
+            maximumKobo?: components["schemas"]["Kobo"];
         };
         /**
          * @description Answer to `?meterId&amountsKobo=…` (preset chips).
@@ -12422,7 +12640,9 @@ export interface components {
          *           "estimatedKwh": 47.6,
          *           "rateKoboPerKwh": 20950
          *         }
-         *       ]
+         *       ],
+         *       "minimumKobo": 50000,
+         *       "maximumKobo": 10000000
          *     }
          */
         TenantPowerQuoteList: {
@@ -12432,6 +12652,10 @@ export interface components {
                 estimatedKwh: number;
                 rateKoboPerKwh: number;
             }[];
+            /** @description The least that can be bought at once; an amount below it answers `POWER_AMOUNT_OUT_OF_RANGE`. */
+            minimumKobo?: components["schemas"]["Kobo"];
+            /** @description The most that can be bought at once. */
+            maximumKobo?: components["schemas"]["Kobo"];
         };
         /**
          * @example {
@@ -12445,6 +12669,8 @@ export interface components {
             amountKobo: components["schemas"]["Kobo"];
             /** @enum {string} */
             method: "BANK_TRANSFER" | "USSD" | "WALLET";
+            /** @description Required when `method` is `USSD`: the `code` of a bank of `GET /tenant/banks` that offers USSD. Ignored for the other methods. */
+            ussdBankCode?: string | null;
         };
         /**
          * @example {
@@ -12455,6 +12681,9 @@ export interface components {
          *       "feeKobo": 10000,
          *       "status": "DELIVERED",
          *       "attempt": 1,
+         *       "maxAttempts": 5,
+         *       "meterNumber": "45071234567",
+         *       "meterLabel": "Main house",
          *       "token": "4821 9034 7781 2291 5521",
          *       "unitsKwh": 47.6,
          *       "rateKoboPerKwh": 20950,
@@ -12472,8 +12701,14 @@ export interface components {
             feeKobo: components["schemas"]["Kobo"];
             /** @enum {string} */
             status: "AWAITING_PAYMENT" | "VENDING" | "RETRYING" | "DELIVERED" | "REFUNDED";
-            /** @description Current vend attempt number. */
+            /** @description The n of "attempt n of 5": 0 until the money is in; while `VENDING` or `RETRYING` the attempt under way or next (attempts made + 1, at most `maxAttempts`); once `DELIVERED` or `REFUNDED` the attempts that were made. */
             attempt: number;
+            /** @description Attempts made before the purchase is refunded to the wallet (5). */
+            maxAttempts?: number;
+            /** @description The number of the meter the token is for. */
+            meterNumber?: string | null;
+            /** @description How the meter is shown: its nickname, or the distribution company and the last four digits ("Ikeja 4412"). */
+            meterLabel?: string | null;
             /** @description 20-digit token once delivered. */
             token: string | null;
             unitsKwh: number | null;
@@ -12884,6 +13119,19 @@ export interface components {
          */
         LandlordBankKind: "COMMERCIAL" | "MICROFINANCE";
         /**
+         * @description Payload of the realtime message `dispute.updated` on `/topic/landlords/{profileId}`: a case was opened, answered, escalated, decided or withdrawn. The app reads `GET /landlord/disputes/{id}` and the dashboard again.
+         * @example {
+         *       "disputeId": "0193f85d-4996-7b00-8a68-b655162c25b5",
+         *       "reference": "GP-CASE-5521",
+         *       "status": "WAITING_FOR_LANDLORD"
+         *     }
+         */
+        LandlordDisputeUpdatedMessage: {
+            disputeId: components["schemas"]["Id"];
+            reference: string;
+            status: components["schemas"]["LandlordDisputeStatus"];
+        };
+        /**
          * @description Pointer to the dispute that contests a payment.
          * @example {
          *       "id": "0193f85d-4996-7b00-8a68-b655162c25b5",
@@ -12915,7 +13163,7 @@ export interface components {
          */
         LandlordNotification: {
             id: components["schemas"]["Id"];
-            /** @description Notification catalogue code (PRD section 5). */
+            /** @description Notification catalogue code (PRD section 5). Money codes added with disputes and refunds: `PAYMENT_REVERSED` and `PAYMENT_REFUNDED` (a payment was taken back or refunded; sent to the payer, `data: {paymentId, reference}`) and `PAYMENT_MISMATCH` (money that arrived in the wrong amount went to the payer's wallet). They are always sent and are not rows of the notification settings. */
             type: string;
             /** @enum {string} */
             category: "GATE" | "MONEY" | "SECURITY" | "PEOPLE" | "SYSTEM";
@@ -13374,8 +13622,11 @@ export interface components {
         LandlordAccountDeletionRequest: {
             /** @constant */
             confirmText: "DELETE";
-            /** @enum {string} */
-            reason: "MOVED_OUT" | "TOO_MANY_NOTIFICATIONS" | "LANDLORD_NOT_ON_IT" | "PRIVACY" | "OTHER";
+            /**
+             * @description Optional for a landlord: left out or null it is recorded as `OTHER`. The landlord app offers `SOLD_PROPERTY`, `TENANTS_NOT_ON_IT`, `USING_ANOTHER_SERVICE`, `TOO_MANY_NOTIFICATIONS`, `PRIVACY` and `OTHER`; the tenant reasons `MOVED_OUT` and `LANDLORD_NOT_ON_IT` are accepted too.
+             * @enum {string|null}
+             */
+            reason?: "SOLD_PROPERTY" | "TENANTS_NOT_ON_IT" | "USING_ANOTHER_SERVICE" | "TOO_MANY_NOTIFICATIONS" | "PRIVACY" | "OTHER" | "MOVED_OUT" | "LANDLORD_NOT_ON_IT" | null;
             refundBankCode?: string;
             refundAccountNumber?: string;
         };
@@ -13394,8 +13645,11 @@ export interface components {
          *     }
          */
         LandlordAccountDeletion: {
-            /** @enum {string} */
-            status: "REQUESTED" | "BLOCKED" | "REFUND_PENDING" | "SCHEDULED" | "COMPLETED" | "CANCELLED";
+            /**
+             * @description `NONE` is the answer of `GET /landlord/account/deletion` when no closure waits.
+             * @enum {string}
+             */
+            status: "NONE" | "REQUESTED" | "BLOCKED" | "REFUND_PENDING" | "SCHEDULED" | "COMPLETED" | "CANCELLED";
             walletRefundKobo: components["schemas"]["Kobo"];
             scheduledFor: components["schemas"]["Timestamp"] | null;
             blockers: {
@@ -13590,6 +13844,7 @@ export interface components {
          *         "nameMatch": "MATCH",
          *         "schedule": "WEEKLY"
          *       },
+         *       "tenantsToNotify": 3,
          *       "verification": {
          *         "kyc": "VERIFIED",
          *         "ownershipProofs": {
@@ -13622,6 +13877,8 @@ export interface components {
                 };
             };
             caretakers: components["schemas"]["LandlordCaretakerBrief"][];
+            /** @description How many tenants live in the landlord's homes and are told when the payout account changes. The app shows the number before the landlord confirms a change (`PUT /landlord/payout-account`). */
+            tenantsToNotify?: number;
         };
         /**
          * @example {
@@ -13681,6 +13938,7 @@ export interface components {
             title: string;
             subtitle: string;
             chip: string;
+            /** @description Days left to act; left out where nothing counts down. `DISPUTE`: days until the landlord's answer is due (`respondBy`), 0 on the last day; the item opens `GET /landlord/disputes/{id}`, is shown to the owner only and leads the list, the case due first on top. `PROPOSAL_COUNTERED`: days to reply. `INVITE_PENDING`: days until the invite expires, left out (chip "Waiting") for an invite that is renewed for as long as the tenancy waits. */
             daysLeft?: number;
             /** @description The tenancy the item is about, when it has one. */
             tenancyId?: components["schemas"]["Id"];
@@ -15383,11 +15641,14 @@ export interface components {
             recordedAs: "LANDLORD" | "CARETAKER";
             status: components["schemas"]["LandlordOffAppStatus"];
             confirmedAt?: components["schemas"]["Timestamp"];
+            /** @description The case the tenant opened by rejecting the record (`GET /landlord/disputes/{id}`); left out when there is none. */
             disputeId?: components["schemas"]["Id"];
             /** @description True while the tenant has not answered. */
             withdrawable: boolean;
             /** @description When it was recorded. */
             recordedAt?: components["schemas"]["Timestamp"];
+            /** @description The receipt issued once the payment counts (`CONFIRMED`, `CORRECTED`); left out before. */
+            receiptReference?: string;
         };
         /**
          * @example {
@@ -15426,9 +15687,15 @@ export interface components {
              * @description Short-lived read URL.
              */
             url?: string;
+            /** @description The file once more as `{fileId, url}`; left out for a note. */
+            file?: {
+                fileId: components["schemas"]["Id"];
+                /** Format: uri */
+                url?: string;
+            };
         };
         /**
-         * @description Both versions of a contested record.
+         * @description Both versions of a contested record, with the landlord's answer and the outcome once there are any (`response`, `correctedAmountKobo`, `responseNote`, `resolution`, `resolvedAt` are null until then). `GET /landlord/disputes/{id}` and `POST /landlord/disputes/{id}/respond` answer the same body.
          * @example {
          *       "id": "0193f85d-4996-7b00-8a68-b655162c25b5",
          *       "reference": "GP-CASE-5521",
@@ -15475,10 +15742,37 @@ export interface components {
             };
             statement: string;
             evidence: components["schemas"]["LandlordDisputeEvidence"][];
+            /** @description Days until `respondBy`; 0 on the last day and once the case has left `WAITING_FOR_LANDLORD`. */
             daysLeft: number;
             status: components["schemas"]["LandlordDisputeStatus"];
-            /** @description The tenant who opened the case. Sent with the disputes slice. */
+            /** @description The tenant who opened the case. */
             tenantName?: string;
+            tenancyId?: components["schemas"]["Id"];
+            /** @description The home the case is about ("House 12"). */
+            unitLabel?: string | null;
+            /** @enum {string} */
+            subjectType?: "PAYMENT" | "OFF_APP_PAYMENT" | "DEDUCTIONS";
+            /** @description The payment (`paymentId` of a ledger entry or receipt), the off-app payment or the tenancy whose deductions are contested. */
+            subjectId?: components["schemas"]["Id"];
+            /** @enum {string} */
+            reason?: "WRONG_AMOUNT" | "NOT_RECEIVED" | "CHARGED_TWICE" | "NOT_PAID" | "DEDUCTIONS_NOT_AGREED" | "OTHER";
+            /** @description The landlord answers by then (five days after the report), or the case goes to support. */
+            respondBy?: components["schemas"]["Timestamp"];
+            /**
+             * @description What the landlord answered; null until then.
+             * @enum {string|null}
+             */
+            response?: "CORRECT_RECORD" | "DISAGREE" | null;
+            /** @description The amount the record was corrected to, by the landlord or by support; null otherwise. */
+            correctedAmountKobo?: components["schemas"]["Kobo"] | null;
+            responseNote?: string | null;
+            /**
+             * @description How the case ended; null while it is open.
+             * @enum {string|null}
+             */
+            resolution?: "RECORD_CORRECTED" | "RECORD_STANDS" | "WITHDRAWN" | null;
+            resolvedAt?: components["schemas"]["Timestamp"] | null;
+            nextUpdateBy?: components["schemas"]["Timestamp"] | null;
         };
         /**
          * @example {
@@ -15536,8 +15830,19 @@ export interface components {
             resolution: "RECORD_CORRECTED" | "RECORD_STANDS" | "WITHDRAWN" | null;
             resolvedAt: components["schemas"]["Timestamp"] | null;
             nextUpdateBy: components["schemas"]["Timestamp"] | null;
-            /** @description The tenant who opened the case. Sent with the disputes slice. */
+            /** @description The tenant who opened the case. */
             tenantName?: string;
+            unitLabel?: string | null;
+            /** @description As in `LandlordDisputeDetail.yourRecord`. */
+            yourRecord?: {
+                [key: string]: unknown;
+            };
+            /** @description As in `LandlordDisputeDetail.tenantSays`. */
+            tenantSays?: {
+                [key: string]: unknown;
+            };
+            evidence?: components["schemas"]["LandlordDisputeEvidence"][];
+            daysLeft?: number;
         };
         /**
          * @example {
@@ -16818,6 +17123,36 @@ export interface components {
             signedOutAt?: components["schemas"]["Timestamp"] | null;
             unrostered: boolean;
             handoverNote?: string | null;
+        };
+        /**
+         * @description Why a guard session ended. `SIGNED_OUT`: the guard signed out. `HANDOVER`: the guard handed the gate over. `REPLACED`: another sign-in on the same phone. `DEVICE_ENDED`: the gate phone was revoked or replaced. `PIN_RESET` and `GUARD_REMOVED`: a forced sign-out by the estate, on every phone the guard was signed in on; only these two are sent to the phone (`guard.signed_out`).
+         * @example PIN_RESET
+         * @enum {string}
+         */
+        GuardSessionEndReason: "SIGNED_OUT" | "REPLACED" | "PIN_RESET" | "GUARD_REMOVED" | "DEVICE_ENDED" | "HANDOVER";
+        /**
+         * @description Payload of `guard.signed_out` on `/topic/gate-devices/{deviceId}` and of the data push of the same name (there both values are strings): the guard was signed out by force and the guard token no longer works.
+         * @example {
+         *       "guardId": "01939f00-0a10-7c00-8a00-000000000031",
+         *       "reason": "PIN_RESET"
+         *     }
+         */
+        GuardSignedOutMessage: {
+            guardId: components["schemas"]["Id"];
+            /** @enum {string} */
+            reason: "PIN_RESET" | "GUARD_REMOVED";
+        };
+        /**
+         * @description Payload of `device.locked` on `/topic/gate-devices/{deviceId}`: the phone was locked after wrong PINs. The same lock is in the `429 DEVICE_LOCKED` answer of the sign-in that caused it.
+         * @example {
+         *       "lockedUntil": "2026-12-24T06:07:11Z",
+         *       "level": 2
+         *     }
+         */
+        GuardDeviceLockedMessage: {
+            lockedUntil: components["schemas"]["Timestamp"];
+            /** @description How many locks in a row the phone has had; each one is twice as long as the one before, up to the longest lock (15 minutes). A right PIN starts again at none. */
+            level: number;
         };
         /**
          * @example {
@@ -18252,8 +18587,11 @@ export interface components {
         GuardShiftEndedPayload: {
             trustedTime: components["schemas"]["Timestamp"];
             totals: components["schemas"]["GuardShiftTotals"];
-            /** @enum {string} */
-            reason: "HANDOVER" | "NEXT_GUARD_SIGNED_IN";
+            /**
+             * @description Why the shift ended on the phone. `FORCED_SIGN_OUT`: the server signed the guard out (`guard.signed_out`, reason `PIN_RESET` or `GUARD_REMOVED`) and the phone closed the shift. The server stores the value as sent.
+             * @enum {string}
+             */
+            reason: "HANDOVER" | "NEXT_GUARD_SIGNED_IN" | "FORCED_SIGN_OUT";
             /** @description The handover of a guard who signed in with no signal and so holds no guard token for `POST /guard/shift/handover`. When present the server ends the guard's open shift at the time of the event, stores the note and the next guard, and sends the shift report, as that endpoint does. Omitted (or `null`) by a guard who holds a token and calls the endpoint. */
             handover?: components["schemas"]["GuardShiftEndedHandover"] | null;
         };
@@ -20013,7 +20351,7 @@ export interface components {
             tenancyId?: components["schemas"]["Id"];
             visitId?: components["schemas"]["Id"];
             unitId?: components["schemas"]["Id"];
-            /** @description A short state shown as a pill beside the result: `Inside` for a visitor who is in the estate; the state of a pass (`Scheduled`, `Active`, `Paused`, `Used`, `Expired`, `Revoked`, `Ended`); `Invited` or `Former` for a tenant who is not living in the home. Absent when there is nothing to flag. */
+            /** @description A short state shown as a pill beside the result: `Inside` for a visitor who is in the estate; the state of a pass (`Scheduled`, `Active`, `Paused`, `Used`, `Expired`, `Revoked`, `Ended`); `Current` for a tenant who lives in the home, `Invited` or `Former` for one who does not. Absent when there is nothing to flag. */
             badge?: string;
         };
         /**
@@ -20410,7 +20748,7 @@ export interface components {
             kind: components["schemas"]["EstateExportKind"];
             /** @enum {string} */
             format: "PDF" | "CSV" | "XLSX";
-            /** @description The filters of the screen being exported (same names as that list's query parameters), e.g. `{month}` for MONTHLY_REPORT, `{levyId, tab}` for LEVY_LINES, `{from, to}` for AUDIT_LOG. */
+            /** @description The filters of the screen being exported (same names as that list's query parameters), e.g. `{month}` for MONTHLY_REPORT, `{levyId, tab, streetId, q}` for LEVY_LINES, `{month, levyId, q}` for ESTATE_STATEMENT, `{from, to}` for AUDIT_LOG. */
             params: {
                 [key: string]: unknown;
             };
@@ -21801,7 +22139,9 @@ export interface components {
          *       "hoursThisWeek": 36,
          *       "usualGate": "Gate 1",
          *       "selectable": true,
-         *       "blockReason": null
+         *       "blockReason": null,
+         *       "consecutiveHours": 12,
+         *       "overLimit": false
          *     }
          */
         EstateRosterCandidate: {
@@ -21814,6 +22154,10 @@ export interface components {
             selectable: boolean;
             /** @description Why the guard cannot be picked, e.g. ROSTER_OVERLAP or ROSTER_CONSECUTIVE_HOURS. */
             blockReason?: string | null;
+            /** @description The unbroken stretch of duty, in whole hours, the guard would work with this slot (the slot and the shifts that touch it). */
+            consecutiveHours?: number;
+            /** @description True when that stretch reaches the most hours a guard may work in a row; the console marks the guard and shows `consecutiveHours`. */
+            overLimit?: boolean;
         };
         /**
          * @description "Who's free" for a slot.
@@ -24074,7 +24418,7 @@ export interface components {
                 /** @description The longest time from raised to closed, in hours ("all closed within 4 hours"). */
                 maxHoursToClose?: number;
             };
-            /** @description Levies billed in the month. MONEY roles only. As built (M6): left out; the reporting feature returns gate and security figures only, and the levy figures are read on the Levies screen until billing provides them here. */
+            /** @description The estate's own levies and service charge billed in the month (never rent): `billedKobo` is what was billed, `collectedKobo` what has been paid of it, `ratePct` the share collected in whole per cent (0 when nothing was billed). Sent to a role that holds MONEY (Estate manager, Accounts) and left out for the others; a role without GATES gets `month` and `collection` only. */
             collection?: {
                 ratePct: number;
                 billedKobo: components["schemas"]["Kobo"];
@@ -24759,6 +25103,43 @@ export interface components {
             };
             content?: never;
         };
+        /** @description `426 APP_UPDATE_REQUIRED`: the build is older than the minimum version set for its app and platform (`X-App-Version` below `minVersion` of `GET /public/app-config` for `X-App-Platform`). Sent by every operation under `/tenant/**`, `/landlord/**` and `/guard/**`, whether or not the operation lists it; the app shows the forced-update screen and opens `error.details[0].updateUrl` (the store page). Not sent by `/public/**`, `/webhooks/**`, `/auth/**`, `/me/**`, the console (`/estate/**`) and `/ops/**`, nor by `POST /guard/events/batch`: a gate phone on an old build can still hand in the events it holds. A request without both headers, or with a version that cannot be read, is not refused. */
+        AppUpdateRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "APP_UPDATE_REQUIRED",
+                 *         "message": "This version of the app is no longer supported. Update to continue.",
+                 *         "details": [
+                 *           {
+                 *             "updateUrl": "https://play.google.com/store/apps/details?id=ng.gatepass.tenant"
+                 *           }
+                 *         ],
+                 *         "traceId": "4f9a1c22b7d0e381"
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    error: {
+                        /** @enum {string} */
+                        code: "APP_UPDATE_REQUIRED";
+                        message: string;
+                        details: {
+                            /**
+                             * Format: uri
+                             * @description The store page of the app for the caller's platform.
+                             */
+                            updateUrl: string;
+                        }[];
+                        traceId: string;
+                    };
+                };
+            };
+        };
     };
     parameters: {
         /** @description Console only — echo of the `XSRF-TOKEN` cookie; required on state-changing console requests (mismatch → 403 CSRF_INVALID). Mobile clients omit it. */
@@ -24782,8 +25163,12 @@ export interface components {
         OpsId: components["schemas"]["Id"];
         /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log; without it the change is refused `422 VALIDATION_FAILED` on `reason`. */
         OpsReason: string;
+        /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log. Read first; when absent the body's `reason` is used, and without either the change is refused `422 VALIDATION_FAILED` on `reason`. */
+        OpsReasonOrBody: string;
         /** @description Why the staff member decides so. When absent the audit log keeps the body's `note`. */
         OpsReasonOptional: string;
+        /** @description Correlation identifier. The mobile apps, the guard app and the console send one on every request (8 to 64 letters, digits or hyphens); the server uses it for its log lines, returns it in the `X-Trace-Id` response header and puts it in `error.traceId`. A request without the header, or with a value outside that pattern, gets an identifier made by the server. Honoured on every operation, also on those that do not list it. */
+        TraceId: string;
         /** @description Token from POST /auth/pin/verify (valid 5 minutes, single purpose). */
         StepUpToken: string;
         /** @description The tenancy the resident is acting in. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Tenancy-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A tenancy the caller does not belong to: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/tenant/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a tenancy joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
@@ -24801,6 +25186,8 @@ export interface components {
         InboxLimit: number;
         /** @description Optional on this operation. Makes a state-changing request safe to repeat. The value must be a UUID (36 characters); anything else is answered `422 VALIDATION_FAILED`. The key is kept for 48 hours for the caller, method and path it was sent with. Same key and same request (body and query): the first answer's status and body are sent again with the response header `Idempotent-Replay: true` and nothing runs; other response headers of the first answer, cookies included, are not repeated. Same key with a different body or query: `409 IDEMPOTENCY_KEY_REUSED`. Same key while the first request is still running: `429 RATE_LIMITED` with a `Retry-After` header in seconds; send the same request again after it. An answer of `429` or `5xx` is not remembered, so the retry runs again. The header is honoured on every state-changing request, also on operations that do not list it. */
         IdempotencyKeyOptional: string;
+        AppVersion: string;
+        AppPlatform: "IOS" | "ANDROID";
         Limit: number;
         /** @description The resource version being updated. */
         IfMatch: string;
@@ -25104,7 +25491,10 @@ export interface operations {
     authGetMe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Correlation identifier. The mobile apps, the guard app and the console send one on every request (8 to 64 letters, digits or hyphens); the server uses it for its log lines, returns it in the `X-Trace-Id` response header and puts it in `error.traceId`. A request without the header, or with a value outside that pattern, gets an identifier made by the server. Honoured on every operation, also on those that do not list it. */
+                "X-Trace-Id"?: components["parameters"]["TraceId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -26394,7 +26784,10 @@ export interface operations {
     opsTakeDispute: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Why the staff member decides so. When absent the audit log keeps the body's `note`. */
+                "X-Ops-Reason"?: components["parameters"]["OpsReasonOptional"];
+            };
             path: {
                 id: components["parameters"]["OpsId"];
             };
@@ -26418,7 +26811,10 @@ export interface operations {
     opsDecideDispute: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Why the staff member decides so. When absent the audit log keeps the body's `note`. */
+                "X-Ops-Reason"?: components["parameters"]["OpsReasonOptional"];
+            };
             path: {
                 id: components["parameters"]["OpsId"];
             };
@@ -26769,13 +27165,16 @@ export interface operations {
     opsCancelLevy: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log. Read first; when absent the body's `reason` is used, and without either the change is refused `422 VALIDATION_FAILED` on `reason`. */
+                "X-Ops-Reason"?: components["parameters"]["OpsReasonOrBody"];
+            };
             path: {
                 id: components["parameters"]["OpsId"];
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["OpsLevyCancelRequest"];
             };
@@ -26800,13 +27199,15 @@ export interface operations {
             header: {
                 /** @description Makes a state-changing request safe to repeat. The value must be a UUID (36 characters); anything else is answered `422 VALIDATION_FAILED`. The key is kept for 48 hours for the caller, method and path it was sent with. Same key and same request (body and query): the first answer's status and body are sent again with the response header `Idempotent-Replay: true` and nothing runs; other response headers of the first answer, cookies included, are not repeated. Same key with a different body or query: `409 IDEMPOTENCY_KEY_REUSED`. Same key while the first request is still running: `429 RATE_LIMITED` with a `Retry-After` header in seconds; send the same request again after it. An answer of `429` or `5xx` is not remembered, so the retry runs again. The header is honoured on every state-changing request, also on operations that do not list it. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log. Read first; when absent the body's `reason` is used, and without either the change is refused `422 VALIDATION_FAILED` on `reason`. */
+                "X-Ops-Reason"?: components["parameters"]["OpsReasonOrBody"];
             };
             path: {
                 id: components["parameters"]["OpsId"];
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["OpsPaymentRefundRequest"];
             };
@@ -26819,6 +27220,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsPaymentRefundResponse"];
+                };
+            };
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
+    opsListReconciliationDifferences: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                size?: components["parameters"]["Size"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paged differences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsReconciliationDifferenceListResponse"];
                 };
             };
             /** @description Error envelope. Standard codes only. */
@@ -27255,6 +27681,28 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    tenantGetAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantAccountDeletion"];
+                };
+            };
+            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `429 RATE_LIMITED`. */
+            default: components["responses"]["Error"];
+        };
+    };
     tenantRequestAccountDeletion: {
         parameters: {
             query?: never;
@@ -27344,6 +27792,10 @@ export interface operations {
             header: {
                 /** @description The tenancy the resident is acting in. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Tenancy-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A tenancy the caller does not belong to: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/tenant/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a tenancy joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
                 "X-Tenancy-Id": components["parameters"]["TenancyId"];
+                "X-App-Version"?: components["parameters"]["AppVersion"];
+                "X-App-Platform"?: components["parameters"]["AppPlatform"];
+                /** @description Correlation identifier. The mobile apps, the guard app and the console send one on every request (8 to 64 letters, digits or hyphens); the server uses it for its log lines, returns it in the `X-Trace-Id` response header and puts it in `error.traceId`. A request without the header, or with a value outside that pattern, gets an identifier made by the server. Honoured on every operation, also on those that do not list it. */
+                "X-Trace-Id"?: components["parameters"]["TraceId"];
             };
             path?: never;
             cookie?: never;
@@ -27359,6 +27811,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantHome"];
                 };
             };
+            426: components["responses"]["AppUpdateRequired"];
             /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
@@ -28588,6 +29041,8 @@ export interface operations {
             header: {
                 /** @description The tenancy the resident is acting in. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Tenancy-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A tenancy the caller does not belong to: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/tenant/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a tenancy joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
                 "X-Tenancy-Id": components["parameters"]["TenancyId"];
+                /** @description Optional on this operation. Makes a state-changing request safe to repeat. The value must be a UUID (36 characters); anything else is answered `422 VALIDATION_FAILED`. The key is kept for 48 hours for the caller, method and path it was sent with. Same key and same request (body and query): the first answer's status and body are sent again with the response header `Idempotent-Replay: true` and nothing runs; other response headers of the first answer, cookies included, are not repeated. Same key with a different body or query: `409 IDEMPOTENCY_KEY_REUSED`. Same key while the first request is still running: `429 RATE_LIMITED` with a `Retry-After` header in seconds; send the same request again after it. An answer of `429` or `5xx` is not remembered, so the retry runs again. The header is honoured on every state-changing request, also on operations that do not list it. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKeyOptional"];
             };
             path?: never;
             cookie?: never;
@@ -28661,7 +29116,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDispute"];
                 };
             };
-            /** @description Error envelope. Notable codes: none beyond the standard set. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `DISPUTE_NOT_AWAITING_YOU` (409): the case is with support or has ended. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -28715,7 +29170,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantMeter"];
                 };
             };
-            /** @description Error envelope. Notable codes: `METER_NOT_FOUND`, `VENDING_UNAVAILABLE`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `METER_NOT_FOUND`, `VENDING_UNAVAILABLE`, `METER_ALREADY_SAVED` (409) with `details: [{ meterId }]`: the home already holds this meter of this distribution company, and `meterId` is the saved one, so that the app can select it. A home holds at most 5 meters: the sixth answers `422 VALIDATION_FAILED` with `details: [{ field: meterNumber, issue: LIMIT_REACHED, message }]`. `meterNumber` is 6 to 20 digits (`PATTERN` otherwise). Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -28827,7 +29282,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPowerQuote"] | components["schemas"]["TenantPowerQuoteList"];
                 };
             };
-            /** @description Error envelope. Notable codes: `POWER_AMOUNT_OUT_OF_RANGE`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `POWER_AMOUNT_OUT_OF_RANGE` (422) with `details: [{ minimumKobo, maximumKobo }]`: the least and the most that can be bought at once (the same two numbers the quote carries). Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -28888,7 +29343,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantPowerPurchaseStarted"];
                 };
             };
-            /** @description Error envelope. Notable codes: `CHARGE_NOT_PAYABLE`, `WALLET_INSUFFICIENT`, `PAYMENT_METHOD_UNAVAILABLE`, `STEP_UP_REQUIRED`, `VENDING_UNAVAILABLE`, `POWER_AMOUNT_OUT_OF_RANGE`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `CHARGE_NOT_PAYABLE`, `WALLET_INSUFFICIENT`, `PAYMENT_METHOD_UNAVAILABLE`, `STEP_UP_REQUIRED`, `VENDING_UNAVAILABLE`, `POWER_AMOUNT_OUT_OF_RANGE` (422) with `details: [{ minimumKobo, maximumKobo }]`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };
@@ -29449,12 +29904,32 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    landlordGetAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LandlordAccountDeletion"];
+                };
+            };
+            /** @description Error envelope. No endpoint-specific codes. Standard codes also apply: 401 AUTH_REQUIRED, 401 AUTH_TOKEN_EXPIRED, 429 RATE_LIMITED. */
+            default: components["responses"]["Error"];
+        };
+    };
     landlordRequestAccountDeletion: {
         parameters: {
             query?: never;
             header: {
-                /** @description The landlord profile the landlord or caretaker is acting for. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Landlord-Profile-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A profile the caller does not act for: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/landlord/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a profile joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
-                "X-Landlord-Profile-Id": components["parameters"]["LandlordProfileId"];
                 /** @description Token from POST /auth/pin/verify (valid 5 minutes, single purpose). */
                 "X-Step-Up-Token": components["parameters"]["StepUpToken"];
             };
@@ -29483,10 +29958,7 @@ export interface operations {
     landlordCancelAccountDeletion: {
         parameters: {
             query?: never;
-            header: {
-                /** @description The landlord profile the landlord or caretaker is acting for. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Landlord-Profile-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A profile the caller does not act for: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/landlord/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a profile joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
-                "X-Landlord-Profile-Id": components["parameters"]["LandlordProfileId"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -29698,6 +30170,10 @@ export interface operations {
             header: {
                 /** @description The landlord profile the landlord or caretaker is acting for. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Landlord-Profile-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A profile the caller does not act for: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/landlord/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a profile joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
                 "X-Landlord-Profile-Id": components["parameters"]["LandlordProfileId"];
+                "X-App-Version"?: components["parameters"]["AppVersion"];
+                "X-App-Platform"?: components["parameters"]["AppPlatform"];
+                /** @description Correlation identifier. The mobile apps, the guard app and the console send one on every request (8 to 64 letters, digits or hyphens); the server uses it for its log lines, returns it in the `X-Trace-Id` response header and puts it in `error.traceId`. A request without the header, or with a value outside that pattern, gets an identifier made by the server. Honoured on every operation, also on those that do not list it. */
+                "X-Trace-Id"?: components["parameters"]["TraceId"];
             };
             path?: never;
             cookie?: never;
@@ -29713,6 +30189,7 @@ export interface operations {
                     "application/json": components["schemas"]["LandlordDashboard"];
                 };
             };
+            426: components["responses"]["AppUpdateRequired"];
             /** @description Error envelope. No endpoint-specific codes. Standard codes also apply: 401 AUTH_REQUIRED, 401 AUTH_TOKEN_EXPIRED, 403 ACCESS_DENIED, 404 NOT_FOUND, 422 VALIDATION_FAILED, 429 RATE_LIMITED, 409 CONFLICT_STALE_VERSION. */
             default: components["responses"]["Error"];
         };
@@ -30467,8 +30944,10 @@ export interface operations {
         parameters: {
             query?: {
                 filter?: "ALL" | "RENT" | "SERVICE_CHARGE" | "DEPOSITS" | "CASH";
-                /** @description Collection cycle key, as returned by the dashboard. */
+                /** @description Collection cycle key `YYYY-MM`, as returned by the dashboard (`cycle`): the entries of that month only. Left out: the last twelve months. Not a month: `422 VALIDATION_FAILED` on `cycle`. */
                 cycle?: string;
+                /** @description "Entries I recorded": `true` keeps only the off-app payments the caller recorded (a caretaker's own cash book; in-app payments and bills still owed are left out). Default `false`. */
+                recordedByMe?: boolean;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -31174,7 +31653,12 @@ export interface operations {
     guardCreateSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-App-Version"?: components["parameters"]["AppVersion"];
+                "X-App-Platform"?: components["parameters"]["AppPlatform"];
+                /** @description Correlation identifier. The mobile apps, the guard app and the console send one on every request (8 to 64 letters, digits or hyphens); the server uses it for its log lines, returns it in the `X-Trace-Id` response header and puts it in `error.traceId`. A request without the header, or with a value outside that pattern, gets an identifier made by the server. Honoured on every operation, also on those that do not list it. */
+                "X-Trace-Id"?: components["parameters"]["TraceId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -31193,6 +31677,7 @@ export interface operations {
                     "application/json": components["schemas"]["GuardSession"];
                 };
             };
+            426: components["responses"]["AppUpdateRequired"];
             /** @description Notable codes: `OFFLINE_ASSERTION_INVALID` (401), `GUARD_PIN_INVALID` (422, `triesLeft`), `DEVICE_LOCKED` (429, `lockedUntil`, `retryAfterSeconds`), `GUARD_PIN_RESET_REQUIRED` (409), `DEVICE_REVOKED` (401). */
             default: components["responses"]["Error"];
         };
@@ -32275,6 +32760,8 @@ export interface operations {
             header: {
                 /** @description The estate the console user is acting in. */
                 "X-Estate-Id": components["parameters"]["EstateId"];
+                /** @description Correlation identifier. The mobile apps, the guard app and the console send one on every request (8 to 64 letters, digits or hyphens); the server uses it for its log lines, returns it in the `X-Trace-Id` response header and puts it in `error.traceId`. A request without the header, or with a value outside that pattern, gets an identifier made by the server. Honoured on every operation, also on those that do not list it. */
+                "X-Trace-Id"?: components["parameters"]["TraceId"];
             };
             path?: never;
             cookie?: never;

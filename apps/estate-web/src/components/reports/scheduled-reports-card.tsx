@@ -52,10 +52,10 @@ function recipientsText(
 /**
  * The two reports the platform emails: the monthly report on the 1st and
  * the daily security summary at 7 am, each with who receives it and a
- * switch. The platform serves them to an estate manager only, so the
- * Reports page draws the card for that role alone. A switch changes at
- * once and goes back if the platform refuses (a report with no recipient
- * cannot be switched on).
+ * switch. Every role reads them; only an estate manager may change a
+ * switch, so it is disabled for the others (estate PRD 6.12). A switch
+ * changes at once and goes back if the platform refuses (a report with
+ * no recipient cannot be switched on).
  * The recipients are read-only here.
  */
 const ScheduledReportsCard = () => {

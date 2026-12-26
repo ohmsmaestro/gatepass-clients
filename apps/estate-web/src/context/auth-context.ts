@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createContainer } from "unstated-next";
 import { DESIGN_PREVIEW_SESSION, getCurrentSessionApi } from "@/api/auth";
 import {
@@ -312,7 +319,11 @@ function useAuthState() {
     );
   }, [analyticsUserId, analyticsEstateId, analyticsRole]);
 
-  useEffect(() => {
+  // A layout effect, so the estate id is stored before any page or
+  // provider below makes its first request: those run in passive effects,
+  // which start with the children, and a request made before the id is
+  // stored goes out without `X-Estate-Id` and is refused (422).
+  useLayoutEffect(() => {
     if (membership) {
       localStorage.setItem(ESTATE_ID_STORAGE_KEY, membership.estateId);
     }

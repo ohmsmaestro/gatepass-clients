@@ -16,10 +16,20 @@ export const PRESET_AMOUNTS_KOBO = [
 export const DEFAULT_AMOUNT_KOBO = 2_000_000;
 
 /**
- * How often the platform tries the DisCo before it refunds (PRD: five).
- * The contract carries the current attempt only.
+ * How often the platform tries the DisCo before it refunds (PRD: five),
+ * for an answer that does not carry `maxAttempts`.
  */
 export const MAXIMUM_VENDING_ATTEMPTS = 5;
+
+/** The "5" of "attempt 2 of 5": the purchase's own `maxAttempts`. */
+export function maximumAttemptsOf(purchase: PowerPurchase): number {
+  return purchase.maxAttempts ?? MAXIMUM_VENDING_ATTEMPTS;
+}
+
+/** The "2" of "attempt 2 of 5": at least 1, at most the purchase's maximum. */
+export function shownAttemptOf(purchase: PowerPurchase): number {
+  return Math.min(Math.max(purchase.attempt, 1), maximumAttemptsOf(purchase));
+}
 
 /** The DisCos in the order of the chips of 47. */
 export const DISCOS = [

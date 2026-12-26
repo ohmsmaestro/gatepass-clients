@@ -29,6 +29,20 @@ export function isOffAppReceipt(receipt: Receipt): boolean {
   );
 }
 
+/**
+ * A receipt that covers estate bills only (service charge, levies). Such a
+ * payment cannot be reported to the landlord: the platform refuses the
+ * report (`VALIDATION_FAILED`, `subjectId`, issue `ESTATE_BILL`).
+ */
+export function isEstateBillReceipt(receipt: Receipt): boolean {
+  return (
+    receipt.covers.length > 0 &&
+    receipt.covers.every(
+      (line) => line.kind === "SERVICE_CHARGE" || line.kind === "LEVY",
+    )
+  );
+}
+
 /** A receipt whose payment was reversed or refunded; it stays readable. */
 export function isVoidedReceipt(receipt: Receipt): boolean {
   return receipt.status === "VOIDED";

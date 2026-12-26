@@ -36,7 +36,9 @@ export function DisputeRecord({ dispute }: DisputeRecordProps) {
         </View>
         <View style={styles.reporterText}>
           <AppText variant="body" weight="semiBold">
-            {copy.s131.tenantReportedAProblem}
+            {dispute.tenantName
+              ? copy.s131.reportedAProblem(dispute.tenantName)
+              : copy.s131.tenantReportedAProblem}
           </AppText>
           <AppText variant="meta" tone="secondary" selectable>
             {copy.s131.reporterDetail(

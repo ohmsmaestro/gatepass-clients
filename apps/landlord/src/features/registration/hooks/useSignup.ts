@@ -3,6 +3,10 @@ import { readDeviceInfo } from "@gatepass/mobile-shell/native";
 import { useMutation } from "@tanstack/react-query";
 import type { RegistrationDetails } from "../../../shared/bootstrap/registrationDraft";
 import { useSessionEntry } from "../../auth";
+import {
+  type OfferedDocumentVersions,
+  signupConsents,
+} from "../model/signupConsents";
 
 /**
  * 104 "Continue": `POST /auth/signup/start` with the invite code only. The
@@ -26,16 +30,10 @@ export function useStartSignup() {
   });
 }
 
-interface CompleteSignupInput {
+interface CompleteSignupInput extends OfferedDocumentVersions {
   signupToken: string;
   password: string;
   details: RegistrationDetails;
-  /**
-   * `version` of `GET /auth/legal/PRIVACY` as 106 showed it; left out when
-   * the document could not be read (the platform then records the version
-   * in force).
-   */
-  privacyVersion: string | undefined;
 }
 
 /**
@@ -44,11 +42,10 @@ interface CompleteSignupInput {
  * starts the session. A new account has no PIN, so the root navigator opens
  * Create PIN next.
  *
- * The Privacy consent carries the version of the notice the person could
- * read (`422` field `version`, issue `OUTDATED` when it changed meanwhile).
- * The Terms consent carries none: the platform checks a `TERMS` version
- * against the resident terms (`GET /auth/legal/TERMS`), while a landlord
- * reads `LANDLORD_TERMS`, whose version it would refuse.
+ * Each consent carries the version of the document the person could read:
+ * `TERMS` that of the landlord terms (`GET /auth/legal/LANDLORD_TERMS`),
+ * `PRIVACY` that of the privacy notice. A version that changed meanwhile
+ * answers `422` on `consents[i].version`, issue `OUTDATED`.
  */
 export function useCompleteSignup() {
   const apiClient = useApiClient();
@@ -58,6 +55,7 @@ export function useCompleteSignup() {
       signupToken,
       password,
       details,
+      termsVersion,
       privacyVersion,
     }: CompleteSignupInput) => {
       const device = await readDeviceInfo();
@@ -73,14 +71,7 @@ export function useCompleteSignup() {
               details.middleName.length > 0 ? details.middleName : undefined,
             email: details.email.length > 0 ? details.email : undefined,
             ownershipType: details.ownershipType ?? undefined,
-            consents: [
-              { type: "TERMS", granted: true },
-              {
-                type: "PRIVACY",
-                granted: true,
-                ...(privacyVersion ? { version: privacyVersion } : {}),
-              },
-            ],
+            consents: signupConsents({ termsVersion, privacyVersion }),
             device,
           },
         },

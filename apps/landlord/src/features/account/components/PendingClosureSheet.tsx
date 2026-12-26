@@ -5,18 +5,25 @@ import { StyleSheet, View } from "react-native";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import { useSignOut } from "../../auth";
-import { useCancelAccountClosure } from "../hooks/useYourData";
+import {
+  isClosureWaiting,
+  scheduledClosureDate,
+  useAccountClosure,
+  useCancelAccountClosure,
+} from "../hooks/useYourData";
 
 /**
  * Sign-in during the seven days before a closure: "Your account is set to
  * close on {date}" with "Keep my account"
  * (`DELETE /landlord/account/deletion`) and "Sign out". Not designed.
  *
- * The signal is the platform's: `user.deletionScheduledFor` on the session
- * and on `/auth/me`, so the sheet shows on any phone the person signs in
- * on, not only the one that asked for the closure. It cannot be dismissed
- * without choosing, and goes once `/auth/me` no longer carries the date.
- * Mounted once, above the navigator.
+ * The signal is the platform's: `GET /landlord/account/deletion`
+ * (`status: SCHEDULED` with `scheduledFor`), read once the person is
+ * signed in, so the sheet shows on any phone they sign in on, not only
+ * the one that asked for the closure. Until that answer arrives (or when
+ * it cannot be read) `user.deletionScheduledFor` of the session decides.
+ * It cannot be dismissed without choosing, and goes once the platform no
+ * longer holds a closure. Mounted once, above the navigator.
  */
 export function PendingClosureSheet() {
   const showToast = useToast();
@@ -24,9 +31,12 @@ export function PendingClosureSheet() {
     (session) =>
       session.status === "signedIn" || session.status === "onboarding",
   );
-  const scheduledFor = useSessionStore(
+  const sessionScheduledFor = useSessionStore(
     (session) => session.user?.deletionScheduledFor ?? null,
   );
+  const closure = useAccountClosure(hasSession).data;
+  const isWaiting = isClosureWaiting(closure, sessionScheduledFor);
+  const scheduledFor = scheduledClosureDate(closure, sessionScheduledFor);
   const cancelClosure = useCancelAccountClosure();
   const signOut = useSignOut();
   const isBusy = cancelClosure.isPending || signOut.isPending;
@@ -49,7 +59,7 @@ export function PendingClosureSheet() {
 
   return (
     <BottomSheet
-      isOpen={hasSession && scheduledFor !== null}
+      isOpen={hasSession && isWaiting}
       onClose={() => undefined}
       isDismissible={false}
       title={

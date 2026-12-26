@@ -21,10 +21,12 @@ export interface GatepassApiClientOptions {
   /**
    * Extra headers for every request: `X-Client`, `X-App-Version`,
    * `X-App-Platform`, `X-Install-Id`, `X-Tenancy-Id`. The client itself adds
-   * a fresh `X-Trace-Id` (UUID) to every request.
+   * a fresh `X-Trace-Id` (UUID) to every request. The request is handed
+   * over so a header can be left off the calls that must not carry it.
    */
-  getDefaultHeaders?: () =>
-    Record<string, string> | Promise<Record<string, string>>;
+  getDefaultHeaders?: (
+    request: Request,
+  ) => Record<string, string> | Promise<Record<string, string>>;
   /** Defaults to 15 seconds. */
   requestTimeoutMilliseconds?: number;
   /**
@@ -123,7 +125,8 @@ export function createGatepassApiClient(
       return;
     }
     const dateHeader = response.headers.get("Date");
-    const serverTime = dateHeader === null ? Number.NaN : Date.parse(dateHeader);
+    const serverTime =
+      dateHeader === null ? Number.NaN : Date.parse(dateHeader);
     if (!Number.isNaN(serverTime)) {
       options.onServerDate(new Date(serverTime));
     }
@@ -137,7 +140,7 @@ export function createGatepassApiClient(
 
   const sessionMiddleware: Middleware = {
     async onRequest({ request }) {
-      const defaultHeaders = (await options.getDefaultHeaders?.()) ?? {};
+      const defaultHeaders = (await options.getDefaultHeaders?.(request)) ?? {};
       for (const [headerName, headerValue] of Object.entries(defaultHeaders)) {
         if (!request.headers.has(headerName)) {
           request.headers.set(headerName, headerValue);

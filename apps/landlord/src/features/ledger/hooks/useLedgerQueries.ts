@@ -16,23 +16,49 @@ import {
   type LedgerPage,
 } from "../model/ledgerList";
 
+/** `403 ACCESS_DENIED`: the role may not read this. */
+function isAccessDenied(thrownValue: unknown): boolean {
+  const error = toAppError(thrownValue);
+  return error.status === 403 && error.code === "ACCESS_DENIED";
+}
+
 /** A missing resource: `404`, whatever code the answer carries. */
 function isNotFound(thrownValue: unknown): boolean {
   const error = toAppError(thrownValue);
   return error.status === 404 || error.code === "NOT_FOUND";
 }
 
+interface LedgerOptions {
+  /** Off for a role that sees no ledger at all: the request is never made. */
+  isEnabled?: boolean;
+  /**
+   * "Recorded by you": only the off-app payments the caller recorded, for
+   * a caretaker who records cash but does not see the ledger.
+   */
+  recordedByMe?: boolean;
+}
+
 /**
- * `GET /landlord/ledger?filter&cursor`: the cycle's totals and the entries,
- * newest first, a page at a time (128). Landlord, or a caretaker who sees
- * the ledger; pass `isEnabled: false` for anyone else and nothing is sent.
- * The current cycle is the platform's default, so no `cycle` is sent.
+ * `GET /landlord/ledger?filter&recordedByMe&cursor`: the totals of the
+ * entries the filter keeps and those entries, newest first, a page at a
+ * time (128). Landlord, or a caretaker
+ * who sees the ledger; a caretaker who only records cash asks for the
+ * entries they recorded (`recordedByMe=true`). No `cycle` is sent: left
+ * out, the platform answers the last twelve months, which is the list 128
+ * draws (several months, newest first); with a cycle it would answer that
+ * one month only.
  */
-export function useLedger(filter: LedgerFilter, isEnabled = true) {
+export function useLedger(
+  filter: LedgerFilter,
+  { isEnabled = true, recordedByMe = false }: LedgerOptions = {},
+) {
   const apiClient = useApiClient();
   const landlordProfileId = useLandlordProfileId();
   return useInfiniteQuery({
-    queryKey: queryKeys.ledger(landlordProfileId ?? "", { filter }),
+    queryKey: queryKeys.ledger(
+      landlordProfileId ?? "",
+      recordedByMe ? { filter, recordedByMe } : { filter },
+    ),
     enabled: isEnabled && landlordProfileId !== null,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }): Promise<LedgerPage> => {
@@ -42,6 +68,7 @@ export function useLedger(filter: LedgerFilter, isEnabled = true) {
             header: requireLandlordProfileHeader(landlordProfileId),
             query: {
               filter,
+              ...(recordedByMe ? { recordedByMe: true } : {}),
               ...(pageParam === null ? {} : { cursor: pageParam }),
             },
           },
@@ -57,12 +84,18 @@ export function useLedger(filter: LedgerFilter, isEnabled = true) {
         if (isNotFound(thrownValue)) {
           return EMPTY_LEDGER_PAGE;
         }
+        // The platform still refuses the ledger to a caretaker without
+        // "See the ledger", also for their own records: "Recorded by you"
+        // is then the empty list, as before the filter existed.
+        if (recordedByMe && isAccessDenied(thrownValue)) {
+          return EMPTY_LEDGER_PAGE;
+        }
         throw thrownValue;
       }
     },
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    // Another filter keeps the last answer on screen (its totals are the
-    // cycle's, whatever the filter) until its own arrives.
+    // Another filter keeps the last answer on screen until its own
+    // arrives. The totals of an answer are those of its own filter.
     placeholderData: keepPreviousData,
   });
 }
@@ -74,9 +107,9 @@ interface LedgerCycleOptions {
 
 /**
  * The key of the current collection cycle (`2026-12`), for "Shared with
- * your tenants · 2026/27" and the statement's dates. The ledger answer does
- * not carry the cycle, so it is read from `GET /landlord/dashboard`,
- * sharing that screen's cached answer.
+ * your tenants · 2026/27". The ledger answer does not carry the cycle, so
+ * it is read from `GET /landlord/dashboard`, sharing that screen's cached
+ * answer.
  */
 export function useLedgerCycle({
   isEnabled,

@@ -468,7 +468,10 @@ export function candidateReasonLine(
       candidate.consecutiveHours
         ? `would be ${candidate.consecutiveHours} hours in a row`
         : (BLOCK_REASON_TEXT[candidate.blockReason] ?? "can’t take this shift");
-    return `${candidate.availability} · ${blockText}`;
+    // The platform sometimes puts the same reason in `availability`.
+    return candidate.availability.toLowerCase() === blockText.toLowerCase()
+      ? candidate.availability
+      : `${candidate.availability} · ${blockText}`;
   }
   const reasonParts = [
     candidate.availability,

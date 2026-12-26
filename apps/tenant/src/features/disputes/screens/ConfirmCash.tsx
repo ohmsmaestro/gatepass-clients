@@ -205,8 +205,9 @@ export function ConfirmCash() {
               },
             ]}
           />
-          {offAppPayment.proofFileId ? (
+          {offAppPayment.proofUrl || offAppPayment.proofFileId ? (
             <ReceiptPhoto
+              proofUrl={offAppPayment.proofUrl}
               fileId={offAppPayment.proofFileId}
               caption={
                 offAppPayment.recordedAs === "CARETAKER"
@@ -233,18 +234,23 @@ export function ConfirmCash() {
 }
 
 interface ReceiptPhotoProps {
-  fileId: string;
+  /** The record's own short-lived link to the photo. */
+  proofUrl?: string;
+  /** Read through `GET /tenant/files/{id}` only when the record has no link. */
+  fileId?: string;
   /** "Receipt photo from landlord". */
   caption: string;
 }
 
 /** The landlord's receipt photo: a tile in the card that opens the photo full screen. */
-function ReceiptPhoto({ fileId, caption }: ReceiptPhotoProps) {
+function ReceiptPhoto({ proofUrl, fileId, caption }: ReceiptPhotoProps) {
   const theme = useTheme();
   const cashCopy = copy.disputes.confirmCash;
-  const photoUrlQuery = useFileUrl(fileId);
+  // The landlord's file is not the tenant's to read by id; the record
+  // carries the link.
+  const photoUrlQuery = useFileUrl(proofUrl ? undefined : fileId);
   const [isOpen, setOpen] = useState(false);
-  const photoUrl = photoUrlQuery.data;
+  const photoUrl = proofUrl || photoUrlQuery.data;
 
   return (
     <View style={styles.photoBlock}>

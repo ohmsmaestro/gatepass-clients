@@ -4,7 +4,11 @@ import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, StyleSheet, View } from "react-native";
 import { copy } from "../../../copy/en";
 import type { PowerPurchase } from "../api/powerApi";
-import { MAXIMUM_VENDING_ATTEMPTS, totalKoboOf } from "../model/power";
+import {
+  maximumAttemptsOf,
+  shownAttemptOf,
+  totalKoboOf,
+} from "../model/power";
 
 const BOLT_BADGE_DIAMETER = 96;
 const PULSE_HALF_CYCLE_MILLISECONDS = 900;
@@ -60,10 +64,8 @@ export function PendingTokenView({
   }, [pulseScale]);
 
   const amberColors = theme.colors.status.check;
-  const attempt = Math.min(
-    Math.max(purchase.attempt, 1),
-    MAXIMUM_VENDING_ATTEMPTS,
-  );
+  const attempt = shownAttemptOf(purchase);
+  const maximumAttempts = maximumAttemptsOf(purchase);
 
   return (
     <View style={styles.content}>
@@ -88,7 +90,7 @@ export function PendingTokenView({
             meterDiscoName,
             formatNaira(totalKoboOf(purchase)),
             attempt,
-            MAXIMUM_VENDING_ATTEMPTS,
+            maximumAttempts,
           )}
         </AppText>
       </View>

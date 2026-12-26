@@ -47,10 +47,12 @@ interface ApiProviderProps {
   refreshAccessToken?: GatepassApiClientOptions["refreshAccessToken"];
   /**
    * Extra headers per request: `X-Tenancy-Id` or `X-Landlord-Profile-Id`,
-   * and the build and install headers of `readClientHeaders`.
+   * and the build and install headers of `readClientHeaders`. The request
+   * is handed over for the calls that must not carry one of them.
    */
-  getAdditionalHeaders?: () =>
-    Record<string, string> | Promise<Record<string, string>>;
+  getAdditionalHeaders?: (
+    request: Request,
+  ) => Record<string, string> | Promise<Record<string, string>>;
   /** The `Date` header of every answer, for the server clock offset. */
   onServerDate?: GatepassApiClientOptions["onServerDate"];
   children: ReactNode;
@@ -84,9 +86,9 @@ export function ApiProvider({
           void endSessionLocally({ notice: "sessionExpired" });
           queryClient.clear();
         },
-        getDefaultHeaders: async () => ({
+        getDefaultHeaders: async (request) => ({
           "X-Client": clientName,
-          ...(await getAdditionalHeaders?.()),
+          ...(await getAdditionalHeaders?.(request)),
         }),
         onServerDate,
       }),

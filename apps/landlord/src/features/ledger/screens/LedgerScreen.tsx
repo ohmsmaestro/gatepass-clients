@@ -49,7 +49,7 @@ import {
   type LedgerListItem,
   buildLedgerListItems,
   collectMonthTotals,
-  cycleDateRange,
+  ledgerStatementDateRange,
   filteredEmptyText,
   ledgerEntryTarget,
 } from "../model/ledgerList";
@@ -64,7 +64,8 @@ const LIST_BOTTOM_SPACE = 96;
  * waiting card (130), any other row its entry sheet; "Export" offers
  * statements and settlements (135); "Record cash" opens 130. A caretaker
  * who sees the ledger gets it without "Export"; one who does not sees only
- * the heading "Recorded by you".
+ * the entries they recorded, under the heading "Recorded by you"
+ * (`recordedByMe=true`).
  */
 export function LedgerScreen() {
   const theme = useTheme();
@@ -76,16 +77,27 @@ export function LedgerScreen() {
   const canRespondToDisputes = useCan("dispute.respond");
   const viewerName = useViewerName();
   const [filter, setFilter] = useState<LedgerFilter>("ALL");
-  const ledgerQuery = useLedger(filter, canSeeMoney);
+  // A caretaker who records cash but does not see the ledger gets the
+  // entries they recorded, without the summary and the filters.
+  const showsOwnRecordsOnly = !canSeeMoney && canRecord;
+  const ledgerQuery = useLedger(showsOwnRecordsOnly ? "ALL" : filter, {
+    isEnabled: canSeeMoney || showsOwnRecordsOnly,
+    recordedByMe: showsOwnRecordsOnly,
+  });
   const cycleKey = useLedgerCycle({ isEnabled: canSeeMoney });
   const statementExport = useStatementExport();
   const [isExportSheetOpen, setIsExportSheetOpen] = useState(false);
   const [sheetEntry, setSheetEntry] = useState<LedgerEntry | null>(null);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
 
+  // The summary card is the whole ledger's, whatever chip is chosen: the
+  // platform totals each answer over the entries of its own filter, so the
+  // card reads the "All" answer (the same cache entry while "All" shows).
+  const allEntriesQuery = useLedger("ALL", { isEnabled: canSeeMoney });
+
   const cycleLabel = cycleKey === null ? null : formatCycleLabel(cycleKey);
   const ledgerPages = ledgerQuery.data?.pages;
-  const summary = ledgerPages?.[0];
+  const summary = canSeeMoney ? allEntriesQuery.data?.pages[0] : undefined;
   // While another filter loads, the summary stays and the rows wait.
   const isFilterLoading = ledgerQuery.isPlaceholderData;
   const listItems = useMemo(
@@ -101,7 +113,10 @@ export function LedgerScreen() {
 
   const refresh = () => {
     setIsPullRefreshing(true);
-    void ledgerQuery.refetch().finally(() => setIsPullRefreshing(false));
+    void Promise.all([
+      ledgerQuery.refetch(),
+      ...(canSeeMoney && filter !== "ALL" ? [allEntriesQuery.refetch()] : []),
+    ]).finally(() => setIsPullRefreshing(false));
   };
 
   const loadOlderEntries = () => {
@@ -129,7 +144,7 @@ export function LedgerScreen() {
 
   function exportStatement(format: "PDF" | "CSV") {
     statementExport.mutate(
-      { kind: "LANDLORD_STATEMENT", ...cycleDateRange(cycleKey), format },
+      { kind: "LANDLORD_STATEMENT", ...ledgerStatementDateRange(), format },
       {
         onSuccess(exportResult) {
           setIsExportSheetOpen(false);
@@ -239,7 +254,20 @@ export function LedgerScreen() {
 
   function renderEmptyList() {
     if (!canSeeMoney) {
-      // The contract has no way to ask for "entries I recorded" alone.
+      // "Recorded by you": the caretaker's own records, or nothing yet.
+      if (showsOwnRecordsOnly && ledgerPages === undefined) {
+        return ledgerQuery.isError ? (
+          <LoadFailedState
+            error={ledgerQuery.error}
+            onRetryPress={refresh}
+            isRetrying={ledgerQuery.isFetching}
+          />
+        ) : (
+          <SkeletonGroup accessibilityLabel={copy.s128.loading}>
+            <SkeletonListCard rowCount={3} />
+          </SkeletonGroup>
+        );
+      }
       return (
         <EmptyState
           icon="receipt"
@@ -249,11 +277,11 @@ export function LedgerScreen() {
       );
     }
     if (summary === undefined) {
-      return ledgerQuery.isError ? (
+      return allEntriesQuery.isError ? (
         <LoadFailedState
-          error={ledgerQuery.error}
+          error={allEntriesQuery.error}
           onRetryPress={refresh}
-          isRetrying={ledgerQuery.isFetching}
+          isRetrying={allEntriesQuery.isFetching}
         />
       ) : (
         <SkeletonGroup accessibilityLabel={copy.s128.loading}>
@@ -264,9 +292,18 @@ export function LedgerScreen() {
         </SkeletonGroup>
       );
     }
-    if (isFilterLoading) {
-      // Placeholder data is only kept while the new filter is loading; a
-      // failure leaves no data and is shown by the branch above.
+    if (ledgerPages === undefined && ledgerQuery.isError) {
+      // The chosen filter could not be read; the summary above stays.
+      return (
+        <LoadFailedState
+          error={ledgerQuery.error}
+          onRetryPress={refresh}
+          isRetrying={ledgerQuery.isFetching}
+        />
+      );
+    }
+    if (isFilterLoading || ledgerPages === undefined) {
+      // Placeholder data is only kept while the new filter is loading.
       return (
         <SkeletonGroup accessibilityLabel={copy.s128.loading}>
           <SkeletonListCard rowCount={3} />

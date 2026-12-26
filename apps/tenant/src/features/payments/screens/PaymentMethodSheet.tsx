@@ -22,7 +22,8 @@ import {
   useMoneyStateStore,
 } from "../../../state/moneyState";
 import { PaymentMethodList } from "../components/PaymentMethodList";
-import { useWallet } from "../hooks/useBills";
+import { UssdBankPickerSheet } from "../components/UssdBankPickerSheet";
+import { useRentOptions, useUssdBanks, useWallet } from "../hooks/useBills";
 import { usePaymentRouting } from "../hooks/usePaymentRouting";
 import { useStartPayment } from "../hooks/useStartPayment";
 import { type MethodCard, defaultMethodOf } from "../model/checkoutView";
@@ -32,12 +33,13 @@ const methodCopy = copy.payments.methods;
 
 /**
  * "Pay with" for an electricity purchase (TEN-186): the wallet with its
- * balance, then bank transfer, with the last one used preselected. The
- * wallet asks for the PIN (36); bank transfer starts the purchase and
- * opens 37. One idempotency key for the sheet, so a double tap buys once.
+ * balance, bank transfer and USSD, with the last one used preselected.
+ * The wallet and USSD ask for the PIN (36), USSD after the payer's bank
+ * is chosen; bank transfer starts the purchase and opens 37. One
+ * idempotency key for the sheet, so a double tap buys once.
  *
- * USSD is not offered here: the purchase request has no field for the
- * payer's bank, which a USSD code needs.
+ * USSD carries the fee of the checkout (`GET /tenant/rent` `methods[]`)
+ * on top of the purchase's own fee; it is offered once that fee is known.
  */
 export function PaymentMethodSheet() {
   const navigation = useTenantNavigation();
@@ -56,6 +58,15 @@ export function PaymentMethodSheet() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const walletQuery = useWallet();
+  const rentOptionsQuery = useRentOptions();
+  const lastUssdBank = useMoneyStateStore(
+    (moneyState) => moneyState.lastUssdBank,
+  );
+  const [isBankSheetOpen, setBankSheetOpen] = useState(false);
+  const ussdBanksQuery = useUssdBanks({ isEnabled: isBankSheetOpen });
+  const ussdOption = rentOptionsQuery.data?.methods.find(
+    (methodOption) => methodOption.method === "USSD",
+  );
 
   const totalKobo = params.amountKobo + params.feeKobo;
   const power = { meterId: params.meterId, amountKobo: params.amountKobo };
@@ -93,16 +104,69 @@ export function PaymentMethodSheet() {
       feeKobo: params.feeKobo,
       isDisabled: false,
     },
+    // USSD is listed once the platform has named its fee.
+    ...(ussdOption === undefined
+      ? []
+      : [
+          {
+            method: "USSD" as const,
+            label: methodCopy.name.USSD,
+            detail:
+              !ussdOption.enabled && ussdOption.reason
+                ? ussdOption.reason
+                : [
+                    ...(lastUsedMethod === "USSD" && ussdOption.enabled
+                      ? [methodCopy.lastUsed]
+                      : []),
+                    methodCopy.anyBank,
+                    ussdOption.feeKobo === 0
+                      ? methodCopy.free
+                      : methodCopy.fee(formatNaira(ussdOption.feeKobo)),
+                    methodCopy.noDataNeeded,
+                  ].join(" · "),
+            feeKobo: params.feeKobo + ussdOption.feeKobo,
+            isDisabled: !ussdOption.enabled,
+          },
+        ]),
   ];
   const selectedMethod =
     methodCards.find((card) => card.method === chosenMethod && !card.isDisabled)
       ?.method ?? defaultMethodOf(methodCards, lastUsedMethod);
+
+  // What the chosen way costs in all: USSD adds its own fee.
+  const selectedTotalKobo =
+    params.amountKobo +
+    (methodCards.find((card) => card.method === selectedMethod)?.feeKobo ??
+      params.feeKobo);
+
+  function payByUssd(bank: { code: string; name: string }) {
+    const ussdFeeKobo = ussdOption?.feeKobo ?? 0;
+    navigation.replace("PaymentAuth", {
+      title: sheetCopy.authTitle,
+      totalKobo: totalKobo + ussdFeeKobo,
+      methodLine:
+        ussdFeeKobo > 0
+          ? copy.payments.checkout.ussdMethodLine(
+              bank.name,
+              formatNaira(ussdFeeKobo),
+            )
+          : copy.payments.checkout.ussdMethodLineFree(bank.name),
+      method: "USSD",
+      idempotencyKey: keyFor({ ...power, method: "USSD", bank: bank.code }),
+      ussdBankCode: bank.code,
+      power,
+    });
+  }
 
   function pay() {
     if (selectedMethod === undefined) {
       return;
     }
     setNotice(null);
+    if (selectedMethod === "USSD") {
+      setBankSheetOpen(true);
+      return;
+    }
     const idempotencyKey = keyFor({ ...power, method: selectedMethod });
     if (selectedMethod === "WALLET") {
       navigation.replace("PaymentAuth", {
@@ -168,7 +232,7 @@ export function PaymentMethodSheet() {
         <Button
           label={
             isOnline
-              ? sheetCopy.pay(formatNaira(totalKobo))
+              ? sheetCopy.pay(formatNaira(selectedTotalKobo))
               : methodCopy.needsInternet
           }
           disabled={
@@ -178,6 +242,17 @@ export function PaymentMethodSheet() {
           onPress={pay}
         />
       </View>
+      <UssdBankPickerSheet
+        isOpen={isBankSheetOpen}
+        onClose={() => setBankSheetOpen(false)}
+        banks={ussdBanksQuery.data ?? []}
+        isLoading={ussdBanksQuery.isPending}
+        selectedBankCode={lastUssdBank?.code}
+        onSelect={(bank) => {
+          setBankSheetOpen(false);
+          payByUssd(bank);
+        }}
+      />
     </BottomSheetPanel>
   );
 }

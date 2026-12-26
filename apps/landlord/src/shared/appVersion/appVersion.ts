@@ -83,12 +83,23 @@ export const useAppVersionStore = create<AppVersionState>()((setState) => ({
 }));
 
 /** Whether a failed call was refused because the build is too old. */
-function isUpdateRequiredError(thrownValue: unknown): thrownValue is AppError {
+export function isUpdateRequiredError(
+  thrownValue: unknown,
+): thrownValue is AppError {
   return (
     thrownValue instanceof AppError &&
     (thrownValue.code === APP_UPDATE_REQUIRED_CODE ||
       thrownValue.status === HTTP_UPGRADE_REQUIRED)
   );
+}
+
+/**
+ * The store page a `426 APP_UPDATE_REQUIRED` answer names
+ * (`error.details[0].updateUrl`, the response `AppUpdateRequired` of the
+ * contract); `undefined` when it names none.
+ */
+export function updateUrlOf(updateRequiredError: AppError): string | undefined {
+  return updateRequiredError.textDetail("updateUrl");
 }
 
 /**
@@ -99,8 +110,8 @@ function isUpdateRequiredError(thrownValue: unknown): thrownValue is AppError {
  *   stays open, signed in or not. A failed read changes nothing: the app
  *   is only ever blocked on the platform's word.
  * - Every failed read or write is looked at: `426 APP_UPDATE_REQUIRED`
- *   raises the update screen, with the store page of `details.storeUrl`
- *   when the answer names one.
+ *   raises the update screen, with the store page of
+ *   `details[0].updateUrl` when the answer names one.
  */
 export function useForcedUpdateWatch(): void {
   const apiClient = useApiClient();
@@ -139,7 +150,7 @@ export function useForcedUpdateWatch(): void {
       if (isUpdateRequiredError(thrownValue)) {
         useAppVersionStore
           .getState()
-          .noteUpdateRequired(thrownValue.textDetail("storeUrl"));
+          .noteUpdateRequired(updateUrlOf(thrownValue));
       }
     }
     const stopWatchingQueries = queryClient

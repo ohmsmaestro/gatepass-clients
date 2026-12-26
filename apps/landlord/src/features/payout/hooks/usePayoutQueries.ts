@@ -15,7 +15,8 @@ const MONEY_STALE_MILLISECONDS = 60 * 1000;
 
 /**
  * `GET /landlord/payout-account`: the account, its hold, the verification
- * summary and the caretakers of 133. `account` is null before one is set.
+ * summary, the caretakers of 133 and `tenantsToNotify`, the tenants who
+ * are told when the account changes. `account` is null before one is set.
  * The cache entry is the one the dashboard reads the hold from.
  */
 export function usePayoutAccountSummary() {
@@ -74,29 +75,5 @@ export function useSettlements(month: string) {
         throw error;
       }
     },
-  });
-}
-
-/**
- * How many tenants are told when the payout account changes: the occupied
- * units of `GET /landlord/dashboard` (the contract gives nothing closer).
- * `undefined` while it is not known. Shares the dashboard's cache entry.
- */
-export function useTenantCount() {
-  const apiClient = useApiClient();
-  const landlordProfileId = useLandlordProfileId();
-  return useQuery({
-    queryKey: queryKeys.dashboard(landlordProfileId ?? ""),
-    enabled: landlordProfileId !== null,
-    queryFn: async () => {
-      const { data: dashboard } = await apiClient.GET("/landlord/dashboard", {
-        params: { header: requireLandlordProfileHeader(landlordProfileId) },
-      });
-      if (!dashboard) {
-        throw new Error("The dashboard answer was empty.");
-      }
-      return dashboard;
-    },
-    select: (dashboard) => dashboard.units.occupied,
   });
 }

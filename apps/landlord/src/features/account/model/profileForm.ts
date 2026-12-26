@@ -35,3 +35,13 @@ export function emailChange(
   }
   return nextEmail.length === 0 ? "removed" : "changed";
 }
+
+/**
+ * The `email` of `PATCH /auth/me` for a change: the new address, or an
+ * explicit `null`, which takes the address off the account. An empty
+ * string is refused by the platform (`422` on `email`).
+ */
+export function emailForUpdate(enteredEmail: string): string | null {
+  const trimmedEmail = enteredEmail.trim();
+  return trimmedEmail.length === 0 ? null : trimmedEmail;
+}

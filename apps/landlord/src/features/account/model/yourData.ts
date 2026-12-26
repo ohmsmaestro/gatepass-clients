@@ -1,6 +1,10 @@
 import { formatDate } from "@gatepass/core";
 import { copy } from "../../../shared/copy/en";
-import type { ClosureBlocker, DataExport } from "../hooks/useYourData";
+import type {
+  ClosureBlocker,
+  ClosureReason,
+  DataExport,
+} from "../hooks/useYourData";
 
 /** The word the person types before the account can be closed. */
 export const CLOSURE_CONFIRM_WORD = "DELETE";
@@ -68,17 +72,48 @@ export function dataExportView(dataExport: DataExport | null): DataExportView {
 }
 
 /**
+ * The reasons the landlord app offers for closing the account, in the
+ * order of the contract (`LandlordAccountDeletionRequest.reason`). The
+ * choice is optional: none chosen, the platform records `OTHER`.
+ */
+export const CLOSURE_REASON_OPTIONS: readonly {
+  value: ClosureReason;
+  label: string;
+}[] = [
+  { value: "SOLD_PROPERTY", label: copy.yourData.reasons.SOLD_PROPERTY },
+  {
+    value: "TENANTS_NOT_ON_IT",
+    label: copy.yourData.reasons.TENANTS_NOT_ON_IT,
+  },
+  {
+    value: "USING_ANOTHER_SERVICE",
+    label: copy.yourData.reasons.USING_ANOTHER_SERVICE,
+  },
+  {
+    value: "TOO_MANY_NOTIFICATIONS",
+    label: copy.yourData.reasons.TOO_MANY_NOTIFICATIONS,
+  },
+  { value: "PRIVACY", label: copy.yourData.reasons.PRIVACY },
+  { value: "OTHER", label: copy.yourData.reasons.OTHER },
+];
+
+const BLOCKER_MESSAGES: Record<string, string> = {
+  ACTIVE_TENANCIES: copy.yourData.blockedByTenancies,
+  UNPAID_SETTLEMENT: copy.yourData.blockedByPayout,
+  OPEN_DISPUTE: copy.yourData.blockedByDispute,
+};
+
+/**
  * The words for what stops a closure. A landlord is stopped by tenancies
- * that are invited, active or ending (`ACTIVE_TENANCIES`, platform
- * SYSTEM_DESIGN section 7.2); any other blocker is shown in the platform's
- * own words.
+ * that are invited, active or ending (`ACTIVE_TENANCIES`), by a payout
+ * still on its way (`UNPAID_SETTLEMENT`) and by a payment report that is
+ * not settled (`OPEN_DISPUTE`); any other blocker is shown in the
+ * platform's own words.
  */
 export function closureBlockerMessages(
   blockers: readonly ClosureBlocker[],
 ): string[] {
-  return blockers.map((blocker) =>
-    blocker.code === "ACTIVE_TENANCIES"
-      ? copy.yourData.blockedByTenancies
-      : blocker.message,
+  return blockers.map(
+    (blocker) => BLOCKER_MESSAGES[blocker.code] ?? blocker.message,
   );
 }

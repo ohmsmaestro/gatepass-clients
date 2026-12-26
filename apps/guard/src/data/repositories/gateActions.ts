@@ -467,7 +467,11 @@ export interface ShiftTotals {
 
 export interface ShiftEndInput {
   eventId: string;
-  reason: "HANDOVER" | "NEXT_GUARD_SIGNED_IN";
+  /**
+   * `FORCED_SIGN_OUT`: the platform signed the guard out (`guard.signed_out`
+   * after a PIN reset or a removal) and the phone closed the shift.
+   */
+  reason: "HANDOVER" | "NEXT_GUARD_SIGNED_IN" | "FORCED_SIGN_OUT";
   /**
    * The handover of a guard who signed in offline and so has no guard token
    * for `POST /guard/shift/handover`: it travels in the device-signed event.

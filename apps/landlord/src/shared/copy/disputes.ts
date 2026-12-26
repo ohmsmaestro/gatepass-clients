@@ -19,7 +19,7 @@ export const disputesCopy = {
 
     reportedAProblem: (tenantName: string) =>
       `${tenantName} reported a problem`,
-    // Proposed: the dispute does not carry the tenant's name.
+    // Proposed: a case that came without the tenant's name.
     tenantReportedAProblem: "Your tenant reported a problem",
     /** "House 12 · GP-RNT-2H7M4C": the record's label and the case reference. */
     reporterDetail: (recordLabel: string, reference: string) =>
@@ -72,7 +72,7 @@ export const disputesCopy = {
     },
     correctedAmount: "Corrected amount",
     noteTo: (firstName: string) => `Note to ${firstName}`,
-    // Proposed: the dispute does not carry the tenant's name.
+    // Proposed: a case that came without the tenant's name.
     noteToTenant: "Note to your tenant",
     yourEvidence: "Your evidence (optional)",
     addEvidence: "Add a receipt or bank alert",
@@ -111,7 +111,7 @@ export const disputesCopy = {
     correctedHeading: "Record corrected",
     correctedBody: (amount: string, firstName: string) =>
       `The payment now shows ${amount} for both of you, and ${firstName}’s balance has been updated.`,
-    // Proposed: the dispute does not carry the tenant's name.
+    // Proposed: a case that came without the tenant's name.
     correctedBodyTenant: (amount: string) =>
       `The payment now shows ${amount} for both of you, and your tenant’s balance has been updated.`,
     /** Not designed: the "I disagree" outcome (TICKETS LND-190). */

@@ -22,6 +22,7 @@ import { TextLink } from "@/components/ui/text-link";
 import {
   type BillLevyValues,
   LEVY_NAME_MAXIMUM_LENGTH,
+  MINIMUM_AMOUNT_KOBO,
   billLevySchema,
   levyAmountKoboOf,
 } from "@/schema/levy";
@@ -168,9 +169,24 @@ const BillLevyModal = ({
     }
     latestPreviewNumber.current += 1;
     const previewNumber = latestPreviewNumber.current;
+    // "Choose units" with nothing chosen yet has no units to preview; the
+    // platform refuses an empty filter.
+    if (
+      scope === "CHOSEN_UNITS" &&
+      !streetKey &&
+      !blockKey &&
+      tagKey === "[]"
+    ) {
+      setLevyPreview(null);
+      setPreviewError(null);
+      return undefined;
+    }
     const previewTimer = window.setTimeout(() => {
       void previewLevyApi({
-        amountPerUnitKobo,
+        // The platform refuses an amount of zero. Until a valid amount is
+        // typed the preview is asked for the units alone, with the
+        // smallest amount a levy may have; its total is not shown.
+        amountPerUnitKobo: amountPerUnitKobo || MINIMUM_AMOUNT_KOBO,
         scope,
         scopeFilter:
           scope === "CHOSEN_UNITS"

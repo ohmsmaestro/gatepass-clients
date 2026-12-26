@@ -33,6 +33,7 @@ import {
 } from "../../auth";
 import { RegistrationProgress } from "../components/RegistrationProgress";
 import { useCompleteSignup } from "../hooks/useSignup";
+import { isConsentVersionOutdated } from "../model/signupConsents";
 import { useLegalDocument } from "../../account";
 
 const RULE_STATE_LABELS = {
@@ -54,14 +55,6 @@ interface PasswordFormValues {
   hasAgreed: boolean;
 }
 
-/** `422` field `version`, issue `OUTDATED`: a document changed since 106 opened. */
-function isConsentVersionOutdated(error: AppError): boolean {
-  return (
-    error.code === "VALIDATION_FAILED" &&
-    error.details.some((errorDetail) => errorDetail.field === "version")
-  );
-}
-
 function isSignupTokenExpired(error: AppError): boolean {
   return (
     error.code === "VALIDATION_FAILED" &&
@@ -80,8 +73,10 @@ export function SignupPasswordScreen() {
   const details = useRegistrationDraftStore((draft) => draft.details);
   const signupToken = useRegistrationDraftStore((draft) => draft.signupToken);
   const completeSignup = useCompleteSignup();
-  // Read when 106 opens (SYSTEM_DESIGN section 4.2): the consent names the
-  // version of the notice the person was offered.
+  // Read when 106 opens (SYSTEM_DESIGN section 4.2): each consent names
+  // the version of the document the person was offered.
+  const landlordTermsQuery = useLegalDocument("LANDLORD_TERMS");
+  const refetchLandlordTerms = landlordTermsQuery.refetch;
   const privacyNoticeQuery = useLegalDocument("PRIVACY");
   const refetchPrivacyNotice = privacyNoticeQuery.refetch;
   const [completeError, setCompleteError] = useState<AppError | null>(null);
@@ -133,6 +128,7 @@ export function SignupPasswordScreen() {
         signupToken,
         password: formValues.password,
         details,
+        termsVersion: landlordTermsQuery.data?.version,
         privacyVersion: privacyNoticeQuery.data?.version,
       },
       {
@@ -140,7 +136,8 @@ export function SignupPasswordScreen() {
         onError: (thrownValue) => {
           const error = toAppError(thrownValue);
           if (isConsentVersionOutdated(error)) {
-            // The notice changed: the next try sends the version in force.
+            // A document changed: the next try sends the versions in force.
+            void refetchLandlordTerms();
             void refetchPrivacyNotice();
           }
           setCompleteError(error);

@@ -158,12 +158,29 @@ export const settingsSupportCopy = {
     closureHeading: "Close your account",
     closureBody:
       "Closing your account signs you out everywhere. You have 7 days to sign in again and keep it; after that your details are erased. Financial records are kept for 6 years as the law requires.",
+    /** `LandlordAccountDeletionRequest.reason`; the choice is optional. */
+    reasonLabel: "Why are you leaving? (optional)",
+    reasonPlaceholder: "Choose a reason",
+    reasons: {
+      SOLD_PROPERTY: "I sold or no longer manage the property",
+      TENANTS_NOT_ON_IT: "My tenants don’t use Gatepass",
+      USING_ANOTHER_SERVICE: "I use another service",
+      TOO_MANY_NOTIFICATIONS: "Too many notifications",
+      PRIVACY: "Privacy concerns",
+      OTHER: "Something else",
+    },
     confirmLabel: (confirmWord: string) => `Type ${confirmWord} to confirm`,
     closeAccount: "Close my account",
     blockedTitle: "You can’t close your account yet",
     /** `DELETION_BLOCKED` with the blocker `ACTIVE_TENANCIES`. */
     blockedByTenancies:
       "You still have tenants or invites waiting. End every tenancy and cancel open invites, then close your account.",
+    /** `DELETION_BLOCKED` with the blocker `UNPAID_SETTLEMENT`. */
+    blockedByPayout:
+      "A payout is still on its way to your bank. Close your account once it has arrived.",
+    /** `DELETION_BLOCKED` with the blocker `OPEN_DISPUTE`. */
+    blockedByDispute:
+      "A payment report is still open. Close your account once it is settled.",
     closureScheduled: (date: string) =>
       `Your account will close on ${date}. Sign in before then to keep it.`,
     closureScheduledNoDate:

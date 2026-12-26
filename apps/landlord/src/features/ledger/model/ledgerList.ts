@@ -435,24 +435,21 @@ export function filteredEmptyText(
     : copy.s128.filteredEmpty(filterWord, cycleLabel);
 }
 
+/** The months `GET /landlord/ledger` answers when no cycle is asked for. */
+const LEDGER_MONTH_COUNT = 12;
+
 /**
- * The days a statement of the cycle shown covers. Assumption: a cycle key
- * `2026-12` starts on the first of that month and runs twelve months (the
- * same reading as "2026/27"). Without a cycle: the current month.
+ * The days a statement of the ledger covers: the months the list shows,
+ * which are the last twelve up to the end of the current month in Lagos
+ * (what `GET /landlord/ledger` answers without a `cycle`).
  */
-export function cycleDateRange(cycleKey: string | null): {
+export function ledgerStatementDateRange(now: Date = new Date()): {
   from: string;
   to: string;
 } {
-  const monthKey =
-    cycleKey !== null && /^\d{4}-\d{2}$/.test(cycleKey) ? cycleKey : null;
-  if (monthKey === null) {
-    const currentMonthStart = `${todayDayKey().slice(0, 7)}-01`;
-    return {
-      from: currentMonthStart,
-      to: addDaysToDayKey(addMonthsToDayKey(currentMonthStart, 1), -1),
-    };
-  }
-  const from = `${monthKey}-01`;
-  return { from, to: addDaysToDayKey(addMonthsToDayKey(from, 12), -1) };
+  const currentMonthStart = `${todayDayKey(now).slice(0, 7)}-01`;
+  return {
+    from: addMonthsToDayKey(currentMonthStart, 1 - LEDGER_MONTH_COUNT),
+    to: addDaysToDayKey(addMonthsToDayKey(currentMonthStart, 1), -1),
+  };
 }

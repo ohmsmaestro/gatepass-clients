@@ -112,7 +112,11 @@ export function Dispute() {
       removePhoto("notUsable");
       return;
     }
-    setErrorMessage(generalErrorMessage(appError));
+    // A refused field (an estate bill's payment, for one) carries its own
+    // sentence; the envelope's message only says the details are not valid.
+    setErrorMessage(
+      appError.fieldMessage("subjectId") ?? generalErrorMessage(appError),
+    );
   }
 
   function sendReport() {

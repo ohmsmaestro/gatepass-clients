@@ -18,6 +18,7 @@ import { Modal } from "@/components/ui/modal";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Stepper } from "@/components/ui/stepper";
 import { TextButton } from "@/components/ui/text-link";
+import { saveFile } from "@/utils/functions/files";
 import {
   CHECK_STEP,
   IMPORT_NOT_AVAILABLE_MESSAGE,
@@ -57,17 +58,6 @@ interface ImportUnitsModalProps {
   onImported: () => void;
 }
 
-function saveFile(file: Blob, fileName: string) {
-  const fileUrl = URL.createObjectURL(file);
-  const downloadLink = document.createElement("a");
-  downloadLink.href = fileUrl;
-  downloadLink.download = fileName;
-  document.body.appendChild(downloadLink);
-  downloadLink.click();
-  downloadLink.remove();
-  URL.revokeObjectURL(fileUrl);
-}
-
 /**
  * Adds many units from one spreadsheet, in three steps. Upload sends the
  * file; Check shows what the platform found (ready, already there, need
@@ -85,7 +75,6 @@ const ImportUnitsModal = ({
   const navigate = useNavigate();
   const fileUpload = useFileUpload("IMPORT");
   const createImportRequest = useRequest(createUnitImportApi);
-  const restoreJobRequest = useRequest(getUnitImportApi);
   const commitRequest = useRequest(commitUnitImportApi);
   const templateRequest = useRequest(getUnitImportTemplateApi);
 
@@ -113,13 +102,15 @@ const ImportUnitsModal = ({
   }, [isOpen]);
 
   // `?job=` names an import this modal does not hold yet: restore it.
-  const restoreJob = restoreJobRequest.makeRequest;
+  // The read is made directly, not through `useRequest`: that hook answers
+  // a repeat of a call still in flight with an error, and an effect that
+  // runs again for the same job (a remount) would take it for a lost job.
   useEffect(() => {
     if (!isOpen || !jobId || jobId === loadedJobId || jobId === releasedJobId) {
       return undefined;
     }
     let isCurrent = true;
-    void restoreJob({ jobId }).then(([restoredJob, error]) => {
+    void getUnitImportApi({ jobId }).then(([restoredJob, error]) => {
       if (!isCurrent) {
         return;
       }
@@ -136,7 +127,7 @@ const ImportUnitsModal = ({
     return () => {
       isCurrent = false;
     };
-    // `restoreJob` and `onJobChange` change every render; the ids decide.
+    // `onJobChange` changes every render; the ids decide.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, jobId, loadedJobId, releasedJobId]);
 

@@ -40,6 +40,7 @@ import {
   EMAIL_MAXIMUM_LENGTH,
   type ProfileFormValues,
   emailChange,
+  emailForUpdate,
   profileFormSchema,
 } from "../model/profileForm";
 
@@ -113,10 +114,11 @@ export function ProfileScreen() {
         : copy.s140.nameFromBvn;
 
   const save = handleSubmit((formValues) => {
-    const trimmedEmail = formValues.email.trim();
     profileUpdate.mutate(
       {
-        ...(emailChangeKind !== "unchanged" ? { email: trimmedEmail } : {}),
+        ...(emailChangeKind !== "unchanged"
+          ? { email: emailForUpdate(formValues.email) }
+          : {}),
         ...(pickedPhoto?.fileId ? { photoFileId: pickedPhoto.fileId } : {}),
       },
       {

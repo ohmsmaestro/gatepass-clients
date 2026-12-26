@@ -58,3 +58,43 @@ export function fileProblemOf(
   }
   return null;
 }
+
+/**
+ * The file name of a `Content-Disposition` header (`filename*=UTF-8''…`
+ * first, then `filename="…"`), or `null` when the header names none. The
+ * platform exposes the header to the console's origin.
+ */
+export function fileNameOfContentDisposition(
+  contentDisposition: string | null | undefined,
+): string | null {
+  if (!contentDisposition) {
+    return null;
+  }
+  const encodedName = /filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)/.exec(
+    contentDisposition,
+  )?.[1];
+  if (encodedName) {
+    try {
+      return decodeURIComponent(encodedName.trim());
+    } catch {
+      // A badly encoded name falls through to the plain one.
+    }
+  }
+  const plainName = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/.exec(
+    contentDisposition,
+  );
+  const fileName = (plainName?.[1] ?? plainName?.[2] ?? "").trim();
+  return fileName || null;
+}
+
+/** Saves a file the page already holds, under the given name. */
+export function saveFile(file: Blob, fileName: string) {
+  const fileUrl = URL.createObjectURL(file);
+  const downloadLink = document.createElement("a");
+  downloadLink.href = fileUrl;
+  downloadLink.download = fileName;
+  document.body.appendChild(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
+  URL.revokeObjectURL(fileUrl);
+}

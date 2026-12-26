@@ -7,7 +7,7 @@ import type { LevyScope } from "@/api/interfaces/levies";
 const KOBO_PER_NAIRA = 100;
 export const LEVY_NAME_MINIMUM_LENGTH = 3;
 export const LEVY_NAME_MAXIMUM_LENGTH = 80;
-const MINIMUM_AMOUNT_KOBO = 100 * KOBO_PER_NAIRA;
+export const MINIMUM_AMOUNT_KOBO = 100 * KOBO_PER_NAIRA;
 const MAXIMUM_AMOUNT_KOBO = 10_000_000 * KOBO_PER_NAIRA;
 
 export interface BillLevyValues {

@@ -68,9 +68,8 @@ export async function signOutAfterPinReset(
           },
           {
             eventId,
-            // The contract has no reason for a forced sign-out; this is the
-            // one that means "ended without the guard handing over".
-            reason: "NEXT_GUARD_SIGNED_IN",
+            // The platform signed the guard out; the phone closes the shift.
+            reason: "FORCED_SIGN_OUT",
             label: copy.outbox.shiftEnd(session.guardFirstName),
             logTitle: copy.shiftLog.shiftEnded(session.guardFirstName),
             logDetail: null,

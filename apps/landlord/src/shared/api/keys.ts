@@ -16,6 +16,11 @@ export const queryKeys = {
   appConfig: () => ["public", "app-config"] as const,
   /** `GET /auth/devices` (142: the label of this phone). */
   devices: () => [...queryKeys.session, "devices"] as const,
+  /**
+   * `GET /landlord/account/deletion`: the closure that waits on the
+   * account. About the person, not a profile; never persisted.
+   */
+  accountClosure: () => [...queryKeys.session, "account-closure"] as const,
   /** Public invite preview by code (103). Not tied to a session. */
   publicInvite: (inviteCode: string) =>
     ["public", "invites", inviteCode] as const,

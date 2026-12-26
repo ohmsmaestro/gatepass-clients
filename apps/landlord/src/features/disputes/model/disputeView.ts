@@ -1,5 +1,5 @@
 import type { Schema } from "@gatepass/api-client";
-import { formatDayAndMonth, formatNaira } from "@gatepass/core";
+import { firstNameOf, formatDayAndMonth, formatNaira } from "@gatepass/core";
 import type { StatusTone } from "@gatepass/tokens";
 import { copy } from "../../../shared/copy/en";
 
@@ -114,22 +114,31 @@ export function captionedEvidence(
 /** The read-only state of 131 once the dispute no longer waits for the landlord. */
 export interface DisputeOutcome {
   banner: { message: string; tone: StatusTone };
-  /** Response, final amount: only what the platform has told this phone. */
+  /** Response and final amount, as the platform holds them. */
   rows: { label: string; value: string; isNumeric?: boolean }[];
-  /** The note as sent; `null` when it is not known. */
+  /** The note as sent; `null` when there is none. */
   responseNote: string | null;
 }
 
 /**
  * What 131 shows instead of the form (TICKETS LND-190). The detail carries
- * the status only; the response, note and resolution come from the answer
- * of `respond` when this phone sent it, otherwise they are left out.
+ * the landlord's answer and the outcome (`response`, `correctedAmountKobo`,
+ * `responseNote`, `resolution`; absent or null until there are any), so the
+ * state reads the same on any phone. `answeredDispute`, the answer of
+ * `respond` when this phone sent it, only fills in until the detail is
+ * read again.
  */
 export function disputeOutcome(
   dispute: DisputeDetail,
   answeredDispute: AnsweredDispute | null,
 ): DisputeOutcome {
-  const resolution = answeredDispute?.resolution ?? null;
+  const resolution = dispute.resolution ?? answeredDispute?.resolution ?? null;
+  const response = dispute.response ?? answeredDispute?.response ?? null;
+  const correctedAmountKobo =
+    dispute.correctedAmountKobo ?? answeredDispute?.correctedAmountKobo ?? null;
+  const responseNote =
+    dispute.responseNote ?? answeredDispute?.responseNote ?? null;
+
   const banner: DisputeOutcome["banner"] =
     dispute.status === "ESCALATED" || dispute.status === "IN_REVIEW"
       ? { message: copy.s131.supportReviewing, tone: "check" }
@@ -145,25 +154,24 @@ export function disputeOutcome(
           : { message: copy.s131.resolved, tone: "allow" };
 
   const rows: DisputeOutcome["rows"] = [];
-  if (answeredDispute?.response) {
+  if (response !== null) {
     rows.push({
       label: copy.s131.yourResponseSent,
-      value: copy.s131.response[answeredDispute.response],
+      value: copy.s131.response[response],
     });
   }
-  if (
-    resolution === "RECORD_CORRECTED" &&
-    answeredDispute?.correctedAmountKobo != null
-  ) {
+  if (resolution === "RECORD_CORRECTED" && correctedAmountKobo !== null) {
     rows.push({
       label: copy.s131.finalAmount,
-      value: formatNaira(answeredDispute.correctedAmountKobo),
+      value: formatNaira(correctedAmountKobo),
       isNumeric: true,
     });
   }
-  return {
-    banner,
-    rows,
-    responseNote: answeredDispute?.responseNote ?? null,
-  };
+  return { banner, rows, responseNote };
+}
+
+/** "Note to Adaeze", or "Note to your tenant" for a case without a name. */
+export function disputeNoteLabel(dispute: DisputeDetail): string {
+  const firstName = firstNameOf(dispute.tenantName ?? "");
+  return firstName ? copy.s131.noteTo(firstName) : copy.s131.noteToTenant;
 }

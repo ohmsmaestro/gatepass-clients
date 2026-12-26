@@ -34,7 +34,6 @@ import {
   StatCardGrid,
   StatCardSkeletons,
 } from "@/components/ui/stat-card";
-import AuthContext from "@/context/auth-context";
 import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
@@ -164,18 +163,14 @@ function busiestGateRows(
  * the levies billed and guard hours against the roster. Read-only: no
  * card drills down. The gate, incident and guard cards need Gates &
  * incidents and the collection rate needs Money; a card the role may not
- * see is left out, not emptied. The platform leaves `collection` out for
- * every role for now (as built, M6), so that card is absent until it is
- * sent. The month and the chart's series live in
- * the address bar. "Download PDF" and "Export CSV" ask the platform for
+ * see is left out, not emptied; `collection` is absent for a role
+ * without Money. Scheduled reports are read by every role. The month and
+ * the chart's series live in the address bar. "Download PDF" and "Export CSV" ask the platform for
  * the file of the month on screen.
  */
 const Reports = () => {
   const canSeeGates = useCan("GATES");
   const canSeeMoney = useCan("MONEY");
-  const { membership } = AuthContext.useContainer();
-  // Scheduled reports are served to an estate manager only (`x-roles`).
-  const isEstateManager = membership?.role === "ESTATE_MANAGER";
   const exportJob = useExportJob();
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(
     null,
@@ -408,7 +403,7 @@ const Reports = () => {
                 emptyTitle="No gate activity in this month"
               />
             ) : null}
-            {isEstateManager ? <ScheduledReportsCard /> : null}
+            <ScheduledReportsCard />
           </div>
         </>
       )}

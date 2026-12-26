@@ -41,7 +41,6 @@ import {
 import {
   usePayoutAccountSummary,
   useSettlements,
-  useTenantCount,
 } from "../hooks/usePayoutQueries";
 import { useStatementDownload } from "../hooks/useStatementDownload";
 import { useVerifiedIdentity } from "../hooks/useVerifiedIdentity";
@@ -76,7 +75,6 @@ export function PayoutAccountScreen() {
   const month = currentMonth();
   const payoutAccountQuery = usePayoutAccountSummary();
   const settlementsQuery = useSettlements(month);
-  const tenantCountQuery = useTenantCount();
   const { legalName, method } = useVerifiedIdentity();
   const statementDownload = useStatementDownload("LANDLORD_STATEMENT");
   const residentApp = useResidentApp();
@@ -92,7 +90,6 @@ export function PayoutAccountScreen() {
     void Promise.all([
       payoutAccountQuery.refetch(),
       settlementsQuery.refetch(),
-      tenantCountQuery.refetch(),
     ]).finally(() => setIsRefreshing(false));
   }
 
@@ -207,7 +204,7 @@ export function PayoutAccountScreen() {
         <ChangePayoutAccountCard
           schedule={account.schedule}
           useForAll={account.useForAll}
-          tenantCount={tenantCountQuery.data}
+          tenantCount={payoutAccountSummary.tenantsToNotify}
           legalName={legalName}
           matchStrip={wording.matchStrip}
           matchLabel={wording.matchLabel}

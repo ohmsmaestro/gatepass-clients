@@ -1,4 +1,9 @@
-import { formatDate, formatNaira, parseDayKey } from "@gatepass/core";
+import {
+  addDaysToDayKey,
+  formatDate,
+  formatNaira,
+  parseDayKey,
+} from "@gatepass/core";
 import { copy } from "../../../copy/en";
 import type { PaymentMethod } from "../../../state/moneyState";
 import type {
@@ -29,17 +34,25 @@ export function rentYearOf(option: RentOption): string {
   return String(parseDayKey(option.coversFrom)?.year ?? "");
 }
 
-/** Whole months from the first covered day to the last: 6 Jan 2027 – 5 Jan 2028 → 12. */
+/**
+ * Whole months from the first covered day to the last:
+ * 6 Jan 2027 – 5 Jan 2028 → 12, 15 Jan 2027 – 14 Jul 2027 → 6. The last
+ * covered day is the day before the next period starts, so the months are
+ * counted to the day after it; a part month at the end is not counted.
+ */
 export function monthsCovered(option: RentOption): number {
   const firstDay = parseDayKey(option.coversFrom);
-  const lastDay = parseDayKey(option.coversTo);
-  if (firstDay === null || lastDay === null) {
+  const dayAfterLast = parseDayKey(addDaysToDayKey(option.coversTo, 1));
+  if (firstDay === null || dayAfterLast === null) {
     return 0;
   }
   const wholeMonths =
-    (lastDay.year - firstDay.year) * 12 + (lastDay.month - firstDay.month);
-  // The last covered day is the day before the next period starts.
-  return lastDay.day >= firstDay.day - 1 ? wholeMonths + 1 : wholeMonths;
+    (dayAfterLast.year - firstDay.year) * 12 +
+    (dayAfterLast.month - firstDay.month);
+  return Math.max(
+    0,
+    dayAfterLast.day >= firstDay.day ? wholeMonths : wholeMonths - 1,
+  );
 }
 
 /** "Rent · 12 months" or "Rent · instalment 1 of 2". */
@@ -92,7 +105,11 @@ export function rentNote(option: RentOption): string {
 export function breakdownLineOf(charge: BillCharge): BreakdownLine | null {
   return charge.amountKobo === undefined
     ? null
-    : { chargeId: charge.id, label: charge.label, amountKobo: charge.amountKobo };
+    : {
+        chargeId: charge.id,
+        label: charge.label,
+        amountKobo: charge.amountKobo,
+      };
 }
 
 /** One card of the "Pay with" list. */
@@ -137,13 +154,19 @@ export function methodCardsOf({
       return [];
     }
     const feeText =
-      option.feeKobo === 0 ? words.free : words.fee(formatNaira(option.feeKobo));
+      option.feeKobo === 0
+        ? words.free
+        : words.fee(formatNaira(option.feeKobo));
     const refusal = refusedMethods[method];
     const isWalletShort =
       method === "WALLET" &&
-      walletBalanceKobo < subtotalKobo + option.feeKobo;
-    const isDisabled =
-      !option.enabled || refusal !== undefined || isWalletShort;
+      (walletBalanceKobo <= 0 ||
+        walletBalanceKobo < subtotalKobo + option.feeKobo);
+    // The platform judges the wallet against the rent alone
+    // (`GET /tenant/rent`); this checkout may be paying other bills, so
+    // whether the wallet covers it is decided here from the balance.
+    const isSwitchedOff = method === "WALLET" ? false : !option.enabled;
+    const isDisabled = isSwitchedOff || refusal !== undefined || isWalletShort;
     const lastUsedPrefix =
       lastUsedMethod === method && !isDisabled ? [words.lastUsed] : [];
 
@@ -161,7 +184,7 @@ export function methodCardsOf({
     if (method !== "BANK_TRANSFER" && lastUsedPrefix.length > 0) {
       detailParts = [...lastUsedPrefix, ...detailParts];
     }
-    const reason = refusal ?? (option.enabled ? undefined : option.reason);
+    const reason = refusal ?? (isSwitchedOff ? option.reason : undefined);
     return [
       {
         method,
@@ -184,8 +207,7 @@ export function defaultMethodOf(
 ): PaymentMethod | undefined {
   const usableCards = methodCards.filter((card) => !card.isDisabled);
   return (
-    usableCards.find((card) => card.method === lastUsedMethod) ??
-    usableCards[0]
+    usableCards.find((card) => card.method === lastUsedMethod) ?? usableCards[0]
   )?.method;
 }
 

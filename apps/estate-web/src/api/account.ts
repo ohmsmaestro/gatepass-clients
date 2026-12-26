@@ -66,9 +66,15 @@ const PREVIEW_REUSED_PASSWORD = "Reused-Password-1";
 function updateAccountApi(accountRequest: UpdateAccountRequest) {
   if (IS_DESIGN_PREVIEW) {
     // The preview has no file store, so a new photo is not shown.
-    const profileFields = { ...accountRequest };
+    // An explicit `null` takes the email off the account.
+    const { email, ...profileFields } = accountRequest;
     delete profileFields.photoFileId;
     previewUser = { ...previewUser, ...profileFields };
+    if (email === null) {
+      delete previewUser.email;
+    } else if (email !== undefined) {
+      previewUser.email = email;
+    }
     DESIGN_PREVIEW_SESSION.user = previewUser;
     return designPreviewResponse(previewUser);
   }

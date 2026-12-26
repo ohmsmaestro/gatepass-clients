@@ -69,8 +69,11 @@ interface AppVersionState {
   /** Remote feature flags of the last `app-config` answer. */
   flags: Readonly<Record<string, boolean>>;
   noteAppConfig: (appConfig: AppConfig) => void;
-  /** A call was answered `426 APP_UPDATE_REQUIRED`. */
-  noteUpdateRequired: () => void;
+  /**
+   * A call was answered `426 APP_UPDATE_REQUIRED`; the store page is the
+   * `updateUrl` of the answer's first detail, when it carries one.
+   */
+  noteUpdateRequired: (updateUrl?: string) => void;
 }
 
 export const useAppVersionStore = create<AppVersionState>()((setState) => ({
@@ -87,8 +90,11 @@ export const useAppVersionStore = create<AppVersionState>()((setState) => ({
       flags: appConfig.flags ?? {},
     }));
   },
-  noteUpdateRequired() {
-    setState({ isUpdateRequired: true });
+  noteUpdateRequired(updateUrl) {
+    setState((currentState) => ({
+      isUpdateRequired: true,
+      updateUrl: updateUrl || currentState.updateUrl,
+    }));
   },
 }));
 

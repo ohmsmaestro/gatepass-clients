@@ -129,7 +129,10 @@ export function noteRequestError(
     thrownValue.code === APP_UPDATE_REQUIRED_CODE ||
     thrownValue.status === 426
   ) {
-    useAppVersionStore.getState().noteUpdateRequired();
+    // `details: [{ updateUrl }]`: the store page the update screen opens.
+    useAppVersionStore
+      .getState()
+      .noteUpdateRequired(thrownValue.textDetail("updateUrl"));
     return;
   }
   if (ACCOUNT_RELOAD_CODES.has(thrownValue.code)) {

@@ -47,7 +47,10 @@ interface ChangePayoutAccountCardProps {
    * every property, the set-up default).
    */
   useForAll: boolean | undefined;
-  /** Tenants who are told about the change; `undefined` while unknown. */
+  /**
+   * Tenants who are told about the change (`tenantsToNotify` of
+   * `GET /landlord/payout-account`); `undefined` when it was not sent.
+   */
   tenantCount: number | undefined;
   /** Upper-case verified name, when it is known. */
   legalName: string | null;

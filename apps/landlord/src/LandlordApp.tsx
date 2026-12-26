@@ -114,12 +114,18 @@ export function LandlordApp() {
 
 /**
  * Every request names the landlord profile it acts for
- * (`X-Landlord-Profile-Id`) and the build and install that send it
+ * (`X-Landlord-Profile-Id`; left off the account-closure calls, which are
+ * about the person) and the build and install that send it
  * (`X-App-Version`, `X-App-Platform`, `X-Install-Id`). The API client adds
  * `X-Trace-Id` itself, the correlation header the platform reads (LND-108).
  */
-async function requestHeaders(): Promise<Record<string, string>> {
-  return { ...(await readClientHeaders()), ...landlordProfileHeaders() };
+async function requestHeaders(
+  request: Request,
+): Promise<Record<string, string>> {
+  return {
+    ...(await readClientHeaders()),
+    ...landlordProfileHeaders(request.url),
+  };
 }
 
 /** A persisted answer may be shown for 24 hours (SYSTEM_DESIGN section 10). */

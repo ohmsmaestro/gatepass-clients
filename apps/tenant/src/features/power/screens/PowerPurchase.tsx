@@ -33,7 +33,7 @@ import { TokenReadyView } from "../components/TokenReadyView";
 import { useMeters, usePowerPurchases } from "../hooks/useMeters";
 import { usePowerPurchase } from "../hooks/usePowerPurchase";
 import {
-  MAXIMUM_VENDING_ATTEMPTS,
+  maximumAttemptsOf,
   discoNameOfMeter,
   isSettledPurchase,
   totalKoboOf,
@@ -202,7 +202,9 @@ export function PowerPurchase() {
         heading={copy.power.refunded.heading}
         body={copy.power.refunded.body(
           discoNameOfMeter(meter),
-          purchase.attempt >= 1 ? purchase.attempt : MAXIMUM_VENDING_ATTEMPTS,
+          purchase.attempt >= 1
+            ? purchase.attempt
+            : maximumAttemptsOf(purchase),
           formatNaira(totalKoboOf(purchase)),
         )}
         primaryAction={{

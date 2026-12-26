@@ -52,7 +52,13 @@ export function useStartPayment() {
       if (input.power !== undefined) {
         const started: PowerPurchaseStarted = await createPowerPurchase(
           apiClient,
-          { ...input.power, method: input.method },
+          {
+            ...input.power,
+            method: input.method,
+            ...(input.ussdBank === undefined
+              ? {}
+              : { ussdBankCode: input.ussdBank.code }),
+          },
           submission,
         );
         return { intent: started.intent, purchaseId: started.purchase.id };

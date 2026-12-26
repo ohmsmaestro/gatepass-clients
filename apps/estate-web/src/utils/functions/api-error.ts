@@ -70,12 +70,22 @@ export function fieldErrorsOf(
   return fieldErrors;
 }
 
-/** "Too many requests. Try again in 20 seconds." */
+const SECONDS_PER_MINUTE = 60;
+
+/**
+ * "Too many requests. Try again in 20 seconds." A wait of a minute or
+ * more is given in minutes, rounded up: "Try again in 42 minutes."
+ */
 export function rateLimitMessage(error: ApiError): string {
   const retryAfterSeconds = readErrorNumber(error, "retryAfterSeconds");
-  return retryAfterSeconds === undefined
-    ? "Too many requests. Try again in a moment."
-    : `Too many requests. Try again in ${retryAfterSeconds} ${retryAfterSeconds === 1 ? "second" : "seconds"}.`;
+  if (retryAfterSeconds === undefined) {
+    return "Too many requests. Try again in a moment.";
+  }
+  if (retryAfterSeconds >= SECONDS_PER_MINUTE) {
+    const retryAfterMinutes = Math.ceil(retryAfterSeconds / SECONDS_PER_MINUTE);
+    return `Too many requests. Try again in ${retryAfterMinutes} ${retryAfterMinutes === 1 ? "minute" : "minutes"}.`;
+  }
+  return `Too many requests. Try again in ${retryAfterSeconds} ${retryAfterSeconds === 1 ? "second" : "seconds"}.`;
 }
 
 /** " 2 tries left." for the end of a wrong-password or wrong-code message. */
