@@ -223,7 +223,7 @@ export interface paths {
         head?: never;
         /**
          * Edit own profile
-         * @description Partial update of the user's own profile. Landlord names are locked after the identity check. `photoFileId` is a `PROFILE_PHOTO` file the caller uploaded through their app's `files` endpoint; one whose bytes have not arrived, or of another purpose or owner, answers `422 VALIDATION_FAILED` with `details: [{ field: photoFileId, issue: FILE_NOT_USABLE }]`. The answer and `GET /auth/me` then carry `photoUrl`. Screens: 50 · Personal details (EditProfile.dc.html); 51 · Details saved (ProfileSaved.dc.html); 140 · Profile (LandlordEditProfile.dc.html); 141 · Landlord profile saved (LandlordProfileSaved.dc.html); 203 · Settings — My account (WebAccount.dc.html).
+         * @description Partial update of the user's own profile. Landlord names are locked after the identity check. `email: null` takes the address off the account, except for a member of a console team: the work email is the console sign-in, so removing it answers `422 VALIDATION_FAILED` with `details: [{ field: email, issue: REQUIRED }]` (changing it to another address is allowed). `photoFileId` is a `PROFILE_PHOTO` file the caller uploaded through their app's `files` endpoint; one whose bytes have not arrived, or of another purpose or owner, answers `422 VALIDATION_FAILED` with `details: [{ field: photoFileId, issue: FILE_NOT_USABLE }]`. The answer and `GET /auth/me` then carry `photoUrl`. Screens: 50 · Personal details (EditProfile.dc.html); 51 · Details saved (ProfileSaved.dc.html); 140 · Profile (LandlordEditProfile.dc.html); 141 · Landlord profile saved (LandlordProfileSaved.dc.html); 203 · Settings — My account (WebAccount.dc.html).
          */
         patch: operations["authUpdateMe"];
         trace?: never;
@@ -1563,7 +1563,7 @@ export interface paths {
         };
         /**
          * Short-lived download URL
-         * @description A read URL for a file the caller uploaded. Until the bytes of an upload slot have arrived, and for an unknown id, the answer is `404 NOT_FOUND`.
+         * @description A read URL for a file the caller uploaded, or for a file of the tenancy the caller is the tenant of: the PDF of one of its receipts (`pdfFileId`) and the proof a landlord attached to an off-app payment of that tenancy (`proofFileId`). Those two need `X-Tenancy-Id`. Until the bytes of an upload slot have arrived, for an unknown id and for a file of someone else, the answer is `404 NOT_FOUND`. A generated file (a receipt, an export) is served with `Content-Disposition: attachment` and a readable file name such as `gatepass-receipt-GP-RNT-KHFB7U.pdf`.
          *
          *     Auth: User (owner or permitted party).
          *
@@ -2545,7 +2545,9 @@ export interface paths {
         };
         /**
          * Pay-rent options
-         * @description Auth: Tenant.
+         * @description The wallet is `enabled` only when its balance covers what would be paid plus the wallet fee: the amount of `amountKobo` when it is sent (for example rent together with the service charge), otherwise the dearest of the `options`. When it does not, `reasonCode` is `WALLET_INSUFFICIENT` and `reason` says so.
+         *
+         *     Auth: Tenant.
          *
          *     Screens: 35 · Pay rent (PayRent.dc.html).
          */
@@ -3557,7 +3559,7 @@ export interface paths {
         };
         /**
          * Poll a statement export
-         * @description Polls an export started by `POST /landlord/statements/export`. Requester only. `url` is a 5-minute signed link; the file is kept 7 days. Also announced as `export.ready` on `/topic/landlords/{profileId}`.
+         * @description Polls an export started by `POST /landlord/statements/export`. Requester only. `url` is a 5-minute signed link; the file is kept 7 days and is served with `Content-Disposition: attachment` and a readable file name (for example `gatepass-ledger-2026-12-26.csv`). Also announced as `export.ready` on `/topic/landlords/{profileId}`.
          *
          *     Auth: User (requester only).
          *
@@ -3686,7 +3688,7 @@ export interface paths {
         get: operations["landlordGetPayoutAccount"];
         /**
          * Set or change the payout account
-         * @description Sets the payout account, or replaces it. Replacing needs a step-up token (purpose `PAYOUT_ACCOUNT`), starts a 24-hour payout hold and tells every tenant (`PAYOUT_ACCOUNT_CHANGED`). Requires `kycStatus = VERIFIED`.
+         * @description Sets the payout account, or replaces it. Replacing needs a step-up token (purpose `PAYOUT_ACCOUNT`), starts a 24-hour payout hold and tells every tenant who lives in a home the account receives rent for (`PAYOUT_ACCOUNT_CHANGED`, titled "Landlord payout account changed"; the notice names no bank and no account). `tenantsNotified` is the number of tenants told: 0 for a first account. `useForAll` is stored and returned as sent. Requires `kycStatus = VERIFIED`.
          *
          *     Auth: Landlord.
          *
@@ -3997,7 +3999,7 @@ export interface paths {
         };
         /**
          * Tenancies with open charges
-         * @description Tenancies with their open charges, for the tenant and "For" pickers of an off-app payment.
+         * @description Tenancies with their open charges, for the tenant and "For" pickers of an off-app payment. A caretaker who holds `RECORD_CASH` gets the open charges with their balances, because a payment cannot be recorded against a bill without them; `owingKobo` (the total a tenancy owes) is 0 for a caretaker without `SEE_LEDGER`.
          *
          *     Auth: Landlord / Caretaker[RECORD_CASH].
          *
@@ -4237,9 +4239,11 @@ export interface paths {
         };
         /**
          * Portfolio ledger
-         * @description Totals and entries across the portfolio, newest first.
+         * @description Totals and entries across the portfolio, newest first. The three totals are those of the whole period (`cycle`, or the last twelve months) and do not change with `filter`, which only narrows the entries. An off-app record the tenant rejected stays on the ledger as its own entry while the case runs: `status` stays `AWAITING_TENANT` and `disputeId` names the case; it is not counted in `awaitingTenantKobo`.
          *
-         *     Auth: Landlord / Caretaker[SEE_LEDGER].
+         *     A caretaker who holds `RECORD_CASH` without `SEE_LEDGER` may read their own cash book only: the call is answered as `recordedByMe=true` whatever was sent, with `collectedKobo` and `outstandingKobo` 0 and `awaitingTenantKobo` the sum of their own records that wait for the tenant. A caretaker with neither permission: `403 ACCESS_DENIED`.
+         *
+         *     Auth: Landlord / Caretaker[SEE_LEDGER] / Caretaker[RECORD_CASH] (own records only).
          *
          *     Screens: 128 · Ledger (Ledger.dc.html)
          */
@@ -5431,9 +5435,9 @@ export interface paths {
         };
         /**
          * Live activity stream (SSE)
-         * @description Server-sent events fallback used when the WebSocket upgrade fails. `text/event-stream`, cookie auth; each event is `id:`, `event:` (the type) and `data:` (JSON). The `admin` topic part of the union is filtered by the caller's areas.
+         * @description Server-sent events fallback used when the WebSocket upgrade fails. `text/event-stream`, cookie auth; each event is `id:`, `event:` (the type) and `data:` (JSON). The stream carries what the caller's areas may read: the gate `feed` needs GATES, `incidents` needs GATES or GUARDS, and each event of the `admin` topic goes only to the areas it belongs to (`levy.line_paid` and `levy.complete` to MONEY, `landlord.joined` to PEOPLE, `enrolment.completed` to GATES or GUARDS, `roster.gap` to GUARDS; `export.ready` and `counts.updated` to every role). So Accounts may open the stream and receives the levy events and no gate event. The same filter applies to a STOMP subscription to `/topic/estates/{estateId}/admin`.
          *
-         *     Auth: Console[GATES].
+         *     Auth: Console (any role; events by area).
          *
          *     Screens: 160 · Good afternoon, Funmi — Overview dashboard (WebOverview.dc.html); 164 · Gate activity (WebGateActivity.dc.html).
          */
@@ -5521,7 +5525,9 @@ export interface paths {
         };
         /**
          * Notification preference matrix
-         * @description Auth: Console (any role).
+         * @description The seven rows of the design, in its order: `SOS_RAISED` (locked), `INCIDENT_RAISED`, `GATE_PHONE_OFFLINE`, `ROSTER_GAP`, `LANDLORD_JOINED`, `LEVY_FULLY_PAID`, `DAILY_SUMMARY`. The row "Landlord joined or invite expired" is the one row `LANDLORD_JOINED`: what is saved for it also applies to `LANDLORD_INVITE_EXPIRED`, which is not listed. A save may still send `LANDLORD_INVITE_EXPIRED` as a row of its own.
+         *
+         *     Auth: Console (any role).
          *
          *     Screens: 205 · Settings — Notification preferences (WebNotifPrefs.dc.html).
          */
@@ -5621,7 +5627,7 @@ export interface paths {
         put?: never;
         /**
          * Start an export
-         * @description Auth: Console (the role must hold the area of the data being exported; see ExportKind). Every kind is made in PDF, CSV and XLSX. LEVY_LINES is the lines of one levy as the levy screen lists them: `params` `{levyId, tab, streetId, q}`, `levyId` required (left out: 422 on `params.levyId`, issue REQUIRED), the others as the query parameters of `GET /estate/levies/{id}/lines`. ESTATE_STATEMENT is the payments made to the estate: `params` `{month, levyId, q}`, all optional (`month` as `YYYY-MM`), as the payments list filters them. A filter that cannot be read is 422 on `params.<name>`. Every request is written to the activity log.
+         * @description Auth: Console (the role must hold the area of the data being exported; see ExportKind). Every kind is made in PDF, CSV and XLSX. LEVY_LINES is the lines of one levy as the levy screen lists them (its columns "Reminders sent" and "Last reminder" hold what was sent: 0 and blank for a line never reminded): `params` `{levyId, tab, streetId, q}`, `levyId` required (left out: 422 on `params.levyId`, issue REQUIRED), the others as the query parameters of `GET /estate/levies/{id}/lines`. ESTATE_STATEMENT is the payments made to the estate: `params` `{month, levyId, q}`, all optional (`month` as `YYYY-MM`), as the payments list filters them. A filter that cannot be read is 422 on `params.<name>`. Every request is written to the activity log.
          *
          *     Screens: 160 · Good afternoon, Funmi — Overview dashboard (WebOverview.dc.html); 164 · Gate activity (WebGateActivity.dc.html); 189 · Residents (WebResidents.dc.html); 192 · Levies & payments (WebLevies.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 198 · Reports (WebReports.dc.html); 206 · Settings — Activity log (WebAuditLog.dc.html).
          */
@@ -6993,7 +6999,9 @@ export interface paths {
         };
         /**
          * Per-unit lines of a levy
-         * @description Auth: Console[MONEY].
+         * @description The lines in house order: the numbers in a unit label count as numbers (House 7, 8, 9, 10, 11), as in every list of the estate's units.
+         *
+         *     Auth: Console[MONEY].
          *
          *     Screens: 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html).
          */
@@ -7395,7 +7403,9 @@ export interface paths {
         };
         /**
          * Activity log
-         * @description Auth: Console[SETTINGS].
+         * @description What happened in the estate, newest first. The account and money actions a landlord, caretaker or tenant takes for themselves (a payout account set or changed, their payments, wallet, disputes, closing their account) are never listed, here or in the `AUDIT_LOG` export: the estate does not learn that or when a landlord changed where their rent is paid.
+         *
+         *     Auth: Console[SETTINGS].
          *
          *     Screens: 206 · Settings — Activity log (WebAuditLog.dc.html).
          */
@@ -8438,6 +8448,8 @@ export interface components {
          *     }
          */
         AuthConsoleLink: {
+            /** @description The estate the link is for, so the console opens that estate (`X-Estate-Id`) once the password is set. Null for a reset link. */
+            estateId?: components["schemas"]["Id"] | null;
             /** @enum {string} */
             purpose: "RESET" | "INVITE" | "ESTATE_APPROVED";
             /** Format: email */
@@ -9737,6 +9749,34 @@ export interface components {
             url?: string;
         };
         /**
+         * @description Payload of the realtime message `payment.updated` on the money topic of the tenancy (`/topic/tenancies/{tenancyId}/money`): a payment attempt of the tenant reached an end. `receiptReference` is there once the attempt is `SUCCEEDED` and paid bills (a power purchase has no receipt). The app reads `GET /tenant/payments/{id}` for the rest.
+         * @example {
+         *       "intentId": "0193f2a0-7c1e-7a3b-9d4e-000000000033",
+         *       "status": "SUCCEEDED",
+         *       "receiptReference": "GP-RNT-8F3K2Q"
+         *     }
+         */
+        TenantPaymentUpdatedMessage: {
+            intentId: components["schemas"]["Id"];
+            /** @enum {string} */
+            status: "SUCCEEDED" | "FAILED" | "EXPIRED" | "CANCELLED";
+            receiptReference?: string | null;
+        };
+        /**
+         * @description Payload of the realtime message `offapp.recorded` on the money topic of the tenancy: the landlord (or a caretaker) recorded a payment made outside the app and it waits for the tenant to confirm or reject. The app reads `GET /tenant/off-app-payments/{id}`. No amount travels in the message.
+         * @example {
+         *       "offAppPaymentId": "0193f2a0-7c1e-7a3b-9d4e-000000000052",
+         *       "status": "AWAITING_TENANT",
+         *       "chargeId": "0193f2a0-7c1e-7a3b-9d4e-000000000032"
+         *     }
+         */
+        TenantOffAppRecordedMessage: {
+            offAppPaymentId: components["schemas"]["Id"];
+            /** @enum {string} */
+            status: "AWAITING_TENANT";
+            chargeId?: components["schemas"]["Id"] | null;
+        };
+        /**
          * @description Payload of the realtime message `power.updated` on the money topic of the tenancy: a power purchase moved on. `attempt` counts the vending tries (1 to `maxAttempts`); `token` is there once the purchase is `DELIVERED`. The app reads `GET /tenant/power/purchases/{id}` for the rest.
          * @example {
          *       "purchaseId": "0193f2a0-7c1e-7a3b-9d4e-000000000071",
@@ -10036,6 +10076,8 @@ export interface components {
          *     }
          */
         TenantReceipt: {
+            /** @description Only on the receipt of a payment made outside the app that the tenant confirmed: the landlord's record (`GET /tenant/off-app-payments/{id}`). Left out for a payment made in the app. */
+            offAppPaymentId?: components["schemas"]["Id"];
             reference: string;
             amountKobo: components["schemas"]["Kobo"];
             feeKobo: components["schemas"]["Kobo"];
@@ -10530,6 +10572,7 @@ export interface components {
             activeWalkIn?: components["schemas"]["TenantWalkInRequest"];
             /** @description Omitted for household members. */
             rent?: {
+                /** @description Whole calendar days in Lagos from today to `dueOn`, never below 0. Home and Bills count the same way, so the two screens show the same number for the same rent. */
                 daysLeft: number;
                 paidUntil: components["schemas"]["Date"];
                 dueOn: components["schemas"]["Date"];
@@ -11973,6 +12016,7 @@ export interface components {
                 status: "UP_TO_DATE" | "OVERDUE";
                 paidUntil: components["schemas"]["Date"] | null;
                 dueOn: components["schemas"]["Date"] | null;
+                /** @description Whole calendar days in Lagos from today to `dueOn`, never below 0: the same number `GET /tenant/home` sends for the same rent. */
                 daysLeft?: number;
                 amountKobo?: components["schemas"]["Kobo"];
                 chargeId?: components["schemas"]["Id"];
@@ -12061,6 +12105,8 @@ export interface components {
                 method: "BANK_TRANSFER" | "USSD" | "WALLET";
                 feeKobo: components["schemas"]["Kobo"];
                 enabled: boolean;
+                /** @description Why the method is off, for the app to word: `WALLET_INSUFFICIENT` when the wallet does not cover the amount plus its fee. null when the method is on. */
+                reasonCode?: string | null;
                 reason?: string | null;
             }[];
             walletBalanceKobo: components["schemas"]["Kobo"];
@@ -12409,6 +12455,7 @@ export interface components {
             nextUpdateBy: components["schemas"]["Timestamp"];
         };
         /**
+         * @description `nextUpdateBy` is sent while the case is running; it is left out once the case has ended (`RESOLVED`, `CLOSED`), when nothing more is due.
          * @example {
          *       "id": "0193f2a0-7c1e-7a3b-9d4e-000000000046",
          *       "reference": "GP-CASE-5521",
@@ -12433,7 +12480,7 @@ export interface components {
             /** @enum {string} */
             status: "WAITING_FOR_LANDLORD" | "RESOLVED" | "ESCALATED" | "IN_REVIEW" | "CLOSED";
             respondBy: components["schemas"]["Timestamp"];
-            nextUpdateBy: components["schemas"]["Timestamp"];
+            nextUpdateBy?: components["schemas"]["Timestamp"];
             /** @description The landlord the report went to ("Emeka Okafor"). Left out when the home has no landlord on Gatepass. */
             landlordName?: string;
             /** @description What the landlord's record is called ("Rent · House 12"). */
@@ -13799,7 +13846,7 @@ export interface components {
             accountName: string;
             nameMatch: components["schemas"]["LandlordNameMatch"];
             schedule: components["schemas"]["LandlordPayoutSchedule"];
-            /** @description The current choice: this account is paid for every property. */
+            /** @description The choice as the landlord saved it: `true` when this account is paid for every property, `false` when they asked for it to serve one property (`propertyId` of the request) or left the switch off. */
             useForAll?: boolean;
         };
         /**
@@ -13871,11 +13918,13 @@ export interface components {
             hold?: components["schemas"]["LandlordPayoutHold"];
             verification: {
                 kyc: components["schemas"]["LandlordKycStatus"];
+                /** @description The landlord's properties and how many of them have a verified proof of ownership ("2 of 3 properties verified"). */
                 ownershipProofs: {
                     verified: number;
                     total: number;
                 };
             };
+            /** @description The landlord's caretakers who were invited or have joined (not the removed ones). */
             caretakers: components["schemas"]["LandlordCaretakerBrief"][];
             /** @description How many tenants live in the landlord's homes and are told when the payout account changes. The app shows the number before the landlord confirms a change (`PUT /landlord/payout-account`). */
             tenantsToNotify?: number;
@@ -13916,6 +13965,7 @@ export interface components {
             hold?: {
                 until: components["schemas"]["Timestamp"];
             };
+            /** @description Tenants told about the change, each counted once. 0 when a first account was set. */
             tenantsNotified: number;
         };
         /**
@@ -13938,7 +13988,7 @@ export interface components {
             title: string;
             subtitle: string;
             chip: string;
-            /** @description Days left to act; left out where nothing counts down. `DISPUTE`: days until the landlord's answer is due (`respondBy`), 0 on the last day; the item opens `GET /landlord/disputes/{id}`, is shown to the owner only and leads the list, the case due first on top. `PROPOSAL_COUNTERED`: days to reply. `INVITE_PENDING`: days until the invite expires, left out (chip "Waiting") for an invite that is renewed for as long as the tenancy waits. */
+            /** @description Days left to act; left out where nothing counts down. `DISPUTE`: whole calendar days in Lagos from today to the day of `respondBy`, 0 on the last day, the same number `GET /landlord/disputes/{id}` sends; the item opens `GET /landlord/disputes/{id}`, is shown to the owner only and leads the list, the case due first on top. `PROPOSAL_COUNTERED`: days to reply. `INVITE_PENDING`: days until the invite expires, left out (chip "Waiting") for an invite that is renewed for as long as the tenancy waits. */
             daysLeft?: number;
             /** @description The tenancy the item is about, when it has one. */
             tenancyId?: components["schemas"]["Id"];
@@ -15533,6 +15583,7 @@ export interface components {
             recordedBy?: string;
             reference?: string;
             offAppPaymentId?: components["schemas"]["Id"];
+            /** @description The case of an off-app record the tenant rejected; the entry keeps `status: AWAITING_TENANT` while the case runs. Left out otherwise. */
             disputeId?: components["schemas"]["Id"];
             /** @description The bill behind the line. */
             chargeId?: components["schemas"]["Id"];
@@ -15742,7 +15793,7 @@ export interface components {
             };
             statement: string;
             evidence: components["schemas"]["LandlordDisputeEvidence"][];
-            /** @description Days until `respondBy`; 0 on the last day and once the case has left `WAITING_FOR_LANDLORD`. */
+            /** @description Whole calendar days in Lagos from today to the day of `respondBy` (the dashboard counts the same way); 0 on the last day and once the case has left `WAITING_FOR_LANDLORD`. */
             daysLeft: number;
             status: components["schemas"]["LandlordDisputeStatus"];
             /** @description The tenant who opened the case. */
@@ -20213,10 +20264,30 @@ export interface components {
              * @enum {string}
              */
             type: "gate.event" | "visit.updated" | "gate_device.status" | "incident.raised" | "incident.updated" | "sos.raised" | "sos.recipient_updated" | "incident.closed" | "enrolment.completed" | "roster.gap" | "landlord.joined" | "levy.line_paid" | "levy.complete" | "export.ready" | "counts.updated" | "notification.created";
-            /** @description JSON payload of the SSE `data:` line: `gate.event` → a gate-activity row; `gate_device.status` → `{gateId, online, batteryPct, pendingEvents, lastSyncAt}`; `counts.updated` → `{cause}`, the event that may have changed a sidebar badge (`incident.raised`, `incident.closed`, `incident.reopened`, `sos.raised`, `roster.gap`, `roster.published`): read `GET /estate/nav-counts` again; `notification.created` → the `EstateNotification` row just written to the caller's own inbox (sent to that user only, without an `id:` line and not replayed after a reconnect: read `GET /estate/nav-counts` again); `export.ready` → `{exportId, kind, status}`; the others are small hints and the console refetches. */
+            /** @description JSON payload of the SSE `data:` line: `gate.event` → a gate-activity row; `gate_device.status` → `{gateId, online, batteryPct, pendingEvents, lastSyncAt}`; `counts.updated` → `{cause}`, the event that may have changed a sidebar badge (`incident.raised`, `incident.closed`, `incident.reopened`, `sos.raised`, `roster.gap`, `roster.published`): read `GET /estate/nav-counts` again; `notification.created` → the `EstateNotification` row just written to the caller's own inbox (sent to that user only, without an `id:` line and not replayed after a reconnect: read `GET /estate/nav-counts` again); `export.ready` → `{exportId, kind, status}`; `levy.line_paid` → `EstateLevyLinePaidMessage`; `levy.complete` → `EstateLevyCompleteMessage`; the others are small hints and the console refetches. */
             data: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * @description Payload of the realtime message `levy.line_paid` on `/topic/estates/{estateId}/admin` (MONEY area only): a line of a levy was paid. No amount and no payer travel in the message; the console reads the levy again.
+         * @example {
+         *       "levyId": "0193f2a0-0000-7000-8000-000000000101",
+         *       "levyLineId": "0193f2a0-0000-7000-8000-000000000102"
+         *     }
+         */
+        EstateLevyLinePaidMessage: {
+            levyId: components["schemas"]["Id"];
+            levyLineId: components["schemas"]["Id"];
+        };
+        /**
+         * @description Payload of the realtime message `levy.complete` on `/topic/estates/{estateId}/admin` (MONEY area only): the last line of a levy was paid.
+         * @example {
+         *       "levyId": "0193f2a0-0000-7000-8000-000000000101"
+         *     }
+         */
+        EstateLevyCompleteMessage: {
+            levyId: components["schemas"]["Id"];
         };
         /**
          * @description Inbox row; same item as the mirrored inbox (SYSTEM_DESIGN 7.2).
@@ -20773,7 +20844,7 @@ export interface components {
             /** @enum {string} */
             status: "QUEUED" | "RUNNING" | "READY" | "FAILED" | "EXPIRED";
             fileId?: components["schemas"]["Id"] | null;
-            /** @description Short-lived signed link, present when READY. */
+            /** @description Short-lived signed link, present when READY. The file is served with `Content-Disposition: attachment` and a readable name, for example `gatepass-levy-lines-2026-12-26.csv`. */
             url?: string | null;
             expiresAt?: components["schemas"]["Timestamp"] | null;
         };
@@ -21116,7 +21187,9 @@ export interface components {
          */
         EstateIncidentLinkedVisit: {
             visitId: components["schemas"]["Id"];
+            /** @description The visitor's name alone. */
             label: string;
+            /** @description The unit, then the gate and the time the visitor was let in (24-hour, Lagos) when the visit has them: "House 12 · Gate 1 · 12:36". */
             context: string;
         };
         /**
@@ -22147,7 +22220,7 @@ export interface components {
         EstateRosterCandidate: {
             guardId: components["schemas"]["Id"];
             name: string;
-            /** @description Assumption: display text ("Free", "On Gate 2 until 7 pm", "Just finished a night shift"); values are not listed in the catalogue. */
+            /** @description Display text of where the guard is around the slot ("Free", "On Gate 2 until 7 pm", "Just finished a night shift"). It never repeats `blockReason`: for `ROSTER_CONSECUTIVE_HOURS` the console words the hours itself from `consecutiveHours`. */
             availability: string;
             hoursThisWeek: number;
             usualGate: string | null;
@@ -23843,7 +23916,7 @@ export interface components {
             tenantLines: number;
             landlordLines: number;
             totalKobo: components["schemas"]["Kobo"];
-            /** @description Display text of the estate account the money settles into. */
+            /** @description Display text of the estate account the money settles into: the account name, the bank and the last four digits. Empty until an account is set. */
             paidInto: string;
             /** @description 7 days before, on the due date, then weekly. */
             reminderDates: components["schemas"]["Date"][];
@@ -28668,7 +28741,10 @@ export interface operations {
     };
     tenantGetRentOptions: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The total the tenant is about to pay, so the methods are judged against it. A value that is not a positive whole number: `422 VALIDATION_FAILED` on `amountKobo`. */
+                amountKobo?: number;
+            };
             header: {
                 /** @description The tenancy the resident is acting in. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Tenancy-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A tenancy the caller does not belong to: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/tenant/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a tenancy joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
                 "X-Tenancy-Id": components["parameters"]["TenancyId"];
