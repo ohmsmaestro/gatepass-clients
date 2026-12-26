@@ -74,6 +74,11 @@ export const paymentsCopy = {
     overdue: "Overdue",
     billLabel: (title: string, amount: string, due: string) =>
       `${title}, ${amount}, ${due}`,
+    // Not designed: a bill paid in part, and a payment the landlord
+    // recorded that the tenant has not confirmed yet (platform D-16).
+    paidSoFar: (amount: string) => `${amount} paid so far`,
+    awaitingConfirmation: (amount: string) =>
+      `${amount} recorded by your landlord, waiting for you to confirm`,
     electricity: "Electricity",
     electricityPrepaid: (maskedMeter: string) => `Prepaid meter ${maskedMeter}`,
     electricityPrepaidLeft: (maskedMeter: string, kilowattHours: string) =>
@@ -281,9 +286,10 @@ export const paymentsCopy = {
   /** 39 · Payment failed (PaymentFailed.dc.html) */
   failed: {
     heading: "Payment didn’t go through",
-    // TEN-175: the design's "No money left your account." needs the
-    // platform to confirm there was no debit, which the payment answer
-    // does not carry; this sentence is shown instead.
+    // TEN-175: the design's second sentence, shown only when the payment
+    // answer says so (`notDebited: true`).
+    notDebited: "No money left your account.",
+    // TEN-175: shown while the answer does not say either way.
     maybeDebited:
       "If you were debited, your bank reverses it within 24 hours or we credit your wallet.",
     fallbackReason: "Your bank didn’t complete the payment.",
@@ -291,7 +297,8 @@ export const paymentsCopy = {
     paidWith: "Paid with",
     reference: "Reference",
     status: "Status",
-    // The design's "Failed · not charged", without the unconfirmed half.
+    statusNotCharged: "Failed · not charged",
+    // The design's status without its second half, while the debit is unknown.
     statusFailedUnknown: "Failed",
     tipLead: "Tip:",
     tipBody: " bank transfer has no daily limit for rent and is free.",
@@ -300,10 +307,16 @@ export const paymentsCopy = {
     getHelp: "Get help",
     helpDraft: (reference: string) =>
       `My payment didn’t go through. Reference: ${reference}`,
-    // Not designed (TEN-175): the amount sent was not the amount asked for.
+    // TEN-175: the amount sent was not the amount asked for.
     mismatchHeading: "We received a different amount",
-    mismatchBody: (total: string) =>
-      `The amount sent didn’t match ${total}. It’s in your Gatepass wallet.`,
+    mismatchBody: (received: string, total: string) =>
+      `We received ${received}, not ${total}. It’s in your Gatepass wallet.`,
+    // Not designed: money that arrived after the payment had ended, or an
+    // answer that does not say how much arrived (platform D-11).
+    inWalletHeading: "Your money is in your wallet",
+    lateBody: (received: string) =>
+      `We received ${received} after this payment had ended. It’s in your Gatepass wallet.`,
+    inWalletBody: "The money you sent is in your Gatepass wallet.",
     mismatchStatus: "In your wallet",
     payFromWallet: "Pay from wallet",
     transferFailed: "We couldn’t start a bank transfer. Try again.",
@@ -422,6 +435,8 @@ export const paymentsCopy = {
     fee: "Fee",
     cashMethod: (methodName: string) => `${methodName} · confirmed by both`,
     paidUntil: (date: string) => `Paid until ${date}`,
+    coversPeriod: (fromDate: string, toDate: string) =>
+      `${fromDate} – ${toDate}`,
     qrLabel: "Receipt verification QR",
     qrNote:
       "Anyone can scan this to check the receipt is real. Signed by both parties’ ledger.",

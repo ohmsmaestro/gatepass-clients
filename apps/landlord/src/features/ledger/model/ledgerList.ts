@@ -18,6 +18,26 @@ import { copy } from "../../../shared/copy/en";
 
 export type LedgerEntry = Schema<"LandlordLedgerEntry">;
 export type LedgerPage = Schema<"LandlordLedgerResponse">;
+/** Net of one month of the list: collected, refunded and the difference. */
+export type LedgerMonthTotal = NonNullable<LedgerPage["months"]>[number];
+
+/**
+ * The month totals of every loaded page. A month that runs over two pages
+ * is totalled by the platform on each; the newest page's figure is kept.
+ */
+export function collectMonthTotals(
+  ledgerPages: readonly LedgerPage[],
+): LedgerMonthTotal[] {
+  const totalsByMonth = new Map<string, LedgerMonthTotal>();
+  for (const ledgerPage of ledgerPages) {
+    for (const monthTotal of ledgerPage.months ?? []) {
+      if (!totalsByMonth.has(monthTotal.month)) {
+        totalsByMonth.set(monthTotal.month, monthTotal);
+      }
+    }
+  }
+  return [...totalsByMonth.values()];
+}
 
 /** The filter chips of 128, as `GET /landlord/ledger?filter` takes them. */
 export type LedgerFilter =
@@ -125,6 +145,20 @@ function isMoneyOut(entry: LedgerEntry): boolean {
   return entry.amountKobo < 0 || entry.status === "PAID_OUT";
 }
 
+/**
+ * The landlord's own payment of an estate bill (a unit without a tenant,
+ * D-18): a negative service-charge or levy line with no tenancy behind it
+ * (platform SYSTEM_DESIGN section 18.6).
+ */
+function isOwnEstatePayment(entry: LedgerEntry): boolean {
+  return (
+    entry.amountKobo < 0 &&
+    entry.tenancyId === undefined &&
+    entry.refundedOn === undefined &&
+    (entry.kind === "SERVICE_CHARGE" || entry.kind === "LEVY")
+  );
+}
+
 function isSameName(firstName: string, secondName: string): boolean {
   return (
     firstName.trim().toLowerCase() === secondName.trim().toLowerCase() &&
@@ -150,26 +184,37 @@ export function presentLedgerEntry(
 ): LedgerEntryPresentation {
   const offAppMethod = offAppMethodOf(entry);
   const isOut = isMoneyOut(entry);
+  const isEstatePayment = isOwnEstatePayment(entry);
   const dayAndMonth = formatDayAndMonth(entry.date);
 
-  const kindLabel = isOut
-    ? entry.kind === "DEPOSIT"
-      ? copy.s128.depositRefund
-      : copy.s128.refund
-    : offAppMethod !== null
-      ? copy.s128.offAppKinds[offAppMethod]
-      : copy.s128.kinds[entry.kind];
+  const kindLabel = isEstatePayment
+    ? copy.s128.kinds[entry.kind]
+    : isOut
+      ? entry.kind === "DEPOSIT"
+        ? copy.s128.depositRefund
+        : copy.s128.refund
+      : offAppMethod !== null
+        ? copy.s128.offAppKinds[offAppMethod]
+        : copy.s128.kinds[entry.kind];
 
-  const iconKind: LedgerEntryIconKind = isOut
-    ? "moneyOut"
-    : offAppMethod !== null
-      ? "cash"
-      : entry.kind === "SERVICE_CHARGE" || entry.kind === "LEVY"
-        ? "house"
-        : "moneyIn";
+  const iconKind: LedgerEntryIconKind = isEstatePayment
+    ? "house"
+    : isOut
+      ? "moneyOut"
+      : offAppMethod !== null
+        ? "cash"
+        : entry.kind === "SERVICE_CHARGE" || entry.kind === "LEVY"
+          ? "house"
+          : "moneyIn";
 
   let lineParts: string[];
-  if (isOut) {
+  if (isEstatePayment) {
+    lineParts = [
+      copy.s128.paidToEstate,
+      ...(entry.method ? [copy.s128.methodWords[entry.method]] : []),
+      dayAndMonth,
+    ];
+  } else if (isOut) {
     lineParts = [
       entry.tenantName
         ? copy.s128.toTenant(entry.tenantName)
@@ -190,6 +235,10 @@ export function presentLedgerEntry(
       ...(entry.method ? [copy.s128.methodWords[entry.method]] : []),
       dayAndMonth,
     ];
+  }
+  // A payment that was later refunded or reversed says when.
+  if (entry.refundedOn !== undefined && !isOut) {
+    lineParts.push(copy.s128.refundedOn(formatDayAndMonth(entry.refundedOn)));
   }
 
   const amountText = isOut
@@ -215,7 +264,13 @@ export function presentLedgerEntry(
 
 /** A month heading or an entry: the flat rows of the virtualised list. */
 export type LedgerListItem =
-  | { type: "month"; key: string; title: string }
+  | {
+      type: "month";
+      key: string;
+      title: string;
+      /** "+₦2,775,000": the month's net, when the platform sent it. */
+      netText: string | null;
+    }
   | {
       type: "entry";
       key: string;
@@ -241,12 +296,17 @@ function monthTitle(monthKey: string): string {
 
 /**
  * The entries, kept in the platform's order (newest first), with a heading
- * before each new month of `date`. The contract carries no month net, so
- * none is shown: the phone never adds money up (ADR-06).
+ * before each new month of `date`. The month's net ("+₦2,775,000") comes
+ * from the platform's `months[]`; a month it did not total has none, since
+ * the phone never adds money up (ADR-06).
  */
 export function buildLedgerListItems(
   entries: readonly LedgerEntry[],
+  monthTotals: readonly LedgerMonthTotal[] = [],
 ): LedgerListItem[] {
+  const netKoboByMonth = new Map(
+    monthTotals.map((monthTotal) => [monthTotal.month, monthTotal.netKobo]),
+  );
   const listItems: LedgerListItem[] = [];
   let currentMonthKey: string | null = null;
   entries.forEach((entry, entryPosition) => {
@@ -258,6 +318,9 @@ export function buildLedgerListItems(
         type: "month",
         key: `month-${monthKey}-${entryPosition}`,
         title: monthTitle(monthKey),
+        netText: netKoboByMonth.has(monthKey)
+          ? formatNaira(netKoboByMonth.get(monthKey) ?? 0, { signed: true })
+          : null,
       });
     }
     const nextEntry = entries[entryPosition + 1];
@@ -340,6 +403,14 @@ export function entrySheetRows(
         ? copy.s128.disputed
         : presentation.statusText,
     },
+    ...(entry.refundedOn !== undefined
+      ? [
+          {
+            label: copy.s128.entryRefunded,
+            value: formatDate(entry.refundedOn),
+          },
+        ]
+      : []),
     ...(entry.recordedBy
       ? [
           {

@@ -1,17 +1,24 @@
 import { AppText } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
+import { copy } from "../../../shared/copy/en";
 
 interface LedgerMonthHeadingProps {
   /** "December 2026". */
   title: string;
+  /** "+₦2,775,000"; `null` when the platform sent no total for the month. */
+  netText: string | null;
 }
 
 /**
- * Heading above a month's entries. The design also draws the month's net
- * ("+₦2,775,000"); the contract does not carry it and the phone never adds
- * money up, so only the month is shown.
+ * Heading above a month's entries with the month's net on the right
+ * ("+₦2,775,000"). The net is the platform's (`months[]` of the ledger
+ * answer): the phone never adds money up, so a month without one shows
+ * only its name.
  */
-export function LedgerMonthHeading({ title }: LedgerMonthHeadingProps) {
+export function LedgerMonthHeading({
+  title,
+  netText,
+}: LedgerMonthHeadingProps) {
   return (
     <View style={styles.heading}>
       <AppText
@@ -22,10 +29,28 @@ export function LedgerMonthHeading({ title }: LedgerMonthHeadingProps) {
       >
         {title}
       </AppText>
+      {netText !== null ? (
+        <AppText
+          variant="bodySmall"
+          weight="bold"
+          tone="secondary"
+          accessibilityLabel={copy.s128.monthNet(netText)}
+        >
+          {netText}
+        </AppText>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { paddingTop: 20, paddingBottom: 8, paddingHorizontal: 4 },
+  heading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingTop: 20,
+    paddingBottom: 8,
+    paddingHorizontal: 4,
+  },
 });

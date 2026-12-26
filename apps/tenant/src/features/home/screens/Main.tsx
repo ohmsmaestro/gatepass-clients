@@ -325,6 +325,7 @@ export function Main() {
         </View>
         <ExpectedToday
           visitors={home.expectedToday}
+          hasMore={home.expectedTodayMore === true}
           onAllPassesPress={() => navigation.navigate("Passes")}
           onVisitorPress={(visitor) =>
             navigation.navigate(expectedRowTarget(visitor), {

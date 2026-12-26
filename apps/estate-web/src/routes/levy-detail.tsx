@@ -127,17 +127,15 @@ const LevyDetail = () => {
   });
   useResync(refreshLevy);
 
+  // The tab counts come with the lines, or with the bill before they load.
+  const lineCounts = lineList?.counts ?? levyDetail?.lineCounts;
   const tabs = useMemo(
     (): SegmentedTab<LevyLineTab>[] => [
-      { value: "ALL", label: "All", count: levy?.unitsBilled },
-      {
-        value: "OWES",
-        label: "Owes",
-        count: levy ? levy.unitsBilled - levy.unitsPaid : undefined,
-      },
-      { value: "PAID", label: "Paid", count: levy?.unitsPaid },
+      { value: "ALL", label: "All", count: lineCounts?.all },
+      { value: "OWES", label: "Owes", count: lineCounts?.owes },
+      { value: "PAID", label: "Paid", count: lineCounts?.paid },
     ],
-    [levy],
+    [lineCounts?.all, lineCounts?.owes, lineCounts?.paid],
   );
 
   const streetOptions = useMemo(

@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { AppState } from "react-native";
 import { openDeepLink } from "../../../app/navigation/deepLinks";
+import { reportPushDelivered } from "./deliveryReceipt";
 import { pushLink, readPushData } from "./pushRouter";
 import {
   WALK_IN_RESULT_TYPE,
@@ -49,6 +50,10 @@ export function handleNotificationResponse(
  * action reaches the app in a process the OS started for it (phone
  * locked, app killed).
  *
+ * Every push that reaches the running app (foreground or background) is
+ * answered with its delivery receipt
+ * (`POST /auth/notifications/{notificationId}/delivered`).
+ *
  * In the foreground the OS banner is never drawn: the in-app banner
  * announces the push (`usePushHandling`). A walk-in request stays in the
  * tray so it can still be answered from the lock screen, and what this
@@ -62,6 +67,9 @@ export function registerPushBackgroundHandlers(): void {
 
   Notifications.setNotificationHandler({
     async handleNotification(notification) {
+      // The receipt first, and not awaited: it stops the fallback text
+      // (15 s for a walk-in request) and must not delay the banner.
+      void reportPushDelivered(notification.request.content.data);
       const pushData = readPushData(notification.request.content.data);
       const isOwnResult = pushData?.type === WALK_IN_RESULT_TYPE;
       const isWalkInRequest = pushData?.type === "WALKIN_REQUEST";

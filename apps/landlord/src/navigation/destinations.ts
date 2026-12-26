@@ -123,6 +123,8 @@ export function useLandlordDestinations() {
         ),
       openPrivacyPolicy: () => navigation.navigate("PrivacyPolicy"),
       openTerms: () => navigation.navigate("Terms"),
+      openLicences: () => navigation.navigate("Licences"),
+      openYourData: () => navigation.navigate("YourData"),
       openSignOutSheet: () => navigation.navigate("SignOutSheet"),
 
       openReminders: () => navigation.navigate("Reminders"),

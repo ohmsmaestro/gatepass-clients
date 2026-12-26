@@ -31,7 +31,7 @@ interface AppErrorInput {
   status?: number;
   traceId?: string;
   details?: ApiErrorDetail[];
-  /** The `X-Request-Id` the client sent, for support and crash reports. */
+  /** The `X-Trace-Id` the client sent, for support and crash reports. */
   requestId?: string;
   cause?: unknown;
 }
@@ -163,7 +163,7 @@ function normalizeDetails(details: unknown): ApiErrorDetail[] {
 
 /** What the response headers add to the error envelope. */
 export interface ResponseErrorContext {
-  /** The `X-Request-Id` the client sent. */
+  /** The `X-Trace-Id` the client sent. */
   requestId?: string;
   /** The `Retry-After` header in seconds, sent with `RATE_LIMITED`. */
   retryAfterSeconds?: number;

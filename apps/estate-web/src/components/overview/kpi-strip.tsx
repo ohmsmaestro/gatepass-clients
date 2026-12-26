@@ -28,6 +28,26 @@ function changeLabel(changePercent: number): string {
   return `${changePercent >= 0 ? "+" : "−"}${Math.abs(changePercent)}%`;
 }
 
+/** "1 emergency alert · 1 at the gate": incidents per tab of Incidents. */
+function categoryWords(
+  categoryCounts: NonNullable<
+    NonNullable<Overview["openIncidents"]>["byCategory"]
+  >,
+): string {
+  return [
+    categoryCounts.emergency > 0
+      ? plural(categoryCounts.emergency, "emergency alert")
+      : null,
+    categoryCounts.gate > 0 ? `${categoryCounts.gate} at the gate` : null,
+    categoryCounts.visit > 0 ? `${categoryCounts.visit} about a visit` : null,
+    categoryCounts.estate > 0
+      ? `${categoryCounts.estate} around the estate`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /**
  * One card of up to four linked cells divided by hairlines: people inside,
  * today's entries, the service charge collected and the open incidents.
@@ -81,7 +101,18 @@ const KpiStrip = ({ overview, comparedWeekday }: KpiStripProps) => {
     });
   }
   if (openIncidents) {
-    const { byCategory } = openIncidents;
+    const { byCategory, urgentByCategory } = openIncidents;
+    const urgentChip = (
+      <StatusBadge
+        status="URGENT"
+        tone="danger"
+        label={`${openIncidents.urgent} urgent`}
+      />
+    );
+    // Where the urgent ones are: not only emergency alerts are urgent.
+    const urgentBreakdown = urgentByCategory
+      ? categoryWords(urgentByCategory)
+      : "";
     cells.push({
       key: "incidents",
       label: "Open incidents",
@@ -91,26 +122,13 @@ const KpiStrip = ({ overview, comparedWeekday }: KpiStripProps) => {
           ? openIncidents.count === 0
             ? "Nothing open"
             : "Open or being watched"
-          : [
-              byCategory.emergency > 0
-                ? plural(byCategory.emergency, "emergency alert")
-                : null,
-              byCategory.gate > 0 ? `${byCategory.gate} at the gate` : null,
-              byCategory.visit > 0 ? `${byCategory.visit} about a visit` : null,
-              byCategory.estate > 0
-                ? `${byCategory.estate} around the estate`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+          : categoryWords(byCategory),
       chip:
-        openIncidents.urgent > 0 ? (
-          <StatusBadge
-            status="URGENT"
-            tone="danger"
-            label={`${openIncidents.urgent} urgent`}
-          />
-        ) : undefined,
+        openIncidents.urgent === 0 ? undefined : urgentBreakdown ? (
+          <Tooltip text={urgentBreakdown}>{urgentChip}</Tooltip>
+        ) : (
+          urgentChip
+        ),
       to: "/incidents",
     });
   }

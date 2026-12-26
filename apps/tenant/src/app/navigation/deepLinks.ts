@@ -180,6 +180,12 @@ export function resolveLink(link: string): LinkTarget | null {
       return pushed("Power", undefined, "power.buy");
     case "settings":
       return second === "security" ? pushed("Security") : pushed("Settings");
+    case "privacy":
+      // `DATA_EXPORT_READY` names no route: the export screen reads the
+      // export of the home and offers the download.
+      return second === "export"
+        ? pushed("DataExportRequested")
+        : pushed("Privacy");
     case "support":
       return pushed("SupportChat");
     default:

@@ -5,6 +5,7 @@ import { ChangePasswordScreen } from "./screens/ChangePasswordScreen";
 import { HelpArticleScreen } from "./screens/HelpArticleScreen";
 import { HelpScreen } from "./screens/HelpScreen";
 import {
+  LicencesScreen,
   PrivacyPolicyScreen,
   TermsScreen,
 } from "./screens/LegalDocumentScreen";
@@ -14,6 +15,11 @@ import { ProfileScreen } from "./screens/ProfileScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { SignOutSheetScreen } from "./screens/SignOutSheetScreen";
 import { SupportChatScreen } from "./screens/SupportChatScreen";
+import { YourDataScreen } from "./screens/YourDataScreen";
+
+export { PendingClosureSheet } from "./components/PendingClosureSheet";
+
+export { useLegalDocument } from "./hooks/useLegalDocument";
 
 /**
  * Account, profile, settings, password, help, legal, sign out (137, 140–142, 144–149).
@@ -35,4 +41,6 @@ export const accountScreens: Partial<Record<LandlordRouteName, ComponentType>> =
     SupportChat: SupportChatScreen,
     PrivacyPolicy: PrivacyPolicyScreen,
     Terms: TermsScreen,
+    Licences: LicencesScreen,
+    YourData: YourDataScreen,
   };

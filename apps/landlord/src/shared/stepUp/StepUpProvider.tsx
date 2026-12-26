@@ -18,7 +18,7 @@ import { copy } from "../copy/en";
 /** What a step-up token is for; the platform accepts it for that one call. */
 export type StepUpPurpose = Extract<
   Schema<"AuthStepUpPurpose">,
-  "PAYOUT_ACCOUNT" | "PASSWORD_CHANGE"
+  "PAYOUT_ACCOUNT" | "PASSWORD_CHANGE" | "ACCOUNT_DELETION"
 >;
 
 /**

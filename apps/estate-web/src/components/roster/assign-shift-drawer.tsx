@@ -14,7 +14,6 @@ import type {
   Shift,
 } from "@/api/interfaces/roster";
 import {
-  SHIFT_LEFT_UNASSIGNED_CODE,
   createShiftApi,
   getRosterCandidatesApi,
   unassignShiftApi,
@@ -156,28 +155,33 @@ const AssignShiftDrawer = ({
       if (!locatedSlot || !slot?.shiftId || !instants) {
         return;
       }
+      const shiftVersion = slot.version;
+      if (currentGuard && shiftVersion === undefined) {
+        // A slot with a shift always carries its version; without one the
+        // grid is from an older answer and has to be read again.
+        NotifyWarning(
+          "Someone else changed this shift. Review and save again.",
+        );
+        onSaved();
+        return;
+      }
       setRefusalMessage(null);
-      const [savedShift, error] = currentGuard
-        ? await updateRequest.makeRequest({
-            shiftId: slot.shiftId,
-            version: slot.version ?? null,
-            previousShift: {
+      const [savedShift, error] =
+        currentGuard && shiftVersion !== undefined
+          ? await updateRequest.makeRequest({
+              shiftId: slot.shiftId,
+              version: shiftVersion,
+              guardId: values.guardId,
+              ...instants,
+              notifyNow: values.notifyNow,
+            })
+          : await createRequest.makeRequest({
               gateId: locatedSlot.gateId,
-              guardId: currentGuard.id,
-              startsAt: slot.startsAt ?? instants.startsAt,
-              endsAt: slot.endsAt ?? instants.endsAt,
-            },
-            guardId: values.guardId,
-            ...instants,
-            notifyNow: values.notifyNow,
-          })
-        : await createRequest.makeRequest({
-            gateId: locatedSlot.gateId,
-            guardId: values.guardId,
-            ...instants,
-            repeat: values.repeat,
-            notifyNow: values.notifyNow,
-          });
+              guardId: values.guardId,
+              ...instants,
+              repeat: values.repeat,
+              notifyNow: values.notifyNow,
+            });
       if (error) {
         showError(error);
         return;
@@ -293,11 +297,6 @@ const AssignShiftDrawer = ({
     }
     if (isStaleVersionError(error)) {
       NotifyWarning("Someone else changed this shift. Review and save again.");
-      onSaved();
-      return;
-    }
-    if (error.code === SHIFT_LEFT_UNASSIGNED_CODE) {
-      NotifyError(error.message);
       onSaved();
       return;
     }

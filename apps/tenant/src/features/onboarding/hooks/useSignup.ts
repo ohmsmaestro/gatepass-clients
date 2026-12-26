@@ -1,7 +1,28 @@
 import { useApiClient } from "@gatepass/mobile-shell";
 import { readDeviceInfo } from "@gatepass/mobile-shell/native";
-import { useMutation } from "@tanstack/react-query";
+import { AppError } from "@gatepass/api-client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSessionEntry } from "../../auth";
+import {
+  forgetSignupDocuments,
+  readSignupDocumentVersions,
+} from "../../privacy";
+
+/**
+ * Whether the platform refused sign-up because the Terms or the Privacy
+ * notice changed after the person read them: `422 VALIDATION_FAILED` with
+ * a `version` field whose issue is `OUTDATED`.
+ */
+export function isLegalVersionOutdated(signupError: AppError): boolean {
+  return (
+    signupError.code === "VALIDATION_FAILED" &&
+    signupError.details.some(
+      (errorDetail) =>
+        errorDetail.issue === "OUTDATED" &&
+        (errorDetail.field ?? "").endsWith("version"),
+    )
+  );
+}
 
 /**
  * Step 1 of 10: `POST /auth/signup/start` sends the code to the invited
@@ -28,12 +49,15 @@ export function useStartSignup() {
  * and the Terms and Privacy consents, then starts the session. A new
  * account has no PIN, so the root navigator opens Create PIN next.
  *
- * The consents say what the tick box said; the contract's consent entry is
- * `{ type, granted }` with no document version, so the platform records
- * the version in force. Throws `CONSENT_REQUIRED` when either is missing.
+ * The consents say what the tick box said and carry the `version` of the
+ * document the person could read (`GET /auth/legal/{type}`). Throws
+ * `CONSENT_REQUIRED` when either is missing, and `VALIDATION_FAILED`
+ * (`version`, `OUTDATED`) when a document changed meanwhile: the cached
+ * documents are then dropped so the new text is read before agreeing.
  */
 export function useCompleteSignup() {
   const apiClient = useApiClient();
+  const queryClient = useQueryClient();
   const enterSession = useSessionEntry();
   return useMutation({
     mutationFn: async (input: {
@@ -43,20 +67,43 @@ export function useCompleteSignup() {
       hasAgreedToTermsAndPrivacy: boolean;
     }) => {
       const device = await readDeviceInfo();
-      const { data: authSession } = await apiClient.POST(
-        "/auth/signup/complete",
-        {
-          body: {
-            signupToken: input.signupToken,
-            password: input.password,
-            consents: [
-              { type: "TERMS", granted: input.hasAgreedToTermsAndPrivacy },
-              { type: "PRIVACY", granted: input.hasAgreedToTermsAndPrivacy },
-            ],
-            device,
+      const versions = await readSignupDocumentVersions(apiClient, queryClient);
+      const { data: authSession } = await apiClient
+        .POST(
+          "/auth/signup/complete",
+          {
+            body: {
+              signupToken: input.signupToken,
+              password: input.password,
+              consents: [
+                {
+                  type: "TERMS",
+                  granted: input.hasAgreedToTermsAndPrivacy,
+                  ...(versions.TERMS === undefined
+                    ? {}
+                    : { version: versions.TERMS }),
+                },
+                {
+                  type: "PRIVACY",
+                  granted: input.hasAgreedToTermsAndPrivacy,
+                  ...(versions.PRIVACY === undefined
+                    ? {}
+                    : { version: versions.PRIVACY }),
+                },
+              ],
+              device,
+            },
           },
-        },
-      );
+        )
+        .catch(async (thrownValue: unknown) => {
+          if (
+            thrownValue instanceof AppError &&
+            isLegalVersionOutdated(thrownValue)
+          ) {
+            await forgetSignupDocuments(queryClient);
+          }
+          throw thrownValue;
+        });
       if (!authSession) {
         throw new Error("The sign-up answer was empty.");
       }

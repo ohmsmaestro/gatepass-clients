@@ -26,8 +26,8 @@ import {
 } from "../model/profileView";
 
 /**
- * What "Terms & policies" lists. `LICENCES` is the open-source list the
- * legal viewer draws itself; it is not a document of the platform.
+ * What "Terms & policies" lists; each is read from
+ * `GET /auth/legal/{type}` by the legal viewer.
  */
 type ListedLegalDocument = "TERMS" | "PRIVACY" | "LICENCES";
 

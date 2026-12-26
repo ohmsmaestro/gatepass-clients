@@ -33,6 +33,7 @@ import {
 } from "../../auth";
 import { RegistrationProgress } from "../components/RegistrationProgress";
 import { useCompleteSignup } from "../hooks/useSignup";
+import { useLegalDocument } from "../../account";
 
 const RULE_STATE_LABELS = {
   met: copy.common.ruleMet,
@@ -53,6 +54,14 @@ interface PasswordFormValues {
   hasAgreed: boolean;
 }
 
+/** `422` field `version`, issue `OUTDATED`: a document changed since 106 opened. */
+function isConsentVersionOutdated(error: AppError): boolean {
+  return (
+    error.code === "VALIDATION_FAILED" &&
+    error.details.some((errorDetail) => errorDetail.field === "version")
+  );
+}
+
 function isSignupTokenExpired(error: AppError): boolean {
   return (
     error.code === "VALIDATION_FAILED" &&
@@ -71,6 +80,10 @@ export function SignupPasswordScreen() {
   const details = useRegistrationDraftStore((draft) => draft.details);
   const signupToken = useRegistrationDraftStore((draft) => draft.signupToken);
   const completeSignup = useCompleteSignup();
+  // Read when 106 opens (SYSTEM_DESIGN section 4.2): the consent names the
+  // version of the notice the person was offered.
+  const privacyNoticeQuery = useLegalDocument("PRIVACY");
+  const refetchPrivacyNotice = privacyNoticeQuery.refetch;
   const [completeError, setCompleteError] = useState<AppError | null>(null);
   const isCaretakerInvite = invite?.type === "CARETAKER";
 
@@ -116,10 +129,22 @@ export function SignupPasswordScreen() {
     }
     setCompleteError(null);
     completeSignup.mutate(
-      { signupToken, password: formValues.password, details },
+      {
+        signupToken,
+        password: formValues.password,
+        details,
+        privacyVersion: privacyNoticeQuery.data?.version,
+      },
       {
         // The session change swaps the navigator, which clears the draft.
-        onError: (thrownValue) => setCompleteError(toAppError(thrownValue)),
+        onError: (thrownValue) => {
+          const error = toAppError(thrownValue);
+          if (isConsentVersionOutdated(error)) {
+            // The notice changed: the next try sends the version in force.
+            void refetchPrivacyNotice();
+          }
+          setCompleteError(error);
+        },
       },
     );
   });
@@ -128,6 +153,8 @@ export function SignupPasswordScreen() {
   if (completeError !== null && !isRejectedByPolicy && !hasExpired) {
     if (isConsentRefused) {
       errorMessage = copy.s106.consentRequired;
+    } else if (isConsentVersionOutdated(completeError)) {
+      errorMessage = copy.s106.consentOutdated;
     } else if (completeError.code === "NAME_REQUIRED") {
       errorMessage = copy.s106.nameRequired;
     } else {

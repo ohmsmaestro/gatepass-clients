@@ -1,5 +1,7 @@
 /** not designed: "Copy last week" on 178 · Shift roster (WebShifts.dc.html) (estate PRD 6.7). */
+import { useEffect, useState } from "react";
 import { addDaysToDayKey, plural } from "@gatepass/core";
+import type { RosterCopyResponse } from "@/api/interfaces/roster";
 import { copyLastWeekRosterApi, getRosterApi } from "@/api/roster";
 import { useFetcher } from "@/components/hooks/use-fetcher";
 import { useRequest } from "@/components/hooks/use-request";
@@ -13,6 +15,7 @@ import {
 import {
   DAYS_PER_WEEK,
   assignedShiftCount,
+  copySkippedText,
   shortWeekRangeLabel,
 } from "@/utils/functions/roster";
 
@@ -21,7 +24,7 @@ interface CopyWeekDialogProps {
   /** Monday of the week shown, which receives the copies. */
   weekStart: string;
   onClose: () => void;
-  /** Shifts were copied: the grid is stale. */
+  /** The copy ran: the grid is stale. The dialog closes itself. */
   onCopied: () => void;
 }
 
@@ -29,7 +32,9 @@ interface CopyWeekDialogProps {
  * `/roster?modal=copy-week`: confirms copying last week's assignments
  * into the empty slots of the shown week. The copies are drafts and a
  * slot that already has a guard is never overwritten. The count in the
- * question is last week's assigned shifts.
+ * question is last week's assigned shifts. When the platform left some
+ * assignments out (`skipped[]`) the dialog stays open and lists each with
+ * its reason.
  */
 const CopyWeekDialog = ({
   isOpen,
@@ -50,6 +55,15 @@ const CopyWeekDialog = ({
       : null;
   const lastWeekLabel = shortWeekRangeLabel(lastWeekStart);
   const hasNothingToCopy = lastWeekShiftCount === 0;
+  /** The answer of a copy that left assignments out; `null` otherwise. */
+  const [copyOutcome, setCopyOutcome] = useState<RosterCopyResponse | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!isOpen) {
+      setCopyOutcome(null);
+    }
+  }, [isOpen]);
 
   async function copyLastWeek() {
     const [copyResponse, error] = await copyRequest.makeRequest(weekStart);
@@ -63,6 +77,12 @@ const CopyWeekDialog = ({
       );
       return;
     }
+    onCopied();
+    const skippedShifts = copyResponse.skipped ?? [];
+    if (skippedShifts.length > 0) {
+      setCopyOutcome(copyResponse);
+      return;
+    }
     if (copyResponse.created === 0) {
       NotifySuccess("Nothing to copy · every slot already has a guard");
     } else {
@@ -70,7 +90,40 @@ const CopyWeekDialog = ({
         `${plural(copyResponse.created, "shift")} copied · not published yet`,
       );
     }
-    onCopied();
+    onClose();
+  }
+
+  if (copyOutcome) {
+    const skippedShifts = copyOutcome.skipped ?? [];
+    return (
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title={
+          copyOutcome.created === 0
+            ? "No shifts copied"
+            : `${plural(copyOutcome.created, "shift")} copied · not published yet`
+        }
+        description={`${plural(skippedShifts.length, "shift")} from ${lastWeekLabel} ${skippedShifts.length === 1 ? "was" : "were"} not copied.`}
+        dimensions="lg"
+        footer={
+          <Button variant="primary" dimension="md" onClick={onClose}>
+            Done
+          </Button>
+        }
+      >
+        <ul className="divide-y divide-line-soft">
+          {skippedShifts.map((skippedShift) => (
+            <li
+              key={`${skippedShift.sourceShiftId}-${skippedShift.date}`}
+              className="py-2.5 text-base text-content"
+            >
+              {copySkippedText(skippedShift)}
+            </li>
+          ))}
+        </ul>
+      </Modal>
+    );
   }
 
   return (

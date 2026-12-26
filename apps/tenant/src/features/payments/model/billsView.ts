@@ -2,6 +2,7 @@ import {
   addDaysToDayKey,
   daysBetweenDayKeys,
   formatDayAndMonth,
+  formatNaira,
 } from "@gatepass/core";
 import type { IconName } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
@@ -69,6 +70,25 @@ export function billsHeroOf(bills: Bills, todayKey: string): BillsHero {
     charges,
     nextDueOn: charges[0]?.dueOn,
   };
+}
+
+/**
+ * What has already happened to a bill, for the grey line under its name:
+ * a payment the landlord recorded that waits for the tenant's answer
+ * (not counted as paid), or what has been paid so far. `amountKobo` on
+ * the bill is what is still owed.
+ */
+export function billProgressOf(charge: BillCharge): string | undefined {
+  const words = copy.payments.bills;
+  if ((charge.awaitingConfirmationKobo ?? 0) > 0) {
+    return words.awaitingConfirmation(
+      formatNaira(charge.awaitingConfirmationKobo ?? 0),
+    );
+  }
+  if ((charge.paidKobo ?? 0) > 0) {
+    return words.paidSoFar(formatNaira(charge.paidKobo ?? 0));
+  }
+  return undefined;
 }
 
 /** The icon tile of a bill row. */

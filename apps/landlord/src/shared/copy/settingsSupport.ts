@@ -125,6 +125,68 @@ export const settingsSupportCopy = {
     openWhatsApp: "Open WhatsApp",
   },
 
+  /**
+   * Not designed: "Your data", opened from 142. The landlord design sends
+   * data requests through support (147 section 6); the platform serves
+   * them (platform SYSTEM_DESIGN section 7.2). Every line is proposed.
+   */
+  yourData: {
+    title: "Your data",
+    /** The row on 142. */
+    settingsRow: "Your data",
+    settingsRowDetail: "Get a copy or close your account",
+    loading: "Loading your data request",
+    exportHeading: "Copy of your data",
+    exportBody:
+      "Ask for a copy of what Gatepass holds about you: your profile, properties, tenancies and payment records. It comes as a PDF and a CSV and is kept for 7 days.",
+    requestCopy: "Request a copy",
+    requestNewCopy: "Request a new copy",
+    exportRequested:
+      "We’re preparing your copy. We’ll tell you when it’s ready.",
+    exportAlreadyRequested:
+      "You’ve asked for a copy recently. You can ask again 24 hours after it’s ready.",
+    exportRequestFailed: "Couldn’t start your data export. Try again.",
+    exportPreparing: "Your copy is being prepared.",
+    exportReady: "Your copy is ready.",
+    exportReadyUntil: (expiryDate: string) =>
+      `Your copy is ready. It can be opened until ${expiryDate}.`,
+    exportExpired: "Your last copy has expired. Request a new one.",
+    exportFailed: "We couldn’t prepare your last copy. Request a new one.",
+    openPdf: "Open PDF",
+    openCsv: "Open CSV",
+    exportOpenFailed: "We couldn’t open that file.",
+    closureHeading: "Close your account",
+    closureBody:
+      "Closing your account signs you out everywhere. You have 7 days to sign in again and keep it; after that your details are erased. Financial records are kept for 6 years as the law requires.",
+    confirmLabel: (confirmWord: string) => `Type ${confirmWord} to confirm`,
+    closeAccount: "Close my account",
+    blockedTitle: "You can’t close your account yet",
+    /** `DELETION_BLOCKED` with the blocker `ACTIVE_TENANCIES`. */
+    blockedByTenancies:
+      "You still have tenants or invites waiting. End every tenancy and cancel open invites, then close your account.",
+    closureScheduled: (date: string) =>
+      `Your account will close on ${date}. Sign in before then to keep it.`,
+    closureScheduledNoDate:
+      "Your account is set to close. Sign in within 7 days to keep it.",
+    pendingClosure: {
+      title: (date: string) => `Your account is set to close on ${date}`,
+      titleNoDate: "Your account is set to close",
+      body: "Keep it to carry on using Gatepass. Nothing has been removed yet.",
+      keep: "Keep my account",
+      kept: "Your account is staying.",
+      failed: "Couldn’t keep your account. Try again.",
+    },
+  },
+
+  /** Not designed: "Licences" in the footer of 146 (TICKETS LND-227). */
+  licences: {
+    // Proposed.
+    title: "Licences",
+    // Proposed: the list could not be loaded and none is saved.
+    unavailable:
+      "We couldn’t load the open-source licences. Check your connection and try again.",
+  },
+
   /** Shared by 147 and 148. */
   legalDocument: {
     lastUpdated: (date: string) => `Last updated ${date}`,

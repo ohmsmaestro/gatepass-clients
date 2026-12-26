@@ -18,8 +18,8 @@ export function articleCountLabel(articles: number): string {
 
 /**
  * The guides and questions whose titles hold the typed words: what the
- * hero's search shows when the platform has no guide search (estate
- * SYSTEM_DESIGN gap G-10).
+ * hero's search shows in the design preview, and when a platform without
+ * `GET /estate/help/search` answers 404.
  */
 export function filterHelpTitles(
   estateHelp: EstateHelp | undefined,

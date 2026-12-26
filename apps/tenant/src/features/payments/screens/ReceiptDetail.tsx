@@ -1,6 +1,5 @@
 // 41 · Receipt (ReceiptDetail.dc.html)
 import {
-  formatDate,
   formatDateTime,
   formatNaira,
   formatRelativeDayAndTime,
@@ -38,7 +37,9 @@ import { useReceipt } from "../hooks/usePaymentHistory";
 import { useReceiptActions } from "../hooks/useReceiptActions";
 import {
   isOffAppReceipt,
+  isVoidedReceipt,
   payeeLineOf,
+  receiptCoversOf,
   receiptMethodOf,
   receiptPurposeOf,
 } from "../model/receiptView";
@@ -60,11 +61,10 @@ export function ReceiptDetail() {
   const receiptQuery = useReceipt(params.reference);
   const receipt = receiptQuery.data;
 
-  function openReport(shownReceipt: Receipt) {
+  function openReport(shownReceipt: Receipt, paymentId: string) {
     navigation.navigate("Dispute", {
       subjectType: "PAYMENT",
-      // The receipt carries no payment id; its reference names the payment.
-      subjectId: shownReceipt.reference,
+      subjectId: paymentId,
       title: receiptPurposeOf(shownReceipt),
       amountKobo: shownReceipt.amountKobo,
       reference: shownReceipt.reference,
@@ -72,20 +72,26 @@ export function ReceiptDetail() {
     });
   }
 
-  const canReport =
+  // A case is about the payment behind the receipt. A payment made
+  // outside the app has none (it is answered on 44), and a voided receipt
+  // has nothing left to report.
+  const reportablePaymentId =
     receipt !== undefined &&
     receipt.dispute === undefined &&
-    !isOffAppReceipt(receipt);
+    !isOffAppReceipt(receipt) &&
+    !isVoidedReceipt(receipt)
+      ? (receipt.paymentId ?? undefined)
+      : undefined;
   const header = (
     <HeaderBar
       title={receiptCopy.title}
       onBackPress={() => navigation.goBack()}
       rightSlot={
-        canReport ? (
+        receipt !== undefined && reportablePaymentId !== undefined ? (
           <Pressable
             accessibilityRole="button"
             hitSlop={12}
-            onPress={() => openReport(receipt)}
+            onPress={() => openReport(receipt, reportablePaymentId)}
           >
             <AppText variant="bodySmall" weight="semiBold" tone="deny">
               {receiptCopy.report}
@@ -148,7 +154,7 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
   const receiptActions = useReceiptActions(receipt);
   const { dispute } = receipt;
 
-  const isRefunded = receipt.settlement.status === "REVERSED";
+  const isVoided = isVoidedReceipt(receipt);
   const property = [tenantContext?.unitLabel, tenantContext?.estateName]
     .filter(Boolean)
     .join(", ");
@@ -162,10 +168,7 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
       : [{ label: receiptCopy.property, value: property }]),
     {
       label: receiptCopy.covers,
-      value:
-        receipt.paidUntil !== null
-          ? receiptCopy.paidUntil(formatDate(receipt.paidUntil))
-          : receipt.covers.map((line) => line.label).join(", "),
+      value: receiptCoversOf(receipt),
     },
     { label: receiptCopy.method, value: receiptMethodOf(receipt) },
     {
@@ -199,7 +202,9 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
           eyebrow: receiptCopy.eyebrow,
           title: receiptPurposeOf(receipt),
           amountKobo: receipt.amountKobo,
-          pill: isRefunded ? (
+          pill: isVoided ? (
+            <StatusPill tone="deny" label={receiptCopy.pill.voided} />
+          ) : receipt.settlement.status === "REVERSED" ? (
             <StatusPill tone="neutral" label={receiptCopy.pill.refunded} />
           ) : (
             <StatusPill tone="lime" label={`✓ ${receiptCopy.pill.paid}`} />

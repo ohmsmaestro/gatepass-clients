@@ -75,7 +75,8 @@ function LegalBlockView({ block }: { block: LegalBlock }) {
 }
 
 /**
- * The Terms or the Privacy notice, read inside the app from
+ * The Terms, the Privacy notice or the open-source licences, read inside
+ * the app from
  * `GET /auth/legal/{type}`; works before sign-in. Under the title: the
  * version and the date it took effect. Offline with nothing read yet:
  * "Connect to read this."
@@ -84,11 +85,9 @@ export function LegalDocument() {
   const navigation = useTenantNavigation();
   const route = useTenantRoute<"LegalDocument">();
   const requestedType = route.params?.type ?? "TERMS";
-  // The open-source list is the app's own; the platform has no such document.
-  const isLicences = requestedType === "LICENCES";
-  const documentType = isLicences ? "TERMS" : requestedType;
+  const documentType = requestedType;
   const isOnline = useIsOnline();
-  const documentQuery = useLegalDocument(isLicences ? undefined : documentType);
+  const documentQuery = useLegalDocument(documentType);
   const legalDocument = documentQuery.data;
   const blocks = useMemo(
     () => (legalDocument ? parseLegalMarkdown(legalDocument.bodyMd) : []),
@@ -97,21 +96,6 @@ export function LegalDocument() {
   const isOfflineFailure =
     documentQuery.isError &&
     (!isOnline || toAppError(documentQuery.error).isNetworkError);
-
-  if (isLicences) {
-    return (
-      <Screen>
-        <HeaderBar
-          title={copy.privacy.legal.licencesTitle}
-          backAccessibilityLabel={copy.common.back}
-          onBackPress={navigation.goBack}
-        />
-        <AppText variant="bodySmall" tone="secondary">
-          {copy.privacy.legal.licencesUnavailable}
-        </AppText>
-      </Screen>
-    );
-  }
 
   return (
     <Screen>

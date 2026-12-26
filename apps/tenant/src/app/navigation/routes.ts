@@ -47,10 +47,8 @@ type BuiltRouteParameters = {
     nextDueOn?: string;
   };
   TermsChange: { inviteId?: string; proposalId?: string } | undefined;
-  /** `LICENCES` is the app's own open-source list, not a platform document. */
-  LegalDocument:
-    | { type: Schema<"AuthLegalDocumentType"> | "LICENCES" }
-    | undefined;
+  /** `LICENCES` is the open-source list, a platform document like the others. */
+  LegalDocument: { type: Schema<"AuthLegalDocumentType"> } | undefined;
   NewPass:
     | {
         /** Preselects the pass type. */
@@ -194,7 +192,7 @@ type BuiltRouteParameters = {
   // Disputes and landlord-recorded payments (42–45)
   Dispute: {
     subjectType: "PAYMENT" | "OFF_APP_PAYMENT";
-    /** The receipt reference, or the id of the landlord-recorded payment. */
+    /** The payment's id (the receipt's `paymentId`), or the id of the landlord-recorded payment. */
     subjectId: string;
     /** The chip: "Rent · 2026". */
     title: string;

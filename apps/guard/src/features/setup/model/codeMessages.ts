@@ -1,6 +1,9 @@
 import type { AppError } from "@gatepass/api-client";
 import { copy } from "../../../i18n/en";
-import { generalErrorMessage } from "../../../lib/errors";
+import {
+  generalErrorMessage,
+  isAppUpdateRequiredError,
+} from "../../../lib/errors";
 
 /** Words under the device-code field of 67 for a refused or failed call. */
 export function enrolmentErrorMessage(error: AppError): string {
@@ -12,7 +15,8 @@ export function enrolmentErrorMessage(error: AppError): string {
     case "ENROL_CODE_USED":
       return copy.activate.alreadyUsed;
     default:
-      return error.isNetworkError
+      // A refused build reads as a failed call; it has its own words.
+      return error.isNetworkError && !isAppUpdateRequiredError(error)
         ? copy.activate.offline
         : generalErrorMessage(error);
   }

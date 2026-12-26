@@ -71,12 +71,17 @@ interface LevyScopePickerProps {
   blockIds: string[];
   onStreetsChange: (streetIds: string[]) => void;
   onBlocksChange: (blockIds: string[]) => void;
+  /** The estate's unit tags (`scopeOptions.tags` of the levy list). */
+  unitTags: { tag: string; count: number }[];
+  tags: string[];
+  onTagsChange: (tags: string[]) => void;
   error?: string;
 }
 
 /**
  * The units a levy covers when "Choose units" is picked: checklists of
- * the estate's streets and blocks with their unit counts. The summary
+ * the estate's streets and blocks with their unit counts, and of its
+ * unit tags when it has any. The summary
  * under it comes from the platform's preview, so a unit on a chosen
  * street and in a chosen block is counted once.
  */
@@ -85,6 +90,9 @@ const LevyScopePicker = ({
   blockIds,
   onStreetsChange,
   onBlocksChange,
+  unitTags,
+  tags,
+  onTagsChange,
   error,
 }: LevyScopePickerProps) => {
   const { streets, blocks } = EstateContext.useContainer();
@@ -117,6 +125,19 @@ const LevyScopePicker = ({
             chosenIds={blockIds}
             onChange={onBlocksChange}
           />
+          {unitTags.length > 0 ? (
+            <ScopeChecklist
+              heading="Tags"
+              idPrefix="levy-tag"
+              groups={unitTags.map((unitTag) => ({
+                id: unitTag.tag,
+                name: unitTag.tag,
+                units: unitTag.count,
+              }))}
+              chosenIds={tags}
+              onChange={onTagsChange}
+            />
+          ) : null}
         </div>
       )}
       {error ? (

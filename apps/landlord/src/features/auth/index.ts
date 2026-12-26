@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { LandlordRouteName } from "../../navigation/types";
+import { ForceUpdateScreen } from "./screens/ForceUpdateScreen";
 import { InviteCodeEntrySheet } from "./screens/InviteCodeEntrySheet";
 import { NewDeviceCodeScreen } from "./screens/NewDeviceCodeScreen";
 import { NoLandlordAccessScreen } from "./screens/NoLandlordAccessScreen";
@@ -12,6 +13,7 @@ import { SplashScreen } from "./screens/SplashScreen";
 export const authScreens: Partial<Record<LandlordRouteName, ComponentType>> = {
   Splash: SplashScreen,
   NoLandlordAccess: NoLandlordAccessScreen,
+  ForceUpdate: ForceUpdateScreen,
   SignIn: SignInScreen,
   NewDeviceCode: NewDeviceCodeScreen,
   ResetPassword: ResetPasswordScreen,

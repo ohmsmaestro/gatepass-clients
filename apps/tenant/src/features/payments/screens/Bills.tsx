@@ -41,6 +41,7 @@ import {
   type DueTone,
   billIconName,
   billsHeroOf,
+  billProgressOf,
   dueLabelOf,
   openCharges,
 } from "../model/billsView";
@@ -312,7 +313,10 @@ function BillRow({ charge, todayKey, onPress }: BillRowProps) {
       leading={<IconTile icon={billIconName(charge.kind)} />}
       title={charge.label}
       subtitle={
-        charge.kind === "RENT" ? billsCopy.rentPayee(charge.payee) : charge.payee
+        billProgressOf(charge) ??
+        (charge.kind === "RENT"
+          ? billsCopy.rentPayee(charge.payee)
+          : charge.payee)
       }
       accessibilityLabel={billsCopy.billLabel(
         charge.label,

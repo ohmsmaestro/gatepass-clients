@@ -48,6 +48,7 @@ import {
   type LedgerFilter,
   type LedgerListItem,
   buildLedgerListItems,
+  collectMonthTotals,
   cycleDateRange,
   filteredEmptyText,
   ledgerEntryTarget,
@@ -93,6 +94,7 @@ export function LedgerScreen() {
         ? []
         : buildLedgerListItems(
             ledgerPages.flatMap((ledgerPage) => ledgerPage.entries),
+            collectMonthTotals(ledgerPages),
           ),
     [ledgerPages, isFilterLoading],
   );
@@ -158,7 +160,7 @@ export function LedgerScreen() {
   const renderItem: ListRenderItem<LedgerListItem> = useCallback(
     ({ item: listItem }) =>
       listItem.type === "month" ? (
-        <LedgerMonthHeading title={listItem.title} />
+        <LedgerMonthHeading title={listItem.title} netText={listItem.netText} />
       ) : (
         <LedgerEntryRow
           entry={listItem.entry}

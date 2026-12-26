@@ -24,7 +24,7 @@ import { copy } from "../../../copy/en";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
 import { useSignupFlowStore } from "../../../state/signupFlow";
 import { createPasswordChecklist, passwordRefusalMessage } from "../../auth";
-import { useCompleteSignup } from "../hooks/useSignup";
+import { isLegalVersionOutdated, useCompleteSignup } from "../hooks/useSignup";
 
 const RULE_STATE_LABELS = {
   met: copy.common.ruleMet,
@@ -96,7 +96,11 @@ export function CreatePassword() {
     (signupToken === null && !environment.designPreview) ||
     (signupError !== null && hasSignupEnded(signupError));
   const isRejectedByPolicy = signupError?.code === "PASSWORD_POLICY";
-  const isConsentRefused = signupError?.code === "CONSENT_REQUIRED";
+  // The Terms or the Privacy notice changed after they were read.
+  const isLegalOutdated =
+    signupError !== null && isLegalVersionOutdated(signupError);
+  const isConsentRefused =
+    signupError?.code === "CONSENT_REQUIRED" || isLegalOutdated;
   const hasMismatch =
     confirmPassword.length > 0 &&
     password !== confirmPassword &&
@@ -265,7 +269,11 @@ export function CreatePassword() {
             tone="deny"
             variant="row"
             announce="alert"
-            message={copy.createPassword.consentRequired}
+            message={
+              isLegalOutdated
+                ? copy.createPassword.consentOutdated
+                : copy.createPassword.consentRequired
+            }
           />
         ) : null}
         {signupError &&

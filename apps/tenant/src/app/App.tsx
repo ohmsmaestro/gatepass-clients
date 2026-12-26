@@ -111,7 +111,7 @@ export function TenantApp() {
 /**
  * Every request names the home it is about (`X-Tenancy-Id`) and the build
  * and install that send it (`X-App-Version`, `X-App-Platform`,
- * `X-Install-Id`). The API client adds `X-Request-Id` itself.
+ * `X-Install-Id`). The API client adds `X-Trace-Id` itself.
  */
 async function requestHeaders(): Promise<Record<string, string>> {
   const { activeTenancyId } = useSessionStore.getState();

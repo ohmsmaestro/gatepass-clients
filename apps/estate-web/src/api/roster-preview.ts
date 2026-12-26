@@ -23,6 +23,7 @@ import type {
   RosterCandidateQuery,
   RosterChange,
   RosterCopyResponse,
+  RosterCopySkippedShift,
   RosterPublication,
   RosterPublishResponse,
   RosterSlot,
@@ -904,7 +905,7 @@ export function previewCreateShift(
 }
 
 export function previewUpdateShift(
-  shiftUpdate: Omit<ShiftUpdate, "previousShift">,
+  shiftUpdate: Omit<ShiftUpdate, "version"> & { version?: number },
 ): PreviewResult<Shift> {
   const { shiftId } = shiftUpdate;
   const shiftChanges = shiftUpdate;
@@ -954,7 +955,7 @@ export function previewUpdateShift(
 }
 
 export function previewUnassignShift(shiftId: string): PreviewResult<Shift> {
-  return previewUpdateShift({ shiftId, version: null, guardId: null });
+  return previewUpdateShift({ shiftId, guardId: null });
 }
 
 export function previewCopyLastWeek(
@@ -964,8 +965,9 @@ export function previewCopyLastWeek(
   const lastWeek = readWeek(addDaysToDayKey(weekStart, -DAYS_PER_WEEK));
   const today = todayDayKey();
   let created = 0;
+  const skipped: RosterCopySkippedShift[] = [];
   for (const previewShift of previewWeek.shifts) {
-    if (previewShift.guardId !== null || previewShift.date < today) {
+    if (previewShift.date < today) {
       continue;
     }
     const lastWeekShift = lastWeek.shifts.find(
@@ -978,14 +980,31 @@ export function previewCopyLastWeek(
     if (!lastWeekShift?.guardId) {
       continue;
     }
-    if (
-      refusalFor(
-        lastWeekShift.guardId,
-        previewShift.startsAt,
-        previewShift.endsAt,
-        previewShift.id,
-      )
-    ) {
+    const skippedShift = {
+      sourceShiftId: lastWeekShift.id,
+      gateName: gateNameOf(previewShift.gateId),
+      date: previewShift.date,
+      template: previewShift.template,
+      guardName: guardNameOf(lastWeekShift.guardId),
+    };
+    if (previewShift.guardId !== null) {
+      skipped.push({ ...skippedShift, reason: "SLOT_TAKEN" });
+      continue;
+    }
+    const guardRefusal = refusalFor(
+      lastWeekShift.guardId,
+      previewShift.startsAt,
+      previewShift.endsAt,
+      previewShift.id,
+    );
+    if (guardRefusal) {
+      skipped.push({
+        ...skippedShift,
+        reason:
+          guardRefusal.code === "ROSTER_CONSECUTIVE_HOURS"
+            ? "ROSTER_CONSECUTIVE_HOURS"
+            : "ROSTER_OVERLAP",
+      });
       continue;
     }
     fillShift(
@@ -995,7 +1014,7 @@ export function previewCopyLastWeek(
     );
     created += 1;
   }
-  return { data: { created } };
+  return { data: { created, skipped } };
 }
 
 export function previewPublishRoster(

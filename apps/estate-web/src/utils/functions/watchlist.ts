@@ -30,12 +30,14 @@ export function watchlistLastsLabel(lasts: WatchlistLasts): string {
 
 /**
  * "Until 23 Jan", "Permanent", "Ended 4 Jan" once it has run out, or
- * "Removed early" for an entry taken off the list: its `expiresAt` is
- * still the day it would have ended, which is not when it stopped.
+ * "Removed 2 Jan" for an entry taken off the list: its `expiresAt` is
+ * still the day it would have ended, so `removedAt` says when it stopped.
  */
 export function watchlistLastsText(watchlistEntry: WatchlistEntry): string {
   if (watchlistEntry.status === "REMOVED") {
-    return "Removed early";
+    return watchlistEntry.removedAt
+      ? `Removed ${formatDayAndMonth(watchlistEntry.removedAt)}`
+      : "Removed early";
   }
   if (watchlistEntry.status !== "ACTIVE") {
     return watchlistEntry.expiresAt

@@ -83,7 +83,11 @@ export function previewCommitUnitImport(
   if (jobId !== previewJob.id) {
     return { error: JOB_NOT_FOUND };
   }
-  previewJob = { ...previewJob, status: "IMPORTED" };
+  previewJob = {
+    ...previewJob,
+    status: "IMPORTED",
+    imported: previewJob.ready,
+  };
   return { data: { imported: previewJob.ready } };
 }
 

@@ -33,6 +33,13 @@ export const copy = {
     /** Not in the design or tickets. */
     offline: "No signal. Connect this phone and try again.",
     rateLimited: "Too many tries. Wait a minute and try again.",
+    /**
+     * Not in the design or tickets: the platform refused this build
+     * (`426 APP_UPDATE_REQUIRED`). The gate keeps working from the phone's
+     * own pass list, so this is a note, never a blocking screen.
+     */
+    updateRequired:
+      "This phone needs an app update. Tell the estate office. You can keep checking passes.",
     /** Not in the design or tickets. */
     somethingWentWrong: "Something went wrong. Try again.",
     /** Not in the design or tickets. */
@@ -173,6 +180,9 @@ export const copy = {
       "The guard list isn’t on this phone yet. Connect the phone to get it.",
     pinWasReset:
       "Your PIN was reset. Ask the security lead for your reset code.",
+    /** Not in the design or tickets: `guard.signed_out` with `GUARD_REMOVED`. */
+    guardWasRemoved:
+      "You were signed out because you are no longer on this estate’s guard list. Speak to the security lead.",
     /** Not in the design or tickets: a shift the estate closed by itself. */
     shiftWasClosed:
       "Your shift was closed because it ran past its end. Sign in to start a new one.",
@@ -465,7 +475,9 @@ export const copy = {
       const minutes = totalMinutes % 60;
       return [
         hours > 0 ? plural(hours, "hour", "hours") : null,
-        minutes > 0 || hours === 0 ? plural(minutes, "minute", "minutes") : null,
+        minutes > 0 || hours === 0
+          ? plural(minutes, "minute", "minutes")
+          : null,
       ]
         .filter(Boolean)
         .join(" ");
@@ -553,7 +565,10 @@ export const copy = {
     reasonNoSchedule: "Regular staff. Allowed today.",
     /** "Cleaner · staff pass since March 2026" */
     passLine: (roleLabel: string | null, since: string | null) =>
-      [roleLabel ?? "Staff", since === null ? null : `staff pass since ${since}`]
+      [
+        roleLabel ?? "Staff",
+        since === null ? null : `staff pass since ${since}`,
+      ]
         .filter(Boolean)
         .join(" · "),
     worksFor: "Works for",
@@ -656,7 +671,9 @@ export const copy = {
     title: (firstName: string) => `${firstName} is checked in`,
     /** "3 people are checked in" */
     titlePeople: (partySize: number) =>
-      partySize === 1 ? "1 person is checked in" : `${partySize} people are checked in`,
+      partySize === 1
+        ? "1 person is checked in"
+        : `${partySize} people are checked in`,
     body: (hostFirstName: string) =>
       `${hostFirstName} got a notification. The visit is on the on-site list until checkout.`,
     bodyOffline: (hostFirstName: string) =>
@@ -752,7 +769,8 @@ export const copy = {
       `No house called “${searchText}”. Check the number with the visitor.`,
     accessPaused: "Access paused",
     /** Not in the design or tickets: under "Access paused". */
-    accessPausedBody: "Visitors are paused for this house. Call the estate office.",
+    accessPausedBody:
+      "Visitors are paused for this house. Call the estate office.",
     /** Not in the design or tickets: clears the chosen house. */
     changeHouse: "Change house",
     visitorName: "Visitor’s name",
@@ -964,8 +982,11 @@ export const copy = {
     involvedNoPass: (purposeLabel: string, unitLabel: string) =>
       `${purposeLabel} · no pass · ${unitLabel}`,
     /** Not in the design or tickets: prefill from the on-site list or a verdict. */
-    involvedVisit: (visitorName: string, typeLabel: string, unitLabel: string) =>
-      `${visitorName} · ${typeLabel.toLowerCase()} · ${unitLabel}`,
+    involvedVisit: (
+      visitorName: string,
+      typeLabel: string,
+      unitLabel: string,
+    ) => `${visitorName} · ${typeLabel.toLowerCase()} · ${unitLabel}`,
     /** Not in the design or tickets: the recorder (GRD-165). */
     recorder: {
       title: "Voice note",
@@ -1301,13 +1322,19 @@ export const copy = {
       `Shift started · ${guardFirstName}`,
     /** "Gate 1 · handover from Bayo" */
     shiftStartedDetail: (gateName: string, fromGuard: string | null) =>
-      fromGuard === null ? gateName : `${gateName} · handover from ${fromGuard}`,
+      fromGuard === null
+        ? gateName
+        : `${gateName} · handover from ${fromGuard}`,
     /** Not in the design or tickets. */
     shiftEnded: (guardFirstName: string) => `Shift ended · ${guardFirstName}`,
     /** "Walk-in approved · Chinedu Eze" */
-    walkInApproved: (visitorName: string) => `Walk-in approved · ${visitorName}`,
+    walkInApproved: (visitorName: string) =>
+      `Walk-in approved · ${visitorName}`,
     /** "House 7 · approved by Adaeze" */
-    walkInApprovedDetail: (unitLabel: string, approverFirstName: string | null) =>
+    walkInApprovedDetail: (
+      unitLabel: string,
+      approverFirstName: string | null,
+    ) =>
       approverFirstName === null
         ? unitLabel
         : `${unitLabel} · approved by ${approverFirstName}`,

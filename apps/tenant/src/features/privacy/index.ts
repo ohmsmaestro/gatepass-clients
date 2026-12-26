@@ -13,6 +13,10 @@ import { RefundAccount } from "./screens/RefundAccount";
 
 export { DataExportConfirmSheet } from "./components/DataExportConfirmSheet";
 export { PendingDeletionSheet } from "./components/PendingDeletionSheet";
+export {
+  forgetSignupDocuments,
+  readSignupDocumentVersions,
+} from "./hooks/useLegalDocument";
 export { useRequestDataExport } from "./hooks/useRequestDataExport";
 
 /** Route name → screen, for the routes this feature has built. */

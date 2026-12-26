@@ -35,14 +35,13 @@ export function useHelp() {
 
 /**
  * How this build reaches support: whether "Landlord desk" is the in-app
- * chat (otherwise WhatsApp), the numbers to fall back on when the help
- * content named none, and the web page of the open-source licences.
+ * chat (otherwise WhatsApp) and the numbers to fall back on when the help
+ * content named none.
  */
 export function useSupportChannels() {
   return {
     isChatEnabled: environment.supportChat,
     fallbackPhone: environment.supportPhone,
     whatsAppNumber: environment.supportWhatsApp,
-    licencesUrl: `${environment.publicWebUrl}/licences`,
   };
 }

@@ -51,8 +51,9 @@ export function useLedger(filter: LedgerFilter, isEnabled = true) {
         }
         return ledgerPage;
       } catch (thrownValue) {
-        // The platform has no ledger yet and answers 404: that is the
-        // designed empty ledger with a zero summary, not an error.
+        // A 404 means there is no ledger to show yet (nothing recorded for
+        // the profile): the designed empty ledger with a zero summary.
+        // Every other failure is an error with a retry.
         if (isNotFound(thrownValue)) {
           return EMPTY_LEDGER_PAGE;
         }
@@ -154,9 +155,9 @@ export function useActiveTenancies(isEnabled = true) {
 
 /**
  * `GET /landlord/off-app-payments/{id}`: one off-app record, for the
- * waiting card opened from the ledger (130). Answers `null` when the
- * platform cannot give the record (it answers 404 until that endpoint is
- * live): the card is then drawn from the ledger row (gap G-08).
+ * waiting card opened from the ledger (130), with `recordedAt` and
+ * whether it can still be withdrawn. Answers `null` for a record that is
+ * gone (404): the card is then drawn from the ledger row.
  */
 export function useOffAppPayment(offAppPaymentId: string | null) {
   const apiClient = useApiClient();

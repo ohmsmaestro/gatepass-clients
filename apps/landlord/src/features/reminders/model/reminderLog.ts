@@ -82,7 +82,9 @@ export function reminderLogRows(
   now: Date = new Date(),
 ): ReminderLogRow[] {
   return entries.map((entry, entryPosition) => ({
-    key: `${entry.sentAt}-${entry.tenant}-${entry.channel}-${entryPosition}`,
+    key:
+      entry.id ??
+      `${entry.sentAt}-${entry.tenant}-${entry.channel}-${entryPosition}`,
     title: entry.tenant,
     tenantName: entry.tenant.split(" · ")[0] ?? entry.tenant,
     avatarTone: avatarToneOf(entry.trigger),

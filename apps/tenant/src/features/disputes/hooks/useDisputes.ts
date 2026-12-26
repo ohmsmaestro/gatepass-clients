@@ -12,7 +12,7 @@ import {
   type RejectOffAppPaymentRequest,
   createDispute,
   fetchDispute,
-  findDisputeForReceipt,
+  findDisputeForSubject,
   rejectOffAppPayment,
   withdrawDispute,
 } from "../api/disputesApi";
@@ -39,8 +39,8 @@ export interface ReportOutcome {
 /**
  * "Send report" on a payment: `POST /tenant/disputes`. A payment that
  * already has an open case (`DISPUTE_ALREADY_OPEN`) answers that case
- * instead: its id is read from the error details, or else from the case
- * list by the receipt reference. Other refusals are thrown as `AppError`.
+ * instead: its id is read from the error details (`disputeId`), or else
+ * from the case list by the payment id. Other refusals are thrown as `AppError`.
  */
 export function useReportPayment() {
   const apiClient = useApiClient();
@@ -67,7 +67,7 @@ export function useReportPayment() {
         }
         const openDisputeId =
           appError.textDetail("disputeId") ??
-          (await findDisputeForReceipt(apiClient, request.subjectId))?.id;
+          (await findDisputeForSubject(apiClient, request.subjectId))?.id;
         if (openDisputeId === undefined) {
           throw appError;
         }

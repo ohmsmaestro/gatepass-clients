@@ -12,6 +12,7 @@ import type {
   Roster,
   RosterCandidate,
   RosterChange,
+  RosterCopySkippedShift,
   RosterHours,
   RosterSlot,
   RosterTone,
@@ -505,6 +506,35 @@ export function rosterChangeText(rosterChange: RosterChange): string {
       ? `${previousGuardName} → unassigned`
       : `${previousGuardName} → ${guardName}`;
   return `${rosterChange.gateName} · ${dayText} · ${rosterChange.template}: ${whatChanged}`;
+}
+
+const COPY_SKIP_REASON_TEXT: Record<RosterCopySkippedShift["reason"], string> =
+  {
+    SLOT_TAKEN: "the slot already has a guard",
+    GUARD_REMOVED: "the guard is no longer on the team",
+    GATE_NOT_IN_USE: "the gate is no longer in use",
+    ROSTER_OVERLAP: "the guard is on another shift then",
+    ROSTER_CONSECUTIVE_HOURS: "it would be 14 hours or more in a row",
+  };
+
+/**
+ * "Walk gate · Thu 24 Dec · Evening · Chika: the slot already has a
+ * guard": an assignment "Copy last week" left out, with its reason.
+ */
+export function copySkippedText(skippedShift: RosterCopySkippedShift): string {
+  const dayNoon = noonOf(skippedShift.date);
+  const dayText = `${new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos",
+    weekday: "short",
+  }).format(new Date(dayNoon))} ${formatDayAndMonth(dayNoon)}`;
+  const slotParts = [skippedShift.gateName, dayText];
+  if (skippedShift.template) {
+    slotParts.push(skippedShift.template);
+  }
+  slotParts.push(firstNameOf(skippedShift.guardName));
+  const reasonText =
+    COPY_SKIP_REASON_TEXT[skippedShift.reason] ?? "it could not be copied";
+  return `${slotParts.join(" · ")}: ${reasonText}`;
 }
 
 /** Whole and half hours between two instants: 6, 12, 7.5. */

@@ -9,6 +9,7 @@ import {
   afterWalkInAnswered,
 } from "../../../data/invalidate";
 import { queryKeys } from "../../../data/keys";
+import { setGateAccessListener } from "../../../data/realtimeActions";
 import { usePushRegistrar } from "@gatepass/mobile-shell/native";
 import { noteGateAccess } from "../../passes";
 import { handleNotificationResponse } from "./backgroundHandlers";
@@ -131,6 +132,11 @@ export function usePushHandling(): void {
       },
     );
 
+    // The live `access.updated` message says the same as the two pushes.
+    setGateAccessListener((tenancyId, isAccessPaused) => {
+      void noteGateAccess(tenancyId, isAccessPaused);
+    });
+
     // An answer sent from the notification: Home and the request catch up.
     setWalkInDecisionListener((requestId, tenancyId) => {
       const affectedTenancyId =
@@ -157,6 +163,7 @@ export function usePushHandling(): void {
 
     return () => {
       receivedSubscription.remove();
+      setGateAccessListener(null);
       setWalkInDecisionListener(null);
       useForegroundPushStore.getState().dismiss();
     };

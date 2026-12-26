@@ -44,7 +44,7 @@ import {
 /** How many delivered tokens "Recent tokens" lists. */
 const RECENT_TOKEN_COUNT = 3;
 
-/** The platform has no meters to give: none saved, or the route is not there yet. */
+/** The platform has no meters to give for this home (`404 NOT_FOUND`). */
 function isNothingThere(thrownValue: unknown): boolean {
   if (thrownValue === null || thrownValue === undefined) {
     return false;

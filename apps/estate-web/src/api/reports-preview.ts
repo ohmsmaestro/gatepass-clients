@@ -33,6 +33,9 @@ const DECEMBER_REPORT: Required<MonthlyReport> = {
     overstays: 2,
     estateIssues: 1,
     avgHoursToClose: 4,
+    total: 9,
+    closed: 9,
+    maxHoursToClose: 4,
   },
   collection: {
     ratePct: 92,
@@ -44,7 +47,28 @@ const DECEMBER_REPORT: Required<MonthlyReport> = {
     gateId: "00000000-0000-4000-8000-00000000a7e1",
     name: "Gate 1",
     entries: 2108,
+    sharePct: 62,
   },
+  busiestGates: [
+    {
+      gateId: "00000000-0000-4000-8000-00000000a7e1",
+      name: "Gate 1",
+      entries: 2108,
+      sharePct: 62,
+    },
+    {
+      gateId: "00000000-0000-4000-8000-00000000a7e2",
+      name: "Gate 2",
+      entries: 884,
+      sharePct: 26,
+    },
+    {
+      gateId: "00000000-0000-4000-8000-00000000a7e3",
+      name: "Walk gate",
+      entries: 420,
+      sharePct: 12,
+    },
+  ],
 };
 
 function monthNumberOf(month: string): number {
@@ -84,10 +108,14 @@ function emptyReport(month: string): Required<MonthlyReport> {
       overstays: 0,
       estateIssues: 0,
       avgHoursToClose: 0,
+      total: 0,
+      closed: 0,
+      maxHoursToClose: 0,
     },
     collection: { ratePct: 0, billedKobo: 0, collectedKobo: 0 },
     guardHours: { worked: 0, rostered: 0 },
-    busiestGate: { ...DECEMBER_REPORT.busiestGate, entries: 0 },
+    busiestGate: { ...DECEMBER_REPORT.busiestGate, entries: 0, sharePct: 0 },
+    busiestGates: [],
   };
 }
 
@@ -127,6 +155,11 @@ function fullReport(month: string): Required<MonthlyReport> {
       overstays: 1 + (monthsBefore % 4),
       estateIssues: monthsBefore % 3,
       avgHoursToClose: 3 + (monthsBefore % 3),
+      total:
+        4 + (monthsBefore % 3) * 2 + (monthsBefore % 2) + (monthsBefore % 4),
+      closed:
+        4 + (monthsBefore % 3) * 2 + (monthsBefore % 2) + (monthsBefore % 4),
+      maxHoursToClose: 5 + (monthsBefore % 3),
     },
     collection: {
       ratePct: 97 - (monthsBefore % 4),
@@ -144,6 +177,10 @@ function fullReport(month: string): Required<MonthlyReport> {
       ...december.busiestGate,
       entries: scaled(december.busiestGate.entries, scale),
     },
+    busiestGates: december.busiestGates.map((gate) => ({
+      ...gate,
+      entries: scaled(gate.entries, scale),
+    })),
   };
 }
 
@@ -163,6 +200,7 @@ export function previewMonthlyReport(month: string): MonthlyReport {
           incidents: report.incidents,
           guardHours: report.guardHours,
           busiestGate: report.busiestGate,
+          busiestGates: report.busiestGates,
         }
       : {}),
     ...(seesMoney ? { collection: report.collection } : {}),
@@ -199,6 +237,12 @@ export function previewScheduledReports(): ScheduledReport[] {
 export function previewSaveScheduledReports(
   scheduledReports: ScheduledReport[],
 ): ScheduledReport[] {
-  previewScheduledReportList = scheduledReports;
+  // As the platform does: only the types sent are replaced.
+  previewScheduledReportList = previewScheduledReportList.map(
+    (storedReport) =>
+      scheduledReports.find(
+        (scheduledReport) => scheduledReport.type === storedReport.type,
+      ) ?? storedReport,
+  );
   return previewScheduledReportList;
 }

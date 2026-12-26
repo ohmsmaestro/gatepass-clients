@@ -59,10 +59,9 @@ export function rentLineLabel(option: RentOption): string {
 
 /**
  * The grey note under the total: "Covers 6 Jan 2027 – 5 Jan 2028", or
- * "Instalment 1 of 2 · next ₦900,000 on 6 Jul 2027". The contract names
- * the next date but not the next amount, so the amount of this instalment
- * is shown for it (agreed instalments are equal parts); the last
- * instalment has no "next".
+ * "Instalment 1 of 2 · next ₦900,000 on 6 Jul 2027" from the option's
+ * `nextInstalmentAmountKobo` and `nextInstalmentDueOn`. The last
+ * instalment has neither and names no "next".
  */
 export function rentNote(option: RentOption): string {
   if (
@@ -70,12 +69,13 @@ export function rentNote(option: RentOption): string {
     option.instalmentNo != null &&
     option.of != null
   ) {
-    return option.instalmentNo < option.of
+    return option.nextInstalmentAmountKobo != null &&
+      option.nextInstalmentDueOn != null
       ? copy.payments.checkout.instalmentNote(
           option.instalmentNo,
           option.of,
-          formatNaira(option.amountKobo),
-          formatDate(option.nextDue),
+          formatNaira(option.nextInstalmentAmountKobo),
+          formatDate(option.nextInstalmentDueOn),
         )
       : copy.payments.checkout.lastInstalmentNote(
           option.instalmentNo,
@@ -189,7 +189,11 @@ export function defaultMethodOf(
   )?.method;
 }
 
-/** The first plan of each kind the platform offers: full first, then the agreed instalment. */
+/**
+ * The first plan of each kind the platform offers: full first, then the
+ * agreed instalment. On an instalment plan the platform sends every open
+ * instalment, oldest first, and no full option; the oldest is the one paid.
+ */
 export function plansOf(rentOptions: RentOptions): RentOption[] {
   const fullOption = rentOptions.options.find(
     (option) => option.plan === "FULL",

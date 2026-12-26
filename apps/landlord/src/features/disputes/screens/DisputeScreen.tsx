@@ -1,4 +1,5 @@
 // 131 · Payment dispute (LandlordDispute.dc.html)
+import { firstNameOf } from "@gatepass/core";
 import {
   AppText,
   Banner,
@@ -298,7 +299,11 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
                   request.correctedAmountKobo ??
                   dispute.yourRecord.amountKobo)
                 : dispute.yourRecord.amountKobo,
-            tenantFirstName: null,
+            // "{Name} has been notified": the name comes with the case.
+            tenantFirstName:
+              firstNameOf(
+                answeredDispute.tenantName ?? dispute.tenantName ?? "",
+              ) || null,
           });
         },
         onError(thrownValue) {

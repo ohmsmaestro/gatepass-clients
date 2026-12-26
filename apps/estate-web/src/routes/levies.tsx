@@ -52,7 +52,6 @@ import {
 import { TableFooter } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
-import EstateContext from "@/context/estate-context";
 import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
@@ -99,7 +98,6 @@ const EMPTY_SUMMARY: LevySummary = {
  * this page.
  */
 const Levies = () => {
-  const { streets } = EstateContext.useContainer();
   const [searchParameters] = useSearchParams();
   const modal = useOverlay("modal");
   const exportJob = useExportJob();
@@ -111,9 +109,6 @@ const Levies = () => {
   /** The levy just billed; in memory only, so a reload has none. */
   const [billedLevy, setBilledLevy] = useState<LevyCreateResponse | null>(null);
 
-  const ensureStreets = streets.ensure;
-  useEffect(() => ensureStreets(), [ensureStreets]);
-
   const summaryRequest = useFetcher(getLevySummaryApi, {});
   const leviesRequest = useFetcher(
     getLeviesApi,
@@ -124,16 +119,6 @@ const Levies = () => {
     [],
     { cacheKey: "levies", tags: LIST_CACHE_TAGS },
   );
-  /*
-   * The list answers the count of its own tab only, so the other tab's
-   * count is read with a second request (the contract has no tab counts).
-   */
-  const otherTab: LevyListTab = tab === "ACTIVE" ? "COMPLETE" : "ACTIVE";
-  const otherTabRequest = useFetcher(getLeviesApi, {
-    status: otherTab,
-    page: 1,
-  });
-
   const summaryError = summaryRequest.error;
   const isSummaryNotServed = summaryError?.status === 404;
   const summary = isSummaryNotServed
@@ -147,16 +132,16 @@ const Levies = () => {
   // After a failed request the rows on screen belong to an earlier one.
   const levyList = listError ? undefined : leviesRequest.response;
   const shownRows = isListNotServed ? [] : levyList?.items;
-  const tabTotal = isListNotServed ? 0 : levyList?.total;
-  const otherTabTotal = otherTabRequest.error
-    ? undefined
-    : otherTabRequest.response?.total;
-  const hasNoBillsAtAll = tabTotal === 0 && (otherTabTotal ?? 0) === 0;
+  // The list carries the counts of both tabs, whatever tab is shown.
+  const tabCounts = isListNotServed
+    ? { active: 0, complete: 0 }
+    : levyList?.counts;
+  const hasNoBillsAtAll =
+    tabCounts !== undefined && tabCounts.active + tabCounts.complete === 0;
 
   function refreshMoney() {
     void summaryRequest.makeRequest();
     void leviesRequest.makeRequest();
-    void otherTabRequest.makeRequest();
   }
 
   const refreshTimer = useRef<number>();
@@ -183,30 +168,19 @@ const Levies = () => {
       {
         value: "ACTIVE",
         label: "Active",
-        count: tab === "ACTIVE" ? tabTotal : otherTabTotal,
+        count: tabCounts?.active,
       },
       {
         value: "COMPLETE",
         label: "Complete",
-        count: tab === "COMPLETE" ? tabTotal : otherTabTotal,
+        count: tabCounts?.complete,
       },
     ],
-    [tab, tabTotal, otherTabTotal],
+    [tabCounts?.active, tabCounts?.complete],
   );
 
-  const estateUnitCount = useMemo(() => {
-    const streetList = streets.value;
-    if (
-      !streetList ||
-      streetList.some((street) => street.units === undefined)
-    ) {
-      return undefined;
-    }
-    return streetList.reduce(
-      (unitCount, street) => unitCount + (street.units ?? 0),
-      0,
-    );
-  }, [streets.value]);
+  /** "Every unit · 86" and the tags of "Choose units", from the list. */
+  const scopeOptions = levyList?.scopeOptions;
 
   function showBilledLevy(createdLevy: LevyCreateResponse) {
     setBilledLevy(createdLevy);
@@ -422,7 +396,8 @@ const Levies = () => {
 
       <BillLevyModal
         isOpen={modal.value === BILL_MODAL}
-        estateUnitCount={estateUnitCount}
+        estateUnitCount={scopeOptions?.unitTotal}
+        unitTags={scopeOptions?.tags ?? []}
         onClose={modal.close}
         onBilled={showBilledLevy}
       />

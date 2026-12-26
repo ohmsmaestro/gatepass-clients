@@ -30,9 +30,13 @@ export interface ReceiptPresentation {
 const OPEN_DISPUTE_STATUSES: ReadonlySet<Schema<"LandlordDisputeStatus">> =
   new Set(["WAITING_FOR_LANDLORD", "ESCALATED", "IN_REVIEW"]);
 
-function settlementPill(
-  settlement: Receipt["settlement"],
-): ReceiptPresentation["pill"] {
+function settlementPill(receipt: Receipt): ReceiptPresentation["pill"] {
+  const settlement = receipt.settlement;
+  // A voided receipt (the payment was reversed or refunded) stays readable
+  // and says so, whatever its payout did.
+  if (receipt.status === "VOIDED") {
+    return { label: copy.s129.reversed, tone: "deny" };
+  }
   switch (settlement.status) {
     case "PAID_OUT":
       return { label: copy.s129.settled, tone: "lime" };
@@ -54,6 +58,35 @@ function settlementPill(
   }
 }
 
+/**
+ * "Covers" — "1 Mar 2027 – 28 Feb 2028" from `coversFrom` and `coversTo`;
+ * "Until {date}" from `paidUntil` when the platform sent no period (a
+ * receipt issued before the period was recorded); no row when the receipt
+ * covers no rent.
+ */
+function coversRows(receipt: Receipt): PaymentReceiptRow[] {
+  if (receipt.coversFrom && receipt.coversTo) {
+    return [
+      {
+        label: copy.s129.covers,
+        value: copy.s129.coversPeriod(
+          formatDate(receipt.coversFrom),
+          formatDate(receipt.coversTo),
+        ),
+      },
+    ];
+  }
+  if (receipt.paidUntil === null) {
+    return [];
+  }
+  return [
+    {
+      label: copy.s129.covers,
+      value: copy.s129.coversUntil(formatDate(receipt.paidUntil)),
+    },
+  ];
+}
+
 function receiptLabel(receipt: Receipt): string {
   const firstCover = receipt.covers[0];
   if (firstCover === undefined) {
@@ -67,8 +100,8 @@ function receiptLabel(receipt: Receipt): string {
 /**
  * The receipt card, its rows and timeline (TICKETS LND-185). "Settled to"
  * and "Settled on" appear only once the money has been paid out; "Covers"
- * reads "Until {date}" because the contract gives the end of the period
- * only. `now` decides which timeline events have happened.
+ * is the period of `coversFrom` – `coversTo`. `now` decides which timeline
+ * events have happened.
  */
 export function presentReceipt(
   receipt: Receipt,
@@ -84,14 +117,7 @@ export function presentReceipt(
     },
     { label: copy.s129.paid, value: formatDateTime(receipt.paidAt) },
     { label: copy.s129.method, value: copy.s129.methods[receipt.method] },
-    ...(receipt.paidUntil === null
-      ? []
-      : [
-          {
-            label: copy.s129.covers,
-            value: copy.s129.coversUntil(formatDate(receipt.paidUntil)),
-          },
-        ]),
+    ...coversRows(receipt),
     {
       label: copy.s129.gatepassFee,
       value: formatNaira(receipt.feeKobo),
@@ -127,7 +153,7 @@ export function presentReceipt(
 
   return {
     label: receiptLabel(receipt),
-    pill: settlementPill(receipt.settlement),
+    pill: settlementPill(receipt),
     amountKobo: receipt.amountKobo,
     payerLine: copy.s129.from(receipt.payer.name),
     rows,

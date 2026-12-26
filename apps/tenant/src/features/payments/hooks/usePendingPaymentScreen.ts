@@ -5,7 +5,11 @@ import { copy } from "../../../copy/en";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
 import { serverNow } from "../../../lib/serverClock";
 import { useMoneyStateStore } from "../../../state/moneyState";
-import { hasRunOut, secondsUntilExpiry } from "../model/paymentIntentWatch";
+import {
+  endedWithoutSuccess,
+  hasRunOut,
+  secondsUntilExpiry,
+} from "../model/paymentIntentWatch";
 import { useCancelPayment, usePaymentIntent } from "./usePaymentIntent";
 import { usePaymentRouting } from "./usePaymentRouting";
 
@@ -61,21 +65,22 @@ export function usePendingPaymentScreen(intentId: string) {
   }
 
   // Settled: on to the receipt, the failure or the token; a cancelled
-  // payment goes back to the checkout. An expired one stays here.
+  // payment goes back to the checkout. An expired one stays here, unless
+  // its money arrived late and is in the wallet (39 says so).
   const leaveToCheckoutRef = useRef(leaveToCheckout);
   leaveToCheckoutRef.current = leaveToCheckout;
   useEffect(() => {
     if (intent === undefined) {
       return;
     }
-    if (intent.status === "SUCCEEDED" || intent.status === "FAILED") {
+    if (intent.status === "SUCCEEDED" || endedWithoutSuccess(intent)) {
       openSettled(intent, purchaseId);
     } else if (intent.status === "CANCELLED") {
       leaveToCheckoutRef.current();
     }
-    // Only a change of status moves the screen on.
+    // Only a change of status, or of where the money is, moves the screen on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intent?.status]);
+  }, [intent?.status, intent?.notDebited]);
 
   function chooseAnotherMethod() {
     cancelPayment.mutate(intentId, {

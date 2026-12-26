@@ -88,18 +88,25 @@ export function ReceiptScreen() {
   }
 
   function openPdf(shownReceipt: Receipt) {
-    openStoredFile.mutate(shownReceipt.pdfFileId, {
-      onError(thrownValue) {
-        const error = toAppError(thrownValue);
-        showToast(
-          error.isNetworkError
-            ? copy.states.offlineWrite
-            : error.code === "UNEXPECTED_ERROR" || error.status === 404
-              ? copy.s129.pdfFailed
-              : generalErrorMessage(error),
-        );
+    // The receipt carries a short-lived link of its PDF; the stored file
+    // is asked for only when it does not (the PDF was not ready then).
+    openStoredFile.mutate(
+      shownReceipt.pdfUrl
+        ? { url: shownReceipt.pdfUrl }
+        : { fileId: shownReceipt.pdfFileId },
+      {
+        onError(thrownValue) {
+          const error = toAppError(thrownValue);
+          showToast(
+            error.isNetworkError
+              ? copy.states.offlineWrite
+              : error.code === "UNEXPECTED_ERROR" || error.status === 404
+                ? copy.s129.pdfFailed
+                : generalErrorMessage(error),
+          );
+        },
       },
-    });
+    );
   }
 
   return (

@@ -20,9 +20,22 @@ import type {
   UnitImportTemplate,
 } from "@/api/interfaces/unit-imports";
 
-/** The name the template is saved under (estate SYSTEM_DESIGN section 13). */
-const TEMPLATE_FILE_NAME = "gatepass-units-template.xlsx";
-const PREVIEW_TEMPLATE_FILE_NAME = "gatepass-units-template.csv";
+/**
+ * The name the template is saved under (estate SYSTEM_DESIGN section 13).
+ * The platform answers a CSV or a spreadsheet; the extension follows the
+ * `Content-Type` of the answer (`Content-Disposition` is not readable
+ * across origins).
+ */
+const TEMPLATE_FILE_STEM = "gatepass-units-template";
+const PREVIEW_TEMPLATE_FILE_NAME = `${TEMPLATE_FILE_STEM}.csv`;
+const SPREADSHEET_CONTENT_TYPE =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+function templateFileNameOf(templateFile: Blob): string {
+  return templateFile.type.startsWith(SPREADSHEET_CONTENT_TYPE)
+    ? `${TEMPLATE_FILE_STEM}.xlsx`
+    : `${TEMPLATE_FILE_STEM}.csv`;
+}
 
 function designPreviewResult<ResponseData>(
   previewResult: PreviewResult<ResponseData>,
@@ -52,14 +65,19 @@ async function getUnitImportTemplateApi(): Promise<
     );
     return {
       ...templateResponse,
-      data: { file: templateResponse.data, fileName: TEMPLATE_FILE_NAME },
+      data: {
+        file: templateResponse.data,
+        fileName: templateFileNameOf(templateResponse.data),
+      },
     };
   });
 }
 
 /**
  * Starts the check of an uploaded spreadsheet. Nothing is added: the job
- * says how many rows are ready, already exist or need fixing.
+ * says how many rows are ready, already exist or need fixing. `fileName`
+ * is the file's own name, which the job then carries. The check runs in
+ * this request, so the job normally comes back `CHECKED`.
  * `IMPORT_FILE_INVALID` and `IMPORT_TOO_MANY_ROWS` refuse the file.
  */
 function createUnitImportApi(importRequest: UnitImportCreateRequest) {
@@ -71,7 +89,10 @@ function createUnitImportApi(importRequest: UnitImportCreateRequest) {
   );
 }
 
-/** The job's state; polled while its `status` is `UPLOADED` or `IMPORTING`. */
+/**
+ * The job's state, with the file's name and size; polled while its
+ * `status` is `UPLOADED` or `IMPORTING`. `imported` is set once it is done.
+ */
 function getUnitImportApi({ jobId }: { jobId: string }) {
   if (IS_DESIGN_PREVIEW) {
     return designPreviewResult(previewUnitImport(jobId));

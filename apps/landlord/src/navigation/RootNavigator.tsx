@@ -8,6 +8,7 @@ import {
 import type { ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect } from "react";
+import { useAppVersionStore } from "../shared/appVersion/appVersion";
 import { useActiveLandlordProfileStore } from "../shared/bootstrap/activeLandlordProfile";
 import { environment } from "../shared/bootstrap/env";
 import { LandlordChooserScreen } from "../shared/bootstrap/LandlordContextChooser";
@@ -28,7 +29,7 @@ import { openHeldLandlordTarget } from "./targetDelivery";
 
 const Stack = createNativeStackNavigator<ParamListBase>();
 
-/** Splash and the "no landlord account" notice. */
+/** Splash, the "no landlord account" notice and the forced update. */
 const bootScreens = designRouteScreens(landlordRouteRegistry, "Root", "Boot");
 
 /** Flow routes a signed-out or half-registered user can open (106 links to them). */
@@ -147,11 +148,27 @@ function useNeedsLandlordChoice(): boolean {
 
 function SessionNavigator() {
   const status = useSessionStore((session) => session.status);
+  const isUpdateRequired = useAppVersionStore(
+    (appVersion) => appVersion.isUpdateRequired,
+  );
   const isChoosingLandlord = useNeedsLandlordChoice();
   const hasLandlordAccess = useSessionStore(
     (session) => resolveLandlordContext(session.memberships) !== null,
   );
   const hasSession = status === "onboarding" || status === "signedIn";
+
+  // A build the platform no longer supports gets the update screen alone,
+  // whatever the session (platform SYSTEM_DESIGN section 3).
+  if (isUpdateRequired) {
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {screenElements(
+          bootScreens,
+          (routeName) => routeName === "ForceUpdate",
+        )}
+      </Stack.Navigator>
+    );
+  }
 
   if (status === "booting" || (hasSession && !hasLandlordAccess)) {
     const onlyRouteName = status === "booting" ? "Splash" : "NoLandlordAccess";

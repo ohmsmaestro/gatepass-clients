@@ -11,8 +11,8 @@ export type StatementExportRequest = Schema<"LandlordStatementExportRequest">;
 
 /**
  * How a statement export ended: the file is `ready` at a short-lived link,
- * or it is still being prepared (`pending`) and the platform sends a
- * notification when it is done (gap G-09 interim).
+ * or it is still being prepared after the polling window (`pending`) and
+ * the platform announces it with a notification when it is done.
  */
 export type StatementExportResult =
   { outcome: "ready"; url: string } | { outcome: "pending" };
@@ -28,8 +28,8 @@ function wait(milliseconds: number): Promise<void> {
  * `POST /landlord/statements/export`, then `GET /landlord/exports/{id}`
  * until the file is ready (about twelve seconds at most). Serves "Export"
  * on 128, "PDF" / "CSV" on 133 and "Download statement" on 135 (TICKETS
- * LND-184). Throws when the job fails; a `NOT_FOUND` means the platform
- * has no statements yet. Never retried automatically.
+ * LND-184). Throws when the job fails (`FAILED`, `EXPORT_FAILED`) or its
+ * file has expired. Never retried automatically.
  */
 export function useStatementExport() {
   const apiClient = useApiClient();
@@ -52,10 +52,14 @@ export function useStatementExport() {
           "/landlord/exports/{id}",
           { params: { header, path: { id: exportJob.id } } },
         );
-        if (currentJob?.status === "FAILED") {
+        if (
+          currentJob?.status === "FAILED" ||
+          currentJob?.status === "EXPIRED"
+        ) {
           throw new Error("The statement could not be prepared.");
         }
-        if (currentJob?.url) {
+        // `url` is the 5-minute signed link of a `READY` job.
+        if (currentJob?.status === "READY" && currentJob.url) {
           return { outcome: "ready", url: currentJob.url };
         }
         await wait(POLL_INTERVAL_MILLISECONDS);

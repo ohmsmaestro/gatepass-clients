@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
   afterAccountChanged,
   afterDevicesChanged,
+  afterGateAccessChanged,
   afterGateActivity,
   afterNotificationsChanged,
   afterTenancyTermsChanged,
@@ -51,6 +52,7 @@ export const PUSH_TYPES = [
   "NEW_DEVICE_SIGNIN",
   "PHONE_CHANGED",
   "SUPPORT_REPLY",
+  "DATA_EXPORT_READY",
 ] as const;
 
 export type PushType = (typeof PUSH_TYPES)[number];
@@ -84,6 +86,7 @@ type CacheEffect =
   | "announcement"
   | "securityChanged"
   | "supportReplied"
+  | "dataExportReady"
   | "homeOnly"
   | "none";
 
@@ -276,6 +279,13 @@ const PUSH_TYPE_RULES: Record<PushType, PushTypeRule> = {
     link: always("gatepass://support"),
     effect: "supportReplied",
   },
+  // Carries `data.exportId` and no route (platform SYSTEM_DESIGN 11): the
+  // app opens Privacy & data → export, which reads the export itself.
+  DATA_EXPORT_READY: {
+    channel: PUSH_CHANNELS.security,
+    link: always("gatepass://privacy/export"),
+    effect: "dataExportReady",
+  },
 };
 
 function isPushType(type: string): type is PushType {
@@ -385,19 +395,7 @@ export function applyPushCacheEffect(
       }
       return;
     case "accessChanged":
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.passLists(tenancyId),
-      });
-      // `suspended` is on every pass, the open detail included.
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.passDetails(tenancyId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.passOptions(tenancyId),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.estate(tenancyId),
-      });
+      void afterGateAccessChanged(queryClient, tenancyId);
       return;
     case "tenancyChanged":
       void afterTenancyTermsChanged(queryClient, tenancyId);
@@ -414,6 +412,11 @@ export function applyPushCacheEffect(
     case "supportReplied":
       void queryClient.invalidateQueries({
         queryKey: queryKeys.supportConversation(tenancyId),
+      });
+      return;
+    case "dataExportReady":
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.privacyExport(tenancyId),
       });
       return;
     case "announcement":

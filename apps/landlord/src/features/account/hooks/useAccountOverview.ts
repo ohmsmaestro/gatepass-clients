@@ -67,8 +67,7 @@ function usePayoutAccountSummary({ isEnabled }: LandlordOnlyQueryOptions) {
 
 /**
  * `GET /landlord/settlements?month`: only `paidOutKobo` of the current
- * month is used. A failure (the endpoint answers 404 until it is built)
- * leaves "Settlements" without a sub-line.
+ * month is used. A failure leaves "Settlements" without a sub-line.
  */
 function useSettlementsOfMonth(
   month: string,
@@ -99,8 +98,7 @@ function useSettlementsOfMonth(
 
 /**
  * `GET /landlord/reminder-settings`: on or off, and for how many tenants.
- * A failure (404 until the endpoint is built) hides the sub-line and the
- * pill.
+ * A failure hides the sub-line and the pill.
  */
 function useReminderSettingsSummary({ isEnabled }: LandlordOnlyQueryOptions) {
   const apiClient = useApiClient();

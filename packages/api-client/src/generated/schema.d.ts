@@ -348,6 +348,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/notifications/{notificationId}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receipt for a push the phone showed
+         * @description The delivery receipt of a push (SYSTEM_DESIGN section 11). The app calls it when a push arrives, with the `notificationId` of the push's data. A push with a receipt stops the text message that waits as its fallback (`WALKIN_REQUEST`: 15 seconds); without one the text is sent. Only the caller's own pushes are touched; an unknown id or a second receipt changes nothing and still answers `204`. Screens: none (background).
+         */
+        post: operations["authRecordPushDelivered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/devices/current/pass-key": {
         parameters: {
             query?: never;
@@ -1219,7 +1239,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read the wordings of a message
+         * @description Every stored wording of the template `code` in one locale: each channel and tone, with its version.
+         */
+        get: operations["opsListMessageTemplates"];
         /**
          * Create or replace a message template
          * @description Catalogue row `PUT /ops/templates/**` (message templates). Assumption: the wildcard is modelled as one resource per template `code`; channel, locale and tone are in the body. Each save bumps `version`. Screens: 64 · Help & support (Help.dc.html); 146 · Help & support (LandlordHelp.dc.html); 207 · Help & support (WebHelp.dc.html).
@@ -1239,7 +1263,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read the public-holiday calendar
+         * @description Every stored holiday, in date order.
+         */
+        get: operations["opsGetHolidays"];
         /**
          * Replace the public-holiday calendar
          * @description Replaces the business-day calendar used for settlement dates. Screens: 64 · Help & support (Help.dc.html); 146 · Help & support (LandlordHelp.dc.html); 207 · Help & support (WebHelp.dc.html).
@@ -1306,6 +1334,66 @@ export interface paths {
          * @description Correction with a reason, audited. Moves money, so `Idempotency-Key` is required (section 3). Screens: 192 · Levies & payments (WebLevies.dc.html).
          */
         post: operations["opsRefundPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/app-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read every app's versions and feature switches
+         * @description One row per app and platform, as `GET /public/app-config` serves them.
+         */
+        get: operations["opsListAppConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/app-config/{app}/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an app's minimum version, latest version or feature switches
+         * @description Changes what `GET /public/app-config` returns for one app on one platform. A field left out keeps its value. Raising `minVersion` makes older builds of that app and platform get `426 APP_UPDATE_REQUIRED` within a minute (section 3). In `flags`, a name sent with `true` or `false` is set, a name sent with `null` is removed and a name not sent is kept: this is how a feature is switched on, switched off (kill switch) or retired. Audited with the reason.
+         */
+        put: operations["opsPutAppConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the audit log across estates
+         * @description The audit log of every estate and of the operations API itself, the newest first. An operations action carries its reason at the end of `summary`. Every filter is optional.
+         */
+        get: operations["opsSearchAudit"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5489,7 +5577,7 @@ export interface paths {
         put?: never;
         /**
          * Start an export
-         * @description Auth: Console (the role must hold the area of the data being exported; see ExportKind).
+         * @description Auth: Console (the role must hold the area of the data being exported; see ExportKind). As built (M6): MONTHLY_REPORT, DAY_REPORT, GATE_ACTIVITY, RESIDENTS and AUDIT_LOG are made in PDF, CSV and XLSX. LEVY_LINES and ESTATE_STATEMENT are answered 422 VALIDATION_FAILED (field `kind`, issue KIND_NOT_AVAILABLE) until billing provides them. A filter that cannot be read is 422 on `params.<name>`. Every request is written to the activity log.
          *
          *     Screens: 160 · Good afternoon, Funmi — Overview dashboard (WebOverview.dc.html); 164 · Gate activity (WebGateActivity.dc.html); 189 · Residents (WebResidents.dc.html); 192 · Levies & payments (WebLevies.dc.html); 193 · Q1 2027 — levy detail (WebLevyDetail.dc.html); 198 · Reports (WebReports.dc.html); 206 · Settings — Activity log (WebAuditLog.dc.html).
          */
@@ -7438,6 +7526,8 @@ export interface components {
              */
             photoUrl?: string;
             passwordChangedAt: components["schemas"]["Timestamp"];
+            /** @description Present only while a deletion of the account is waiting (PLT-261) — when the account will be erased. The app shows the pending-deletion screen and offers to cancel (`DELETE /{tenant,landlord}/account/deletion`). */
+            deletionScheduledFor?: components["schemas"]["Timestamp"];
         };
         /**
          * @description A home the user rents. `inviteId` is present while `status = INVITED` and is the id for `/tenant/tenancy-invites/{inviteId}`.
@@ -8057,7 +8147,7 @@ export interface components {
          * @example TERMS
          * @enum {string}
          */
-        AuthLegalDocumentType: "TERMS" | "PRIVACY" | "LANDLORD_TERMS" | "ESTATE_TERMS";
+        AuthLegalDocumentType: "TERMS" | "PRIVACY" | "LANDLORD_TERMS" | "ESTATE_TERMS" | "LICENCES";
         /**
          * @example {
          *       "type": "TERMS",
@@ -8127,6 +8217,8 @@ export interface components {
         AuthConsentChange: {
             type: components["schemas"]["AuthConsentType"];
             granted: boolean;
+            /** @description The version of the legal document the person read (`TERMS`, `PRIVACY`), as `GET /auth/legal/{type}` returned it. Optional. When sent it must be the version in force, otherwise `422` with field `version`, issue `OUTDATED`. Ignored for consents that accept no document. */
+            version?: string;
         };
         /**
          * @example [
@@ -8512,6 +8604,10 @@ export interface components {
             ok: boolean;
             components: components["schemas"]["PublicStatusComponent"][];
             checkedAt: components["schemas"]["Timestamp"];
+            /** @description The incident message operations posted; null when there is none. */
+            message?: string | null;
+            /** @description When the message was posted. */
+            messageAt?: components["schemas"]["Timestamp"] | null;
         };
         /**
          * @example {
@@ -8558,6 +8654,12 @@ export interface components {
             contact: components["schemas"]["PublicHelpContact"][];
             /** Format: uri */
             helpCentreUrl: string;
+            /** @description The audience's top questions, each with the address of its public page (`https://gatepass.ng/help/{slug}`). */
+            faqs?: {
+                question: string;
+                /** Format: uri */
+                url: string;
+            }[];
         };
         /**
          * @example {
@@ -9086,6 +9188,10 @@ export interface components {
         OpsSupportMessageCreateRequest: {
             body: string;
             attachmentFileIds?: components["schemas"]["Id"][];
+            /** @description Structured card shown under the message. */
+            card?: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * @description Assumption: shape derived from `sup_message`.
@@ -9175,8 +9281,11 @@ export interface components {
          *     }
          */
         OpsMessageTemplatePutRequest: {
-            /** @enum {string} */
-            channel: "PUSH" | "SMS" | "WHATSAPP" | "VOICE" | "EMAIL";
+            /**
+             * @description `IN_APP` is the inbox wording, and the one a channel without its own row falls back to.
+             * @enum {string}
+             */
+            channel: "PUSH" | "SMS" | "WHATSAPP" | "VOICE" | "EMAIL" | "IN_APP";
             locale: string;
             /** @enum {string|null} */
             tone?: "FRIENDLY" | "FIRM" | null;
@@ -9196,8 +9305,11 @@ export interface components {
          */
         OpsMessageTemplate: {
             code: string;
-            /** @enum {string} */
-            channel: "PUSH" | "SMS" | "WHATSAPP" | "VOICE" | "EMAIL";
+            /**
+             * @description `IN_APP` is the inbox wording, and the one a channel without its own row falls back to.
+             * @enum {string}
+             */
+            channel: "PUSH" | "SMS" | "WHATSAPP" | "VOICE" | "EMAIL" | "IN_APP";
             locale: string;
             /** @enum {string|null} */
             tone?: "FRIENDLY" | "FIRM" | null;
@@ -9266,6 +9378,8 @@ export interface components {
          */
         OpsStatusPutRequest: {
             components: components["schemas"]["PublicStatusComponent"][];
+            /** @description The incident message to show on the status page. An empty text takes the current one down; absent leaves it as it is. */
+            message?: string;
         };
         /**
          * @example {
@@ -9327,6 +9441,92 @@ export interface components {
             refundedKobo: components["schemas"]["Kobo"];
             reason?: string;
             refundedAt?: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @example {
+         *       "app": "TENANT",
+         *       "platform": "ANDROID",
+         *       "minVersion": "1.2.0",
+         *       "latestVersion": "1.4.0",
+         *       "updateUrl": "https://play.google.com/store/apps/details?id=ng.gatepass.tenant",
+         *       "flags": {
+         *         "powerVending": true
+         *       }
+         *     }
+         */
+        OpsAppConfig: {
+            /** @enum {string} */
+            app: "TENANT" | "LANDLORD" | "GUARD";
+            /** @enum {string} */
+            platform: "IOS" | "ANDROID";
+            minVersion: string;
+            latestVersion: string;
+            /** Format: uri */
+            updateUrl: string;
+            flags: {
+                [key: string]: boolean;
+            };
+        };
+        /**
+         * @description A field left out keeps its value.
+         * @example {
+         *       "minVersion": "1.2.0",
+         *       "flags": {
+         *         "powerVending": false
+         *       }
+         *     }
+         */
+        OpsAppConfigPutRequest: {
+            /** @description Dotted numbers, like `1.4.0`. Not newer than `latestVersion`. */
+            minVersion?: string;
+            latestVersion?: string;
+            /**
+             * Format: uri
+             * @description An https address.
+             */
+            updateUrl?: string;
+            /** @description Switches to set by name; `null` removes a name. */
+            flags?: {
+                [key: string]: boolean | null;
+            };
+        };
+        /**
+         * @example {
+         *       "id": "01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e70",
+         *       "at": "2026-12-24T13:14:00Z",
+         *       "estateId": "01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e03",
+         *       "actorType": "OPS",
+         *       "actorId": "01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e99",
+         *       "actorName": "Gatepass operations",
+         *       "actorRole": "Gatepass staff",
+         *       "action": "LANDLORD_PHONE_CHANGED",
+         *       "area": "SETTINGS",
+         *       "summary": "Changed the phone number of Emeka Okafor from +234 802 ••• 0147 to +234 802 ••• 0199 and signed them out of 2 devices. Reason: Video call, matched BVN photo",
+         *       "entityType": "LANDLORD_PROFILE",
+         *       "entityId": "01939f3e-5b7a-7c21-8d4f-3a1b2c3d4e04",
+         *       "client": "OPS"
+         *     }
+         */
+        OpsAuditEvent: {
+            id: components["schemas"]["Id"];
+            at: components["schemas"]["Timestamp"];
+            estateId?: components["schemas"]["Id"];
+            actorType: string;
+            actorId?: components["schemas"]["Id"];
+            actorName?: string;
+            actorRole?: string;
+            action: string;
+            area: string;
+            /** @description The full wording; an operations action ends with `Reason: …`. */
+            summary: string;
+            entityType?: string;
+            entityId?: components["schemas"]["Id"];
+            client: string;
+            clientLabel?: string;
+            ipAddress?: string;
+        };
+        OpsAuditEventListResponse: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["OpsAuditEvent"][];
         };
         /** @description E.164 Nigerian number. */
         Phone: string;
@@ -9664,12 +9864,19 @@ export interface components {
                 chargeId?: components["schemas"]["Id"];
                 label: string;
                 amountKobo: components["schemas"]["Kobo"];
+                /** @enum {string} */
+                kind?: "RENT" | "DEPOSIT" | "AGENCY_FEE" | "LEGAL_FEE" | "SERVICE_CHARGE" | "LEVY";
+                /** @description First day of the period of a rent bill; null for other bills. */
+                periodStart?: components["schemas"]["Date"] | null;
+                periodEnd?: components["schemas"]["Date"] | null;
             }[];
             paidAt: components["schemas"]["Timestamp"];
             paidUntil: components["schemas"]["Date"] | null;
             /** @description Assumption: `{name}` from Receipt.payer_name. */
             payer: {
                 name: string;
+                /** @description The home the payment was for. */
+                unitLabel?: string | null;
             };
             payee: {
                 name: string;
@@ -9684,11 +9891,28 @@ export interface components {
             timeline: {
                 label: string;
                 at: components["schemas"]["Timestamp"];
+                /** @description Same text as `label` (the landlord receipt names it `title`). */
+                title?: string;
+                /** @description The grey line under the step: the amount, the receipt reference. */
+                detail?: string;
             }[];
             /** Format: uri */
             verifyUrl: string;
             pdfFileId: components["schemas"]["Id"];
             dispute?: components["schemas"]["TenantDisputeRef"];
+            /**
+             * @description VOIDED once the payment was reversed or refunded; the receipt stays readable.
+             * @enum {string}
+             */
+            status?: "VALID" | "VOIDED";
+            /** @description The payment behind the receipt; null for a payment made outside the app. */
+            paymentId?: components["schemas"]["Id"] | null;
+            /** @description First day of the period the receipt's rent covers; null when it covers no rent. */
+            coversFrom?: components["schemas"]["Date"] | null;
+            /** @description Last day of that period. */
+            coversTo?: components["schemas"]["Date"] | null;
+            /** @description Short-lived download link of the PDF (`pdfFileId`); null until the PDF is ready. */
+            pdfUrl?: string | null;
         };
         /**
          * @example {
@@ -9810,6 +10034,16 @@ export interface components {
             status: "REQUESTED" | "PREPARING" | "READY" | "EXPIRED" | "FAILED";
             readyAt: components["schemas"]["Timestamp"] | null;
             expiresAt: components["schemas"]["Timestamp"] | null;
+            /**
+             * Format: uri
+             * @description Short-lived read URL of the PDF. Present only while `status` is `READY`.
+             */
+            pdfUrl?: string;
+            /**
+             * Format: uri
+             * @description Short-lived read URL of the CSV. Present only while `status` is `READY`.
+             */
+            csvUrl?: string;
         };
         /**
          * @example {
@@ -10140,6 +10374,8 @@ export interface components {
                 kwhLeft: number;
                 daysLeft: number;
             };
+            /** @description True when more people are expected today than `expectedToday` lists (it holds the first 20). The app then shows "more" and opens the pass list. */
+            expectedTodayMore?: boolean;
             /** @description Pass summaries `{passId, name, type, at, displayStatus, detail}`. */
             expectedToday: {
                 passId: components["schemas"]["Id"];
@@ -11563,6 +11799,10 @@ export interface components {
                 dueOn: components["schemas"]["Date"];
                 /** @enum {string} */
                 status: "OPEN" | "PART_PAID" | "PAID" | "CANCELLED";
+                /** @description What has been paid towards the bill; `amountKobo` is what is still owed. */
+                paidKobo?: components["schemas"]["Kobo"];
+                /** @description Recorded by the landlord as paid outside the app and not yet confirmed by the tenant (D-16). Not counted as paid. */
+                awaitingConfirmationKobo?: components["schemas"]["Kobo"];
             }[];
             /** @description Assumption: same block as `home.power`. */
             power?: {
@@ -11617,6 +11857,10 @@ export interface components {
                 nextDue: components["schemas"]["Date"];
                 coversFrom: components["schemas"]["Date"];
                 coversTo: components["schemas"]["Date"];
+                /** @description What the instalment after this one costs; null for a full payment and for the last instalment. */
+                nextInstalmentAmountKobo?: components["schemas"]["Kobo"] | null;
+                /** @description The day the instalment after this one falls due. */
+                nextInstalmentDueOn?: components["schemas"]["Date"] | null;
             }[];
             serviceChargeDue?: {
                 chargeId: components["schemas"]["Id"];
@@ -11708,6 +11952,20 @@ export interface components {
                 code: string;
                 message: string;
             };
+            /** @description The reference of this attempt at the payments provider. Quote it to support, also for a failed attempt. */
+            reference?: string;
+            /** @description The bills this payment is for, with the amount going to each. */
+            charges?: {
+                chargeId: components["schemas"]["Id"];
+                /** @enum {string} */
+                kind: "RENT" | "DEPOSIT" | "AGENCY_FEE" | "LEGAL_FEE" | "SERVICE_CHARGE" | "LEVY";
+                label: string;
+                amountKobo: components["schemas"]["Kobo"];
+            }[];
+            /** @description Sent once the payment has ended. true: nothing left the payer's account (declined, expired, cancelled). false on a failure: money did arrive and is in the payer's wallet (see `receivedKobo`). */
+            notDebited?: boolean;
+            /** @description What actually arrived when it was not the amount asked for (`failure.code` AMOUNT_MISMATCH) or arrived after the payment had ended. It was credited to the payer's wallet (D-11). */
+            receivedKobo?: components["schemas"]["Kobo"] | null;
         };
         /**
          * @example {
@@ -11762,6 +12020,19 @@ export interface components {
                 method: "BANK_TRANSFER" | "USSD" | "WALLET" | "CASH" | "TRANSFER" | "CHEQUE";
                 at: components["schemas"]["Timestamp"];
                 dispute?: components["schemas"]["TenantDisputeRef"];
+                /**
+                 * @description What was paid for: an electricity row opens Buy power, any other row its receipt.
+                 * @enum {string}
+                 */
+                kind?: "RENT" | "SERVICE_CHARGE" | "ELECTRICITY" | "OTHER";
+                /** @description What follows the day on the grey line: the units of a token or the payee ("Palm Estate RA"). null when there is nothing to add. */
+                detail?: string | null;
+                /** @description The payment of an in-app row; left out for a payment made outside the app. */
+                paymentId?: components["schemas"]["Id"];
+                /** @description The recorded payment of an off-app row. */
+                offAppPaymentId?: components["schemas"]["Id"];
+                /** @description The bill the money went to. */
+                chargeId?: components["schemas"]["Id"];
             }[];
             onTime: {
                 count: number;
@@ -11775,6 +12046,8 @@ export interface components {
                     rentKobo: components["schemas"]["Kobo"];
                     serviceChargeKobo: components["schemas"]["Kobo"];
                     electricityKobo: components["schemas"]["Kobo"];
+                    /** @description Deposit, agency and legal fees. */
+                    otherKobo?: components["schemas"]["Kobo"];
                 };
                 monthlyKobo: components["schemas"]["Kobo"][];
             };
@@ -11804,6 +12077,8 @@ export interface components {
                 amountKobo: components["schemas"]["Kobo"];
                 reference: string;
                 at: components["schemas"]["Timestamp"];
+                /** @description Why the money moved, in words: "Money received that could not be applied to a bill". */
+                note?: string | null;
             }[];
         };
         /**
@@ -11894,6 +12169,8 @@ export interface components {
             /** @enum {string} */
             status: "AWAITING_TENANT" | "CONFIRMED" | "DISPUTED" | "CORRECTED" | "WITHDRAWN";
             dispute?: components["schemas"]["TenantDisputeRef"];
+            /** @description The receipt issued on a confirmation; null on a rejection. */
+            receiptReference?: string | null;
         };
         /**
          * @example {
@@ -12849,6 +13126,11 @@ export interface components {
             chargeId?: components["schemas"]["Id"];
             label: string;
             amountKobo: components["schemas"]["Kobo"];
+            /** @enum {string} */
+            kind?: "RENT" | "DEPOSIT" | "AGENCY_FEE" | "LEGAL_FEE" | "SERVICE_CHARGE" | "LEVY";
+            /** @description First day of the period of a rent bill; null for other bills. */
+            periodStart?: components["schemas"]["Date"] | null;
+            periodEnd?: components["schemas"]["Date"] | null;
         };
         /**
          * @description Assumption: item shape of `timeline[]` is not pinned in the catalogue.
@@ -12862,6 +13144,8 @@ export interface components {
             at: components["schemas"]["Timestamp"];
             title: string;
             detail?: string;
+            /** @description Same text as `title` (the tenant receipt names it `label`). */
+            label?: string;
         };
         /**
          * @description Receipt, landlord view. `dispute` is present when the payment is contested.
@@ -12933,6 +13217,19 @@ export interface components {
             verifyUrl: string;
             pdfFileId: components["schemas"]["Id"];
             dispute?: components["schemas"]["LandlordDisputeRef"];
+            /**
+             * @description VOIDED once the payment was reversed or refunded; the receipt stays readable.
+             * @enum {string}
+             */
+            status?: "VALID" | "VOIDED";
+            /** @description The payment behind the receipt; null for a payment made outside the app. */
+            paymentId?: components["schemas"]["Id"] | null;
+            /** @description First day of the period the receipt's rent covers; null when it covers no rent. */
+            coversFrom?: components["schemas"]["Date"] | null;
+            /** @description Last day of that period. */
+            coversTo?: components["schemas"]["Date"] | null;
+            /** @description Short-lived download link of the PDF (`pdfFileId`); null until the PDF is ready. */
+            pdfUrl?: string | null;
         };
         /**
          * @example {
@@ -13055,6 +13352,16 @@ export interface components {
             status: "REQUESTED" | "PREPARING" | "READY" | "EXPIRED" | "FAILED";
             readyAt: components["schemas"]["Timestamp"] | null;
             expiresAt: components["schemas"]["Timestamp"] | null;
+            /**
+             * Format: uri
+             * @description Short-lived read URL of the PDF. Present only while `status` is `READY`.
+             */
+            pdfUrl?: string;
+            /**
+             * Format: uri
+             * @description Short-lived read URL of the CSV. Present only while `status` is `READY`.
+             */
+            csvUrl?: string;
         };
         /**
          * @example {
@@ -13238,6 +13545,8 @@ export interface components {
             accountName: string;
             nameMatch: components["schemas"]["LandlordNameMatch"];
             schedule: components["schemas"]["LandlordPayoutSchedule"];
+            /** @description The current choice: this account is paid for every property. */
+            useForAll?: boolean;
         };
         /**
          * @description Payouts are paused until `until` (24-hour hold after a password or payout-account change).
@@ -14171,6 +14480,8 @@ export interface components {
             channel: components["schemas"]["LandlordReminderChannel"];
             sentAt: components["schemas"]["Timestamp"];
             status: components["schemas"]["LandlordReminderDeliveryStatus"];
+            /** @description Who was reminded: "Adaeze Obi · House 12". */
+            tenant?: string;
         };
         /**
          * @example {
@@ -14909,6 +15220,12 @@ export interface components {
             channel: components["schemas"]["LandlordReminderChannel"];
             sentAt: components["schemas"]["Timestamp"];
             status: components["schemas"]["LandlordReminderDeliveryStatus"];
+            id?: components["schemas"]["Id"];
+            /** @description The bill the reminder was about. */
+            chargeId?: components["schemas"]["Id"];
+            tenancyId?: components["schemas"]["Id"];
+            /** @description Which reminder of the bill this is, counted from 1. */
+            sequenceNo?: number;
         };
         /**
          * @description Assumption: the catalogue writes a bare list with `?cursor`; served in the cursor envelope of section 3.
@@ -14959,6 +15276,12 @@ export interface components {
             reference?: string;
             offAppPaymentId?: components["schemas"]["Id"];
             disputeId?: components["schemas"]["Id"];
+            /** @description The bill behind the line. */
+            chargeId?: components["schemas"]["Id"];
+            /** @description The tenancy of the line; left out for the landlord's own payment of an estate bill. */
+            tenancyId?: components["schemas"]["Id"];
+            /** @description The day a payment was refunded or reversed; left out otherwise. */
+            refundedOn?: components["schemas"]["Date"];
         };
         /**
          * @description Portfolio ledger, newest first; the client groups by month of `date`.
@@ -15001,6 +15324,14 @@ export interface components {
             outstandingKobo: components["schemas"]["Kobo"];
             awaitingTenantKobo: components["schemas"]["Kobo"];
             entries: components["schemas"]["LandlordLedgerEntry"][];
+            /** @description Net totals per month of the entries in the list, newest first: collected, refunded and the difference. */
+            months?: {
+                /** @description YYYY-MM. */
+                month: string;
+                collectedKobo: components["schemas"]["Kobo"];
+                refundedKobo: components["schemas"]["Kobo"];
+                netKobo: components["schemas"]["Kobo"];
+            }[];
         };
         /**
          * @example {
@@ -15055,6 +15386,8 @@ export interface components {
             disputeId?: components["schemas"]["Id"];
             /** @description True while the tenant has not answered. */
             withdrawable: boolean;
+            /** @description When it was recorded. */
+            recordedAt?: components["schemas"]["Timestamp"];
         };
         /**
          * @example {
@@ -15144,6 +15477,8 @@ export interface components {
             evidence: components["schemas"]["LandlordDisputeEvidence"][];
             daysLeft: number;
             status: components["schemas"]["LandlordDisputeStatus"];
+            /** @description The tenant who opened the case. Sent with the disputes slice. */
+            tenantName?: string;
         };
         /**
          * @example {
@@ -15201,6 +15536,8 @@ export interface components {
             resolution: "RECORD_CORRECTED" | "RECORD_STANDS" | "WITHDRAWN" | null;
             resolvedAt: components["schemas"]["Timestamp"] | null;
             nextUpdateBy: components["schemas"]["Timestamp"] | null;
+            /** @description The tenant who opened the case. Sent with the disputes slice. */
+            tenantName?: string;
         };
         /**
          * @example {
@@ -15222,6 +15559,8 @@ export interface components {
             status: components["schemas"]["LandlordSettlementStatus"];
             on: components["schemas"]["Date"];
             itemCount: number;
+            /** @description Set while the payout is held after a payout-account change (D-14). */
+            holdUntil?: components["schemas"]["Timestamp"];
         };
         /**
          * @example {
@@ -15251,6 +15590,14 @@ export interface components {
                 on: components["schemas"]["Date"];
             } | null;
             items: components["schemas"]["LandlordSettlement"][];
+            /** @description The month's payouts together, after reversals and refunds taken off. */
+            totals?: {
+                /** @description YYYY-MM. */
+                month: string;
+                netKobo: components["schemas"]["Kobo"];
+                paidOutKobo: components["schemas"]["Kobo"];
+                pendingKobo: components["schemas"]["Kobo"];
+            };
         };
         /**
          * @description Assumption: derived from SettlementItem.
@@ -15338,6 +15685,11 @@ export interface components {
             /** @enum {string} */
             status: "OWES" | "PAID";
             paidAt?: components["schemas"]["Timestamp"];
+            /**
+             * @description Who the estate billed: the tenant living in the unit, or the landlord while it has no tenant (D-18). The landlord may pay either.
+             * @enum {string}
+             */
+            billedTo?: "TENANT" | "LANDLORD";
         };
         /**
          * @example [
@@ -15425,6 +15777,25 @@ export interface components {
                 code: string;
                 message: string;
             };
+            /** @enum {string} */
+            purpose?: "BILLS";
+            /** @description The bills' amount; `totalKobo` adds the fee. */
+            amountKobo?: components["schemas"]["Kobo"];
+            warnings?: string[];
+            /** @description The reference of this attempt at the payments provider. Quote it to support, also for a failed attempt. */
+            reference?: string;
+            /** @description The bills this payment is for, with the amount going to each. */
+            charges?: {
+                chargeId: components["schemas"]["Id"];
+                /** @enum {string} */
+                kind: "RENT" | "DEPOSIT" | "AGENCY_FEE" | "LEGAL_FEE" | "SERVICE_CHARGE" | "LEVY";
+                label: string;
+                amountKobo: components["schemas"]["Kobo"];
+            }[];
+            /** @description Sent once the payment has ended. true: nothing left the payer's account (declined, expired, cancelled). false on a failure: money did arrive and is in the payer's wallet (see `receivedKobo`). */
+            notDebited?: boolean;
+            /** @description What actually arrived when it was not the amount asked for (`failure.code` AMOUNT_MISMATCH) or arrived after the payment had ended. It was credited to the payer's wallet (D-11). */
+            receivedKobo?: components["schemas"]["Kobo"] | null;
         };
         /**
          * @description Assumption: pending-invite pointer on a caretaker row, mirroring household rows.
@@ -19642,6 +20013,8 @@ export interface components {
             tenancyId?: components["schemas"]["Id"];
             visitId?: components["schemas"]["Id"];
             unitId?: components["schemas"]["Id"];
+            /** @description A short state shown as a pill beside the result: `Inside` for a visitor who is in the estate; the state of a pass (`Scheduled`, `Active`, `Paused`, `Used`, `Expired`, `Revoked`, `Ended`); `Invited` or `Former` for a tenant who is not living in the home. Absent when there is nothing to flag. */
+            badge?: string;
         };
         /**
          * @description Sections are filtered by the caller's areas (a section the role may not see is an empty list). Plates match visits.
@@ -22308,7 +22681,7 @@ export interface components {
          */
         EstateServiceChargeBandList: components["schemas"]["EstateServiceChargeBand"][];
         /**
-         * @description Unit import job after the check. Poll while `status` is UPLOADED.
+         * @description Unit import job after the check. Poll while `status` is UPLOADED. As built (M6): the check runs in the upload request, so the job comes back CHECKED; .csv and .xlsx (first sheet) are read; rows whose unit exists already are counted in `existing` and skipped.
          * @example {
          *       "id": "0193f2a0-0000-7000-8000-000000000320",
          *       "status": "CHECKED",
@@ -22335,8 +22708,20 @@ export interface components {
             ready: number;
             existing: number;
             invalid: number;
+            /** @description The name sent with the upload; absent when none was sent. */
+            fileName?: string | null;
+            /**
+             * Format: int64
+             * @description Size of the uploaded file.
+             */
+            sizeBytes?: number;
+            /** @description Units created by the commit; absent until the import is done. */
+            imported?: number | null;
             problems: {
+                /** @description Row of the spreadsheet; the header is row 1. */
                 rowNo: number;
+                /** @description The unit the row names ("House 12"), when it could be read. */
+                unitLabel?: string | null;
                 messages: string[];
             }[];
         };
@@ -22348,6 +22733,8 @@ export interface components {
         EstateUnitImportCreateRequest: {
             /** @description File uploaded through POST /estate/files with purpose IMPORT. */
             fileId: components["schemas"]["Id"];
+            /** @description The name the file had on the user's computer, returned on the job so the screen can show it. Optional. */
+            fileName?: string | null;
         };
         /**
          * @example {
@@ -22875,6 +23262,11 @@ export interface components {
                 status: components["schemas"]["EstateSettlementStatus"];
                 on: components["schemas"]["Date"] | null;
             };
+            /**
+             * @description A reversed or refunded payment stays in the list and counts in no total.
+             * @enum {string}
+             */
+            status?: "SUCCESSFUL" | "REVERSED" | "REFUNDED";
         };
         /**
          * @description Money hub cards.
@@ -23060,6 +23452,19 @@ export interface components {
          */
         EstateLevyListResponse: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["EstateLevyRow"][];
+            /** @description Counts of the list's tabs. */
+            counts?: {
+                active: number;
+                complete: number;
+            };
+            /** @description What the scope picker of a new levy needs: the estate's unit total and its unit tags with how many units carry each. */
+            scopeOptions?: {
+                unitTotal: number;
+                tags: {
+                    tag: string;
+                    count: number;
+                }[];
+            };
         };
         /**
          * @example {
@@ -23072,6 +23477,8 @@ export interface components {
             amountPerUnitKobo: components["schemas"]["Kobo"];
             scope: components["schemas"]["EstateLevyScope"];
             scopeFilter?: components["schemas"]["EstateLevyScopeFilter"] | null;
+            /** @description The due date the reminder dates are worked out from; without it `reminderDates` is empty. */
+            dueOn?: components["schemas"]["Date"];
         };
         /**
          * @example {
@@ -23096,6 +23503,8 @@ export interface components {
             paidInto: string;
             /** @description 7 days before, on the due date, then weekly. */
             reminderDates: components["schemas"]["Date"][];
+            /** @description How many of `landlordLines` are units with no landlord on Gatepass yet: nobody is told until one joins. */
+            unassignedLines?: number;
         };
         /**
          * @description A bill raised by the estate.
@@ -23138,6 +23547,8 @@ export interface components {
             unitsPaid: number;
             status: components["schemas"]["EstateLevyStatus"];
             version: components["schemas"]["Version"];
+            /** @description Sent after a due-date change: the reminder days that follow from the new date. */
+            reminderDates?: components["schemas"]["Date"][];
         };
         /**
          * @example {
@@ -23222,6 +23633,12 @@ export interface components {
                 daysLeft: number;
                 nextReminderOn: components["schemas"]["Date"] | null;
             };
+            /** @description Counts of the tabs of the lines table. */
+            lineCounts?: {
+                all: number;
+                owes: number;
+                paid: number;
+            };
         };
         /**
          * @example {
@@ -23295,6 +23712,12 @@ export interface components {
          */
         EstateLevyLineListResponse: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["EstateLevyLine"][];
+            /** @description Counts of the tabs, whatever tab is shown. */
+            counts?: {
+                all: number;
+                owes: number;
+                paid: number;
+            };
         };
         /**
          * @example {
@@ -23334,6 +23757,8 @@ export interface components {
                 last4: string;
             };
             failureReason?: string | null;
+            /** @description Set while the payout is held after a settlement-account change (D-14). */
+            holdUntil?: components["schemas"]["Timestamp"];
         };
         /**
          * @example {
@@ -23616,6 +24041,12 @@ export interface components {
                 count: number;
                 /** @description Against the previous month. */
                 changePct: number;
+                /** @description People turned away at the gates in the month (a pass or code denied, or a walk-in the resident declined). */
+                turnedAway?: number;
+                /** @description Entries the gate phones verified without a connection. */
+                offlineChecks?: number;
+                /** @description Average check time of the entries that were measured, in milliseconds; 0 when none was. */
+                avgVerifyMs?: number;
             };
             entriesByWeek?: {
                 weekStart: components["schemas"]["Date"];
@@ -23634,9 +24065,16 @@ export interface components {
                 emergencyAlerts: number;
                 overstays: number;
                 estateIssues: number;
+                /** @description Average hours from raised to closed of the closed incidents; 0 when none is closed. */
                 avgHoursToClose: number;
+                /** @description Incidents raised in the month (cancelled ones left out). */
+                total?: number;
+                /** @description How many of them are closed. */
+                closed?: number;
+                /** @description The longest time from raised to closed, in hours ("all closed within 4 hours"). */
+                maxHoursToClose?: number;
             };
-            /** @description Levies billed in the month. MONEY roles only. */
+            /** @description Levies billed in the month. MONEY roles only. As built (M6): left out; the reporting feature returns gate and security figures only, and the levy figures are read on the Levies screen until billing provides them here. */
             collection?: {
                 ratePct: number;
                 billedKobo: components["schemas"]["Kobo"];
@@ -23650,7 +24088,16 @@ export interface components {
                 gateId: components["schemas"]["Id"];
                 name: string;
                 entries: number;
+                /** @description The gate's share of the estate's entries in the month. */
+                sharePct?: number;
             };
+            /** @description The three gates with the most entries, busiest first (the "Busiest gate" card). `busiestGate` is the first of them. */
+            busiestGates?: {
+                gateId: components["schemas"]["Id"];
+                name: string;
+                entries: number;
+                sharePct: number;
+            }[];
         };
         /**
          * @example {
@@ -24333,6 +24780,10 @@ export interface components {
         /** @description Provider HMAC signature over the raw request body, checked together with the source IP allow-list and a 5-minute replay window. Assumption: the design does not name the header; each provider's verifier reads that provider's own header (Paystack: `x-paystack-signature`, HMAC-SHA512 of the body with the webhook secret). This parameter documents the requirement, not a fixed header name. */
         WebhookSignature: string;
         OpsId: components["schemas"]["Id"];
+        /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log; without it the change is refused `422 VALIDATION_FAILED` on `reason`. */
+        OpsReason: string;
+        /** @description Why the staff member decides so. When absent the audit log keeps the body's `note`. */
+        OpsReasonOptional: string;
         /** @description Token from POST /auth/pin/verify (valid 5 minutes, single purpose). */
         StepUpToken: string;
         /** @description The tenancy the resident is acting in. Left out: `422 VALIDATION_FAILED` with `details: [{ field: X-Tenancy-Id, issue: HEADER_REQUIRED }]`. Not an identifier: `422 VALIDATION_FAILED`. A tenancy the caller does not belong to: `403 ACCESS_DENIED`. The header is checked on every request that carries it, also outside `/tenant/**`, except `GET /auth/me` and `POST /auth/logout`, which are never refused for it. Membership is read as it is now, not from the access token, so a tenancy joined with `POST /auth/invites/{code}/accept` can be used at once with the token in hand. */
@@ -24841,6 +25292,22 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    authRecordPushDelivered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
     authRegisterPassKey: {
         parameters: {
             query?: never;
@@ -25332,7 +25799,7 @@ export interface operations {
     publicGetHelp: {
         parameters: {
             query?: {
-                audience?: "ESTATE" | "TENANT" | "LANDLORD";
+                audience?: "ESTATE" | "TENANT" | "LANDLORD" | "GUARD";
             };
             header?: never;
             path?: never;
@@ -26034,7 +26501,10 @@ export interface operations {
     opsVerifyOwnershipProof: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Why the staff member decides so. When absent the audit log keeps the body's `note`. */
+                "X-Ops-Reason"?: components["parameters"]["OpsReasonOptional"];
+            };
             path: {
                 /** @description Property id. Assumption: a proof is addressed by its property. */
                 id: components["schemas"]["Id"];
@@ -26121,7 +26591,10 @@ export interface operations {
     opsPutHelpItem: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log; without it the change is refused `422 VALIDATION_FAILED` on `reason`. */
+                "X-Ops-Reason": components["parameters"]["OpsReason"];
+            };
             path: {
                 /** @example share-a-guest-pass */
                 slug: string;
@@ -26147,10 +26620,44 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    opsListMessageTemplates: {
+        parameters: {
+            query?: {
+                /** @description Defaults to `en`. */
+                locale?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Template (notification catalogue) code.
+                 * @example RENT_REMINDER_D7
+                 */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored wordings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsMessageTemplate"][];
+                };
+            };
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
     opsPutMessageTemplate: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log; without it the change is refused `422 VALIDATION_FAILED` on `reason`. */
+                "X-Ops-Reason": components["parameters"]["OpsReason"];
+            };
             path: {
                 /**
                  * @description Template (notification catalogue) code.
@@ -26179,10 +26686,35 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    opsPutHolidays: {
+    opsGetHolidays: {
         parameters: {
             query?: never;
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored calendar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsHolidayCalendar"];
+                };
+            };
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
+    opsPutHolidays: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log; without it the change is refused `422 VALIDATION_FAILED` on `reason`. */
+                "X-Ops-Reason": components["parameters"]["OpsReason"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -26208,7 +26740,10 @@ export interface operations {
     opsPutStatus: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log; without it the change is refused `422 VALIDATION_FAILED` on `reason`. */
+                "X-Ops-Reason": components["parameters"]["OpsReason"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -26284,6 +26819,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsPaymentRefundResponse"];
+                };
+            };
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
+    opsListAppConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsAppConfig"][];
+                };
+            };
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
+    opsPutAppConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Why the staff member makes the change (up to 500 characters). Kept in the audit log; without it the change is refused `422 VALIDATION_FAILED` on `reason`. */
+                "X-Ops-Reason": components["parameters"]["OpsReason"];
+            };
+            path: {
+                app: "TENANT" | "LANDLORD" | "GUARD";
+                platform: "IOS" | "ANDROID";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsAppConfigPutRequest"];
+            };
+        };
+        responses: {
+            /** @description The configuration after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsAppConfig"];
+                };
+            };
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
+    opsSearchAudit: {
+        parameters: {
+            query?: {
+                estateId?: components["schemas"]["Id"];
+                /** @description Who acted, for example `OPS`. */
+                actorType?: string;
+                actorId?: components["schemas"]["Id"];
+                /** @description The exact action name, for example `LANDLORD_PHONE_CHANGED`. */
+                action?: string;
+                entityType?: string;
+                entityId?: components["schemas"]["Id"];
+                /** @description Words in the summary or the actor's name. */
+                q?: string;
+                from?: components["schemas"]["Timestamp"];
+                /** @description Exclusive. */
+                to?: components["schemas"]["Timestamp"];
+                page?: components["parameters"]["Page"];
+                size?: components["parameters"]["Size"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paged audit events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsAuditEventListResponse"];
                 };
             };
             /** @description Error envelope. Standard codes only. */
@@ -27980,7 +28607,7 @@ export interface operations {
                     "application/json": components["schemas"]["TenantDisputeCreated"];
                 };
             };
-            /** @description Error envelope. Notable codes: `DISPUTE_ALREADY_OPEN`. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
+            /** @description Error envelope. Notable codes: `DISPUTE_ALREADY_OPEN` (409), `details: [{ disputeId, reference }]`: the case already open about the same payment, so that the app can open it. Standard: `401 AUTH_REQUIRED`, `401 AUTH_TOKEN_EXPIRED`, `403 ACCESS_DENIED`, `404 NOT_FOUND`, `422 VALIDATION_FAILED`, `429 RATE_LIMITED`, `409 CONFLICT_STALE_VERSION`. */
             default: components["responses"]["Error"];
         };
     };

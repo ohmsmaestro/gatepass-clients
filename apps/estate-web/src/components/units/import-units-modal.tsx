@@ -198,6 +198,7 @@ const ImportUnitsModal = ({
     }
     const [createdJob, checkError] = await createImportRequest.makeRequest({
       fileId: uploadedFile.fileId,
+      fileName: spreadsheet.name,
     });
     if (checkError) {
       setChosenFile(null);
@@ -236,7 +237,11 @@ const ImportUnitsModal = ({
       return;
     }
     setImportedCount(commitResponse.imported);
-    setImportJob({ ...importJob, status: "IMPORTED" });
+    setImportJob({
+      ...importJob,
+      status: "IMPORTED",
+      imported: commitResponse.imported,
+    });
     onImported();
   }
 
@@ -359,7 +364,11 @@ const ImportUnitsModal = ({
         ) : isImporting || isImported ? (
           <ImportResultStep
             importJob={importJob}
-            importedCount={isImported ? (importedCount ?? readyCount) : null}
+            importedCount={
+              isImported
+                ? (importedCount ?? importJob.imported ?? readyCount)
+                : null
+            }
           />
         ) : (
           <>

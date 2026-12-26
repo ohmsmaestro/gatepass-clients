@@ -1,5 +1,6 @@
 import {
   AppError,
+  NETWORK_ERROR_CODE,
   type GatepassApiClient,
   type Schema,
   createGatepassApiClient,
@@ -15,7 +16,14 @@ import { environment } from "../../app/env";
  */
 const CLIENT_NAME = "guard-app";
 /** Gate phones are Android only (guard ARCHITECTURE, ADR-01). */
-const CLIENT_PLATFORM = "android";
+const CLIENT_PLATFORM = "ANDROID";
+/**
+ * The forced-update refusal (platform SYSTEM_DESIGN section 3): every
+ * `/guard/**` call except the event upload is answered `426` while this
+ * build is below the minimum, with the store link in `details[0].updateUrl`.
+ */
+const APP_UPDATE_REQUIRED_CODE = "APP_UPDATE_REQUIRED";
+const APP_UPDATE_REQUIRED_STATUS = 426;
 // Timeouts of guard ARCHITECTURE section 7: 5 s default, 3 s sign-in,
 // 1.5 s verify, 20 s uploads.
 const DEFAULT_TIMEOUT_MILLISECONDS = 5_000;
@@ -51,10 +59,16 @@ export interface FailedCall {
   traceId: string | null;
 }
 type FailedCallListener = (failedCall: FailedCall) => void;
+/** `updateUrl` is the store link of the refusal; `null` once a call is accepted again. */
+type AppUpdateRequiredListener = (
+  update: { updateUrl: string | null } | null,
+) => void;
 
 let onDeviceRevoked: DeviceRevokedListener | null = null;
 let onGuardSessionEnded: GuardSessionEndedListener | null = null;
 let onFailedCall: FailedCallListener | null = null;
+let onAppUpdateRequired: AppUpdateRequiredListener | null = null;
+let isAppUpdateRequired = false;
 
 export function setDeviceToken(deviceToken: string | null): void {
   credentials.deviceToken = deviceToken;
@@ -100,6 +114,53 @@ export function setFailedCallListener(
   listener: FailedCallListener | null,
 ): void {
   onFailedCall = listener;
+}
+
+/**
+ * Told when the platform refuses this build (`426 APP_UPDATE_REQUIRED`) and
+ * again, with `null`, when a later call is accepted.
+ */
+export function setAppUpdateRequiredListener(
+  listener: AppUpdateRequiredListener | null,
+): void {
+  onAppUpdateRequired = listener;
+}
+
+/**
+ * A gate must keep working on an old build: the phone verifies from its
+ * own cache and the event upload is never refused. So a refused build is
+ * handed to callers as a call that did not get through (`NETWORK_ERROR`),
+ * which sends each of them down its no-signal path: sign-in is judged on
+ * the phone, requests wait in the outbox instead of being marked refused,
+ * an emergency alert goes out by SMS. The refusal itself is the `cause`
+ * (`isAppUpdateRequiredError` in `lib/errors.ts` reads it).
+ */
+function asUnreachablePlatform(refusal: AppError): AppError {
+  return new AppError({
+    code: NETWORK_ERROR_CODE,
+    message: refusal.message,
+    ...(refusal.traceId === undefined ? {} : { traceId: refusal.traceId }),
+    ...(refusal.requestId === undefined
+      ? {}
+      : { requestId: refusal.requestId }),
+    cause: refusal,
+  });
+}
+
+function noteAppUpdateRequired(refusal: AppError): void {
+  const updateUrl = refusal.detail("updateUrl");
+  isAppUpdateRequired = true;
+  onAppUpdateRequired?.({
+    updateUrl: typeof updateUrl === "string" ? updateUrl : null,
+  });
+}
+
+/** A call the version check applies to was accepted: the build is supported again. */
+function noteCallAccepted(): void {
+  if (isAppUpdateRequired) {
+    isAppUpdateRequired = false;
+    onAppUpdateRequired?.(null);
+  }
 }
 
 function reportFailedCall(thrownValue: unknown): void {
@@ -172,15 +233,32 @@ export interface SignedBody {
   };
 }
 
-/** Runs a call and reports a revoked phone before the error reaches the caller. */
+/**
+ * Runs a call and reports a revoked phone or a refused build before the
+ * error reaches the caller. `isVersionChecked` is false for the event
+ * upload, which the platform accepts from any build: its success says
+ * nothing about whether the build is supported.
+ */
 async function request<Answer>(
   call: () => Promise<{ data?: Answer }>,
+  isVersionChecked = true,
 ): Promise<Answer> {
   try {
     const { data } = await call();
+    if (isVersionChecked) {
+      noteCallAccepted();
+    }
     return data as Answer;
   } catch (thrownValue) {
     reportFailedCall(thrownValue);
+    if (
+      thrownValue instanceof AppError &&
+      (thrownValue.code === APP_UPDATE_REQUIRED_CODE ||
+        thrownValue.status === APP_UPDATE_REQUIRED_STATUS)
+    ) {
+      noteAppUpdateRequired(thrownValue);
+      throw asUnreachablePlatform(thrownValue);
+    }
     if (
       thrownValue instanceof AppError &&
       thrownValue.code === "DEVICE_REVOKED"
@@ -344,7 +422,7 @@ export const guardApi = {
         throw thrownValue;
       }
     }
-    return request<Schema<"GuardEventBatchResponse">>(send);
+    return request<Schema<"GuardEventBatchResponse">>(send, false);
   },
 
   /** Device. Telemetry; the answer carries `serverTime` and a sync hint. */

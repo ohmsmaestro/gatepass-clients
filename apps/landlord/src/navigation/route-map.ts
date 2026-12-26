@@ -972,6 +972,28 @@ export const landlordRoutes = [
     exits: [],
   },
   {
+    name: "Licences",
+    navigator: "Root",
+    group: "Flow",
+    kind: "screen",
+    featureFolder: "account",
+    designScreens: [],
+    notDesignedNote:
+      'Open-source licences (`GET /auth/legal/LICENCES`) opened from "Licences" in the footer of 146.',
+    exits: [],
+  },
+  {
+    name: "YourData",
+    navigator: "Root",
+    group: "Flow",
+    kind: "screen",
+    featureFolder: "account",
+    designScreens: [],
+    notDesignedNote:
+      "Copy of your data and account closure (platform section 7.2), opened from a row on 142. No landlord artboard: 147 section 6 sends these through support.",
+    exits: [{ label: "Account closed", target: "SignIn" }],
+  },
+  {
     name: "SupportChat",
     navigator: "Root",
     group: "Flow",
@@ -1125,6 +1147,17 @@ export const landlordRoutes = [
       { label: "Session, identity not verified", target: "Kyc" },
       { label: "Session ready", target: "Dashboard" },
     ],
+  },
+  {
+    name: "ForceUpdate",
+    navigator: "Root",
+    group: "Boot",
+    kind: "screen",
+    featureFolder: "auth",
+    designScreens: [],
+    notDesignedNote:
+      "Update Gatepass: the build is below the minimum supported version (platform SYSTEM_DESIGN section 3, 426 APP_UPDATE_REQUIRED). Shown alone, whatever the session.",
+    exits: [{ label: "Update", target: null, note: "app store" }],
   },
   {
     name: "NoLandlordAccess",

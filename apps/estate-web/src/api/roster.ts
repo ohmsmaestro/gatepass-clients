@@ -1,5 +1,5 @@
 import clientRequest from "./client";
-import { type RequestResult, handleRequest } from "./client/request";
+import { handleRequest } from "./client/request";
 import {
   IS_DESIGN_PREVIEW,
   designPreviewError,
@@ -30,12 +30,6 @@ import type {
   ShiftCreateRequest,
   ShiftUpdate,
 } from "@/api/interfaces/roster";
-
-/**
- * A change that could not be made and could not be undone either: the
- * slot is empty now (see `updateShiftApi`). Never sent by the platform.
- */
-export const SHIFT_LEFT_UNASSIGNED_CODE = "SHIFT_LEFT_UNASSIGNED";
 
 /**
  * The shift roster: written only in the console. Every assignment, change
@@ -85,113 +79,36 @@ function getRosterCandidatesApi(candidateQuery: RosterCandidateQuery) {
 }
 
 /**
- * The `version` of each shift this session has written. The roster's
- * slots do not carry one, and `PATCH /estate/shifts/{id}` refuses
- * `If-Match: *`, so the answers of the console's own writes are the only
- * place a version can be learnt from.
- */
-const knownShiftVersions = new Map<string, number>();
-
-function rememberShiftVersion(
-  result: RequestResult<Shift>,
-): RequestResult<Shift> {
-  const [shift] = result;
-  if (shift) {
-    knownShiftVersions.set(shift.id, shift.version);
-  }
-  return result;
-}
-
-/**
  * Fills a slot. `notifyNow` publishes this one shift and texts the guard;
  * otherwise it is a draft. `ROSTER_CONSECUTIVE_HOURS`, `ROSTER_OVERLAP`
  * and `GATE_CLOSED` refuse it; over-hours comes back as a warning.
  */
-async function createShiftApi(
-  shiftRequest: ShiftCreateRequest,
-): Promise<RequestResult<Shift>> {
+function createShiftApi(shiftRequest: ShiftCreateRequest) {
   if (IS_DESIGN_PREVIEW) {
     return designPreviewResult(previewCreateShift(shiftRequest));
   }
-  return rememberShiftVersion(
-    await handleRequest<Shift>(() =>
-      clientRequest().post("estate/shifts", shiftRequest),
-    ),
+  return handleRequest<Shift>(() =>
+    clientRequest().post("estate/shifts", shiftRequest),
   );
 }
 
 /**
- * Moves a planned shift to another guard or other hours.
- *
- * With the shift's `version` (on the slot, or learnt from an earlier
- * write) it is one `PATCH` with `If-Match`. Without it the platform
- * cannot be asked to change the shift, so the change is made with the two
- * calls that need no version: the shift is unassigned and the slot is
- * assigned again. When the new assignment is refused the guard who had
- * the shift is put back, so a refusal never leaves the gate uncovered.
+ * Moves a planned shift to another guard or other hours: one `PATCH`
+ * with the slot's `version` as `If-Match`. `CONFLICT_STALE_VERSION` when
+ * someone else changed the shift since the grid was read.
  */
-async function updateShiftApi({
-  shiftId,
-  version,
-  previousShift,
-  ...shiftChanges
-}: ShiftUpdate): Promise<RequestResult<Shift>> {
+function updateShiftApi({ shiftId, version, ...shiftChanges }: ShiftUpdate) {
   if (IS_DESIGN_PREVIEW) {
     return designPreviewResult(
       previewUpdateShift({ shiftId, version, ...shiftChanges }),
     );
   }
-  const shiftVersion = version ?? knownShiftVersions.get(shiftId) ?? null;
-  if (shiftVersion !== null) {
-    const patchResult = rememberShiftVersion(
-      await handleRequest<Shift>(() =>
-        clientRequest({ headers: { "If-Match": String(shiftVersion) } }).patch(
-          `estate/shifts/${encodeURIComponent(shiftId)}`,
-          shiftChanges,
-        ),
-      ),
-    );
-    if (patchResult[1]) {
-      // Whatever the refusal, the remembered version may be the reason.
-      knownShiftVersions.delete(shiftId);
-    }
-    return patchResult;
-  }
-
-  const [, unassignError] = await unassignShiftApi(shiftId);
-  if (unassignError) {
-    return [null, unassignError];
-  }
-  const [changedShift, assignError] = await createShiftApi({
-    gateId: previousShift.gateId,
-    guardId: shiftChanges.guardId ?? previousShift.guardId,
-    startsAt: shiftChanges.startsAt ?? previousShift.startsAt,
-    endsAt: shiftChanges.endsAt ?? previousShift.endsAt,
-    repeat: "NONE",
-    notifyNow: shiftChanges.notifyNow ?? false,
-  });
-  if (changedShift) {
-    return [changedShift, null];
-  }
-  const [restoredShift] = await createShiftApi({
-    gateId: previousShift.gateId,
-    guardId: previousShift.guardId,
-    startsAt: previousShift.startsAt,
-    endsAt: previousShift.endsAt,
-    repeat: "NONE",
-    notifyNow: false,
-  });
-  return [
-    null,
-    restoredShift
-      ? assignError
-      : {
-          ...assignError,
-          code: SHIFT_LEFT_UNASSIGNED_CODE,
-          message:
-            "We couldn’t change this shift, and it now has no guard. Assign it again.",
-        },
-  ];
+  return handleRequest<Shift>(() =>
+    clientRequest({ headers: { "If-Match": String(version) } }).patch(
+      `estate/shifts/${encodeURIComponent(shiftId)}`,
+      shiftChanges,
+    ),
+  );
 }
 
 /** Takes the guard off a shift: the slot is empty again, as a draft. */
@@ -199,7 +116,6 @@ function unassignShiftApi(shiftId: string) {
   if (IS_DESIGN_PREVIEW) {
     return designPreviewResult(previewUnassignShift(shiftId));
   }
-  knownShiftVersions.delete(shiftId);
   return handleRequest<Shift>(() =>
     clientRequest().delete(`estate/shifts/${encodeURIComponent(shiftId)}`),
   );
@@ -207,7 +123,8 @@ function unassignShiftApi(shiftId: string) {
 
 /**
  * Copies last week's assignments into the empty slots of the given week
- * as drafts; it never overwrites a slot that has a guard.
+ * as drafts; it never overwrites a slot that has a guard. `skipped[]`
+ * names each assignment that was not copied, with its reason.
  */
 function copyLastWeekRosterApi(weekStart: string) {
   if (IS_DESIGN_PREVIEW) {

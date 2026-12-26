@@ -36,6 +36,24 @@ export function afterPassChanged(
   ]);
 }
 
+/**
+ * The estate paused or resumed the home's gate access: `suspended` is on
+ * every pass (the lists and the open detail), and the pass form, the
+ * estate profile and Home say so too.
+ */
+export function afterGateAccessChanged(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.passLists(tenancyId),
+    queryKeys.passDetails(tenancyId),
+    queryKeys.passOptions(tenancyId),
+    queryKeys.estate(tenancyId),
+    queryKeys.home(tenancyId),
+  ]);
+}
+
 /** A walk-in request was answered: the Home card, the visit log and the lists. */
 export function afterWalkInAnswered(
   queryClient: QueryClient,

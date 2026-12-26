@@ -21,7 +21,7 @@ export interface GatepassApiClientOptions {
   /**
    * Extra headers for every request: `X-Client`, `X-App-Version`,
    * `X-App-Platform`, `X-Install-Id`, `X-Tenancy-Id`. The client itself adds
-   * a fresh `X-Request-Id` (UUID) to every request.
+   * a fresh `X-Trace-Id` (UUID) to every request.
    */
   getDefaultHeaders?: () =>
     Record<string, string> | Promise<Record<string, string>>;
@@ -38,7 +38,13 @@ export interface GatepassApiClientOptions {
 }
 
 const DEFAULT_REQUEST_TIMEOUT_MILLISECONDS = 15_000;
-const REQUEST_ID_HEADER = "X-Request-Id";
+/**
+ * The platform's correlation header. The platform reads `X-Trace-Id` only
+ * (`TraceIdFilter`): a value of letters, digits and hyphens, 8 to 64 long,
+ * becomes the request's `traceId` in its logs and error envelope. It never
+ * read `X-Request-Id`.
+ */
+const REQUEST_ID_HEADER = "X-Trace-Id";
 const ACCESS_TOKEN_EXPIRED_CODE = "AUTH_TOKEN_EXPIRED";
 /** Codes that mean the session is over and the user must sign in again. */
 const SESSION_ENDED_CODES: ReadonlySet<string> = new Set([

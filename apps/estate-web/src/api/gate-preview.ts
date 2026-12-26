@@ -1275,6 +1275,7 @@ export function previewOverview(range: OverviewRange): Overview {
       count: 2,
       urgent: 1,
       byCategory: { emergency: 1, gate: 1, visit: 0, estate: 0 },
+      urgentByCategory: { emergency: 1, gate: 0, visit: 0, estate: 0 },
     },
     entriesSeries: daySeries ?? hourlySeries(),
     busiest: daySeries ? busiestDay(daySeries) : { label: "7–8 am", count: 34 },

@@ -12,6 +12,8 @@ export const queryKeys = {
   /** `GET /auth/legal/{type}` (147, 148). Public: readable signed out. */
   legalDocument: (documentType: string) =>
     ["public", "legal", documentType] as const,
+  /** `GET /public/app-config`: the minimum supported version. Public. */
+  appConfig: () => ["public", "app-config"] as const,
   /** `GET /auth/devices` (142: the label of this phone). */
   devices: () => [...queryKeys.session, "devices"] as const,
   /** Public invite preview by code (103). Not tied to a session. */
@@ -22,6 +24,9 @@ export const queryKeys = {
     [...queryKeys.landlord(landlordProfileId), "onboarding"] as const,
   account: (landlordProfileId: string) =>
     [...queryKeys.landlord(landlordProfileId), "account"] as const,
+  /** `GET /landlord/privacy/export`. Holds short-lived links: never persisted. */
+  dataExport: (landlordProfileId: string) =>
+    [...queryKeys.landlord(landlordProfileId), "data-export"] as const,
   payoutAccount: (landlordProfileId: string) =>
     [...queryKeys.landlord(landlordProfileId), "payout-account"] as const,
   banks: (landlordProfileId: string) =>

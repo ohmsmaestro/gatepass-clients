@@ -19,6 +19,7 @@ import { refreshLockout } from "../../../services/session/lockoutService";
 import { syncGuardDirectory } from "../../../services/sync/guardDirectorySync";
 import { useSyncStatus } from "../../../services/sync/useSyncStatus";
 import { useDeviceStore } from "../../../state/deviceStore";
+import { useAppUpdateStore } from "../../../state/appUpdateStore";
 import { useSignInNoticeStore } from "../../../state/signInNoticeStore";
 import { BrandRow } from "../../../ui/BrandRow";
 import { Eyebrow } from "../../../ui/Eyebrow";
@@ -52,6 +53,7 @@ export function GuardLogin() {
   const [focusCount, setFocusCount] = useState(0);
   const picker = useGuardPicker(searchText, focusCount);
   const signInNotice = useSignInNoticeStore((store) => store.notice);
+  const isUpdateRequired = useAppUpdateStore((store) => store.isUpdateRequired);
 
   useFocusEffect(
     useCallback(() => {
@@ -142,8 +144,17 @@ export function GuardLogin() {
           message={
             signInNotice === "pinReset"
               ? copy.login.pinWasReset
-              : copy.login.shiftWasClosed
+              : signInNotice === "guardRemoved"
+                ? copy.login.guardWasRemoved
+                : copy.login.shiftWasClosed
           }
+        />
+      ) : null}
+      {isUpdateRequired ? (
+        <Banner
+          tone="check"
+          announce="alert"
+          message={copy.common.updateRequired}
         />
       ) : null}
       <SearchField

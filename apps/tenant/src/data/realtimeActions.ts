@@ -2,6 +2,7 @@ import type { Schema } from "@gatepass/api-client";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   afterDisputeChanged,
+  afterGateAccessChanged,
   afterGateActivity,
   afterNotificationsChanged,
   afterOffAppAnswered,
@@ -34,6 +35,9 @@ type EventArrival = EventArrivals["arrivals"][number];
 type PaymentIntent = Schema<"TenantPaymentIntent">;
 type PowerPurchase = Schema<"TenantPowerPurchase">;
 
+/** `app` of a `notification.created` message meant for this app's inbox. */
+const TENANT_APP = "TENANT";
+
 /** Statuses after which a payment intent does not change again. */
 const SETTLED_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
   "SUCCEEDED",
@@ -65,6 +69,39 @@ function textField(data: unknown, fieldName: string): string | undefined {
   }
   const fieldValue = data[fieldName];
   return typeof fieldValue === "string" ? fieldValue : undefined;
+}
+
+/** Told when the estate pauses or resumes a home's gate access. */
+type GateAccessListener = (tenancyId: string, isAccessPaused: boolean) => void;
+let gateAccessListener: GateAccessListener | null = null;
+
+/**
+ * The signed-in app listens for `access.updated` so that what the phone
+ * keeps outside the query cache (whether a pass may be signed offline)
+ * follows the estate's decision. `null` when it stops listening.
+ */
+export function setGateAccessListener(
+  listener: GateAccessListener | null,
+): void {
+  gateAccessListener = listener;
+}
+
+/**
+ * `access.updated` → `{unitId, tenancyId, accessPaused, reasonLabel?,
+ * untilAt?}` on the gate topic: the estate paused or resumed the home's
+ * access. Every read that shows `suspended` is marked stale.
+ */
+function applyAccessUpdate(
+  queryClient: QueryClient,
+  activeTenancyId: string,
+  data: unknown,
+): void {
+  const tenancyId = textField(data, "tenancyId") ?? activeTenancyId;
+  void afterGateAccessChanged(queryClient, tenancyId);
+  const isAccessPaused = isRecord(data) ? data.accessPaused : undefined;
+  if (typeof isAccessPaused === "boolean") {
+    gateAccessListener?.(tenancyId, isAccessPaused);
+  }
 }
 
 /** Reads a frame body; anything that is not a typed message is dropped. */
@@ -269,9 +306,15 @@ export function applyRealtimeMessage(
   message: RealtimeMessage,
 ): void {
   switch (message.type) {
-    case "notification.created":
-      void afterNotificationsChanged(queryClient, tenancyId);
+    case "notification.created": {
+      // The user's queue carries the rows of every app the person uses;
+      // `app` says whose inbox the row belongs to (absent on older rows).
+      const app = textField(message.data, "app");
+      if (app === undefined || app === TENANT_APP) {
+        void afterNotificationsChanged(queryClient, tenancyId);
+      }
       return;
+    }
 
     case "walkin.requested":
     case "walkin.updated":
@@ -291,6 +334,10 @@ export function applyRealtimeMessage(
 
     case "event.arrival":
       applyEventArrival(queryClient, tenancyId, message.data);
+      return;
+
+    case "access.updated":
+      applyAccessUpdate(queryClient, tenancyId, message.data);
       return;
 
     case "proposal.updated": {

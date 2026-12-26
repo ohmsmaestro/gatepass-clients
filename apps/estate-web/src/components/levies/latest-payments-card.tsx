@@ -30,6 +30,11 @@ function paidWhenText(paidAt: string): string {
     : formatDayAndMonth(paidAt);
 }
 
+/** A reversed or refunded payment stays in the list and counts in no total. */
+function isTakenBack(payment: PaymentRow): boolean {
+  return payment.status === "REVERSED" || payment.status === "REFUNDED";
+}
+
 /**
  * The newest service-charge and levy payments: unit and payer, the bill,
  * how it was paid and when, and the amount. Read-only: there is nothing
@@ -67,8 +72,21 @@ const LatestPaymentsCard = ({ payments, action }: LatestPaymentsCardProps) => (
                 {paidWhenText(payment.paidAt)}
               </span>
             </span>
-            <span className="shrink-0 font-figure text-base font-semibold tabular-nums text-content">
-              {formatAmount(payment.amountKobo)}
+            <span className="shrink-0 text-right">
+              <span
+                className={
+                  isTakenBack(payment)
+                    ? "block font-figure text-base font-semibold tabular-nums text-content-muted line-through"
+                    : "block font-figure text-base font-semibold tabular-nums text-content"
+                }
+              >
+                {formatAmount(payment.amountKobo)}
+              </span>
+              {isTakenBack(payment) ? (
+                <span className="block text-sm text-content-secondary">
+                  {payment.status === "REFUNDED" ? "Refunded" : "Reversed"}
+                </span>
+              ) : null}
             </span>
           </li>
         ))}

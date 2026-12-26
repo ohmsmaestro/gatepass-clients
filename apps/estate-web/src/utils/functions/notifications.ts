@@ -245,6 +245,29 @@ export function notificationFromEvent(
   };
 }
 
+const CONSOLE_APP = "CONSOLE";
+
+/**
+ * Whether a `notification.created` payload is for this console and the
+ * estate on screen. The payload names its `app` and `estateId`; the
+ * platform forwards only the console's own, so this is a second check for
+ * a person who also uses a mobile app or manages another estate.
+ */
+export function isNotificationForConsole(
+  eventData: Record<string, unknown>,
+  activeEstateId: string | undefined,
+): boolean {
+  const { app, estateId } = eventData;
+  if (typeof app === "string" && app !== CONSOLE_APP) {
+    return false;
+  }
+  return !(
+    typeof estateId === "string" &&
+    activeEstateId !== undefined &&
+    estateId !== activeEstateId
+  );
+}
+
 /** Whether a notification belongs under a tab of the panel. */
 export function isNotificationInTab(
   notification: ConsoleNotification,

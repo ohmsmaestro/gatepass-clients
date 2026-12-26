@@ -21,7 +21,7 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
-import { formatAmount } from "@/utils/functions/format";
+import { formatAmount, formatDateTime } from "@/utils/functions/format";
 import {
   formatDayKeyShort,
   recentMonthOptions,
@@ -138,6 +138,12 @@ const SettlementsModal = ({ isOpen, onClose }: SettlementsModalProps) => {
                         label={status.label}
                         hasDot={status.hasDot}
                       />
+                      {settlement.holdUntil ? (
+                        <span className="mt-1 block whitespace-normal text-sm text-content-secondary">
+                          Held until {formatDateTime(settlement.holdUntil)}{" "}
+                          after the account change
+                        </span>
+                      ) : null}
                       {settlement.failureReason ? (
                         <span className="mt-1 block whitespace-normal text-sm text-danger-fg">
                           {settlement.failureReason}

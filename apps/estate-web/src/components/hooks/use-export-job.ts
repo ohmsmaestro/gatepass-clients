@@ -17,6 +17,8 @@ const POLL_INTERVAL_MILLISECONDS = 3000;
 /** How long the page waits for a file before leaving it to finish later. */
 const FOREGROUND_WAIT_MILLISECONDS = 2 * 60 * 1000;
 
+const KIND_NOT_AVAILABLE = "KIND_NOT_AVAILABLE";
+
 function wait(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
     window.setTimeout(resolve, milliseconds);
@@ -31,7 +33,15 @@ function exportErrorMessage(error: ApiError): string {
   if (isAccessDeniedError(error)) {
     return NO_PERMISSION_MESSAGE;
   }
-  // The platform does not build this export yet.
+  // A kind the platform does not build yet (levy lines, the estate
+  // statement) is refused 422 on `kind` with the issue below.
+  const isKindNotAvailable = error.details?.some(
+    (errorDetail) =>
+      errorDetail.field === "kind" && errorDetail.issue === KIND_NOT_AVAILABLE,
+  );
+  if (isKindNotAvailable) {
+    return "This export isn’t available yet.";
+  }
   if (error.status === 404 || error.status === 405 || error.status === 501) {
     return "Exports aren’t available yet.";
   }

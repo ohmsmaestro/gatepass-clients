@@ -19,6 +19,7 @@ import { gateCache } from "../../../data/repositories/gateCacheRepository";
 import { copy } from "../../../i18n/en";
 import { clockOffset } from "../../../services/clock/trustedClock";
 import { requestSync } from "../../../services/sync/syncEngine";
+import { useAppUpdateStore } from "../../../state/appUpdateStore";
 import {
   useSyncStatus,
   useTrustedNow,
@@ -44,6 +45,7 @@ export function GuardSync() {
   const syncStatus = useSyncStatus();
   const nowMilliseconds = useTrustedNow();
   const [isRequesting, setIsRequesting] = useState(false);
+  const isUpdateRequired = useAppUpdateStore((store) => store.isUpdateRequired);
   const validPassCount = useLiveQuery(
     ["passes", "units"],
     () => gateCache.countValid(nowMilliseconds),
@@ -103,6 +105,14 @@ export function GuardSync() {
           />
         }
       />
+
+      {isUpdateRequired ? (
+        <Banner
+          tone="check"
+          announce="alert"
+          message={copy.common.updateRequired}
+        />
+      ) : null}
 
       {syncStatus.kind === "checkClock" ? (
         <Banner

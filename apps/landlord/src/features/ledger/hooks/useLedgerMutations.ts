@@ -82,23 +82,30 @@ export function useWithdrawOffAppPayment() {
   });
 }
 
+/** A stored file by its id, or the short-lived link the platform already sent. */
+export type StoredFileSource = { fileId: string } | { url: string };
+
 /**
- * `GET /landlord/files/{id}`, then the system viewer: opens a stored file
- * (the receipt PDF of 129) at its short-lived link. The link is asked for
- * on every tap and never kept.
+ * Opens a stored file (the receipt PDF of 129) in the system viewer: at
+ * the link the receipt carries (`pdfUrl`), otherwise at the one
+ * `GET /landlord/files/{id}` gives. A link is never kept.
  */
 export function useOpenStoredFile() {
   const apiClient = useApiClient();
   const landlordProfileId = useLandlordProfileId();
   return useMutation({
     retry: false,
-    mutationFn: async (fileId: string) => {
+    mutationFn: async (storedFile: StoredFileSource) => {
+      if ("url" in storedFile) {
+        await Linking.openURL(storedFile.url);
+        return;
+      }
       const { data: fileDownload } = await apiClient.GET(
         "/landlord/files/{id}",
         {
           params: {
             header: requireLandlordProfileHeader(landlordProfileId),
-            path: { id: fileId },
+            path: { id: storedFile.fileId },
           },
         },
       );

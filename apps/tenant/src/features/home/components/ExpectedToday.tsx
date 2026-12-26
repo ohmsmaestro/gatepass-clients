@@ -20,6 +20,8 @@ import {
 
 interface ExpectedTodayProps {
   visitors: readonly ExpectedVisitor[];
+  /** More people are expected today than the list holds (`expectedTodayMore`). */
+  hasMore?: boolean;
   onAllPassesPress: () => void;
   onVisitorPress: (visitor: ExpectedVisitor) => void;
   /** Leave out for a household member who cannot make passes. */
@@ -29,10 +31,12 @@ interface ExpectedTodayProps {
 /**
  * "Expected today" of Home (16): time, avatar, name, the
  * platform's detail line ("Guest · until 6:00 pm") and status chip.
- * Empty: "No one expected today" with "Make a pass".
+ * Empty: "No one expected today" with "Make a pass". The platform lists
+ * the first 20; when there are more, a last row says so and opens Passes.
  */
 export function ExpectedToday({
   visitors,
+  hasMore = false,
   onAllPassesPress,
   onVisitorPress,
   onMakePassPress,
@@ -92,6 +96,12 @@ export function ExpectedToday({
               />
             );
           })}
+          {hasMore ? (
+            <ListRow
+              title={copy.home.expected.more}
+              onPress={onAllPassesPress}
+            />
+          ) : null}
         </ListCard>
       )}
     </View>

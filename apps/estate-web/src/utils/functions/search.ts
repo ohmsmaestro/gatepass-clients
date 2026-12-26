@@ -101,6 +101,34 @@ function visualOf(
   };
 }
 
+/** The colour family of each state the platform flags a result with. */
+const BADGE_TONES: Record<string, StatusTone> = {
+  Inside: "success",
+  Active: "success",
+  Scheduled: "info",
+  Invited: "info",
+  Paused: "warning",
+  Revoked: "danger",
+};
+
+/**
+ * The pill beside a row: the state the platform flags ("Inside",
+ * "Active", "Invited", "Former"), in its colour; any other state is grey.
+ * A resident who lives in the home is flagged with nothing and reads
+ * "Resident", as the artboard draws them.
+ */
+function badgeOf(searchResult: SearchResult): SearchRow["badge"] {
+  if (searchResult.badge) {
+    return {
+      label: searchResult.badge,
+      tone: BADGE_TONES[searchResult.badge] ?? "neutral",
+    };
+  }
+  return searchResult.kind === "RESIDENT"
+    ? { label: "Resident", tone: "info" }
+    : undefined;
+}
+
 function rowsOf(
   searchResults: SearchResult[] | undefined,
   sectionKey: string,
@@ -116,12 +144,7 @@ function rowsOf(
         subtitle: searchResult.subtitle,
         path,
         visual: visualOf(searchResult, isPerson),
-        badge: searchResult.badge
-          ? {
-              label: searchResult.badge,
-              tone: searchResult.badge === "Inside" ? "success" : "info",
-            }
-          : undefined,
+        badge: badgeOf(searchResult),
       });
     }
   }

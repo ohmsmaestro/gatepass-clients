@@ -23,8 +23,9 @@ const EVENT_LABELS: Record<string, string> = {
   LANDLORD_JOINED: "Landlord joined or invite expired",
   LEVY_FULLY_PAID: "Bill fully paid",
   DAILY_SUMMARY: "Daily summary at 7 am",
-  /* Sent as their own rows by some platform versions; not on the artboard. */
+  /* Rows the platform sends that are not on the artboard. */
   LANDLORD_INVITE_EXPIRED: "Landlord invite expired",
+  MONTHLY_REPORT: "Monthly report on the 1st",
   LEVY_LINE_PAID: "A bill was paid",
 };
 

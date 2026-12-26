@@ -52,8 +52,10 @@ function recipientsText(
 /**
  * The two reports the platform emails: the monthly report on the 1st and
  * the daily security summary at 7 am, each with who receives it and a
- * switch. Only an estate manager may switch one; everyone else reads the
- * card. A switch changes at once and goes back if the platform refuses.
+ * switch. The platform serves them to an estate manager only, so the
+ * Reports page draws the card for that role alone. A switch changes at
+ * once and goes back if the platform refuses (a report with no recipient
+ * cannot be switched on).
  * The recipients are read-only here.
  */
 const ScheduledReportsCard = () => {
@@ -84,18 +86,33 @@ const ScheduledReportsCard = () => {
     );
     setScheduledReports(changedReports);
     setIsSaving(true);
-    const [savedReports, error] = await saveScheduledReportsApi(changedReports);
+    // The platform replaces only the types sent: the switched one.
+    const [savedReports, error] = await saveScheduledReportsApi(
+      changedReports.filter(
+        (scheduledReport) => scheduledReport.type === reportType,
+      ),
+    );
     setIsSaving(false);
     if (error) {
       setScheduledReports(previousReports);
       NotifyError(
         isAccessDeniedError(error)
           ? NO_PERMISSION_MESSAGE
-          : "We couldn’t change that report. Try again.",
+          : error.code === "VALIDATION_FAILED" && isOn
+            ? "This report has no one to send it to yet, so it can’t be switched on."
+            : "We couldn’t change that report. Try again.",
       );
       return;
     }
-    setScheduledReports(savedReports);
+    // The answer may hold only the types sent; the others keep their rows.
+    setScheduledReports(
+      changedReports.map(
+        (scheduledReport) =>
+          savedReports.find(
+            (savedReport) => savedReport.type === scheduledReport.type,
+          ) ?? scheduledReport,
+      ),
+    );
   }
 
   const { error } = scheduledRequest;

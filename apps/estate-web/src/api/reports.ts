@@ -22,7 +22,10 @@ function getMonthlyReportApi({ month }: { month: string }) {
   );
 }
 
-/** The two emailed reports: whether each is on and who receives it. */
+/**
+ * The two emailed reports: whether each is on and who receives it.
+ * Estate manager only (`x-roles`).
+ */
 function getScheduledReportsApi() {
   if (IS_DESIGN_PREVIEW) {
     return designPreviewResponse(previewScheduledReports());
@@ -32,7 +35,10 @@ function getScheduledReportsApi() {
   );
 }
 
-/** Replaces the list; the console only ever changes `enabled`. */
+/**
+ * Replaces the types sent (the others are kept); the console only ever
+ * changes `enabled`. A report cannot be switched on without a recipient.
+ */
 function saveScheduledReportsApi(scheduledReports: ScheduledReport[]) {
   if (IS_DESIGN_PREVIEW) {
     return designPreviewResponse(previewSaveScheduledReports(scheduledReports));

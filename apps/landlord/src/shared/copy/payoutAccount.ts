@@ -130,6 +130,12 @@ export const payoutAccountCopy = {
     batched: (label: string, unitCount: number) =>
       `${label} · ${unitCount} units`,
     due: (dayAndMonth: string) => `Due ${dayAndMonth}`,
+    // Proposed: a payout held after a payout-account change (D-14).
+    heldUntil: (dayAndDate: string, time: string) =>
+      `Held until ${dayAndDate}, ${time}`,
+    // Proposed: the month's totals after reversals and refunds.
+    netAfterReversals: (amount: string) => `Net ${amount} after reversals`,
+    pendingTotal: (amount: string) => `${amount} pending`,
     status: {
       PAID_OUT: "Paid out",
       PENDING: "Pending",

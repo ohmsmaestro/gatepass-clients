@@ -1,4 +1,4 @@
-import { formatNaira } from "@gatepass/core";
+import { formatDate, formatNaira } from "@gatepass/core";
 import { copy } from "../../../copy/en";
 import type { Receipt } from "../api/paymentsApi";
 
@@ -27,6 +27,29 @@ export function isOffAppReceipt(receipt: Receipt): boolean {
     receipt.method === "TRANSFER" ||
     receipt.method === "CHEQUE"
   );
+}
+
+/** A receipt whose payment was reversed or refunded; it stays readable. */
+export function isVoidedReceipt(receipt: Receipt): boolean {
+  return receipt.status === "VOIDED";
+}
+
+/**
+ * The "Covers" row: the rent period ("6 Jan 2026 – 5 Jan 2027") when the
+ * receipt covers rent, else "Paid until …", else the bills by name.
+ */
+export function receiptCoversOf(receipt: Receipt): string {
+  const words = copy.payments.receipt;
+  if (receipt.coversFrom && receipt.coversTo) {
+    return words.coversPeriod(
+      formatDate(receipt.coversFrom),
+      formatDate(receipt.coversTo),
+    );
+  }
+  if (receipt.paidUntil !== null) {
+    return words.paidUntil(formatDate(receipt.paidUntil));
+  }
+  return receipt.covers.map((line) => line.label).join(", ");
 }
 
 /** "Bank transfer", or "Cash · confirmed by both" for a recorded payment. */

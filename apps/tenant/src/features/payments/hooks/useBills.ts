@@ -12,9 +12,10 @@ import {
 const NOT_FOUND_STATUS = 404;
 
 /**
- * Runs a read and answers `null` when the platform has nothing at that
- * address (the billing endpoints are not live everywhere yet): the screen
- * then draws its empty state instead of an error.
+ * Runs a read and answers `null` when the platform says there is nothing
+ * for this home (`404 NOT_FOUND`, for example a home without billing):
+ * the screen then draws its empty state instead of an error. Every other
+ * refusal is thrown.
  */
 export async function nullWhenMissing<Answer>(
   read: () => Promise<Answer>,

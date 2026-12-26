@@ -33,6 +33,7 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { PendingClosureSheet } from "./features/account";
 import { AppLockScreen, SplashArt } from "./features/auth";
 import { linking } from "./navigation/linking";
 import { navigationRef } from "./navigation/navigationRef";
@@ -44,6 +45,7 @@ import {
   trackScreenView,
 } from "./shared/analytics/analytics";
 import { shouldPersistQueryKey } from "./shared/api/keys";
+import { useForcedUpdateWatch } from "./shared/appVersion/appVersion";
 import {
   landlordProfileHeaders,
   useLandlordProfileId,
@@ -98,6 +100,8 @@ export function LandlordApp() {
                 <StepUpProvider>
                   <AppServices />
                   <ThemedNavigation />
+                  {/* A closure waiting on the account: keep it or sign out. */}
+                  <PendingClosureSheet />
                 </StepUpProvider>
               </ToastProvider>
             </AppLockGate>
@@ -112,7 +116,7 @@ export function LandlordApp() {
  * Every request names the landlord profile it acts for
  * (`X-Landlord-Profile-Id`) and the build and install that send it
  * (`X-App-Version`, `X-App-Platform`, `X-Install-Id`). The API client adds
- * `X-Request-Id` itself (LND-108).
+ * `X-Trace-Id` itself, the correlation header the platform reads (LND-108).
  */
 async function requestHeaders(): Promise<Record<string, string>> {
   return { ...(await readClientHeaders()), ...landlordProfileHeaders() };
@@ -126,8 +130,8 @@ const RUNNING_APP_VERSION = Constants.expoConfig?.version ?? "0.0.0";
  * Work that runs for the whole life of the app and draws nothing but the
  * notification pre-prompt: connectivity, the persisted query cache (per
  * user and landlord profile), push handling, the re-gate after an
- * `ACCESS_DENIED` and the revocation of a session that was signed out
- * without internet.
+ * `ACCESS_DENIED`, the forced update (`426 APP_UPDATE_REQUIRED`) and the
+ * revocation of a session that was signed out without internet.
  */
 function AppServices() {
   const queryClient = useQueryClient();
@@ -142,6 +146,7 @@ function AppServices() {
   });
   usePushHandling();
   useAccessDeniedRecovery();
+  useForcedUpdateWatch();
 
   useEffect(() => {
     initializeAnalytics();

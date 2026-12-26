@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import type { PaymentMethod } from "../../../state/moneyState";
 import type { PaymentIntent } from "../api/paymentsApi";
+import { endedWithoutSuccess } from "../model/paymentIntentWatch";
 
 interface StartedPaymentRoute {
   intent: PaymentIntent;
@@ -18,7 +19,7 @@ interface StartedPaymentRoute {
  *
  * - still waiting → 37 (bank transfer) or the USSD waiting screen;
  * - paid → 38 for bills, the token view for electricity;
- * - failed → 39.
+ * - failed, or ended with the money in the wallet → 39.
  */
 export function usePaymentRouting() {
   const navigation = useTenantNavigation();
@@ -26,7 +27,7 @@ export function usePaymentRouting() {
   /** A settled payment: called by the pending screens and by `openStarted`. */
   const openSettled = useCallback(
     (intent: PaymentIntent, purchaseId: string | undefined) => {
-      if (intent.status === "FAILED") {
+      if (endedWithoutSuccess(intent)) {
         navigation.replace("PaymentFailed", { intentId: intent.id });
         return;
       }
@@ -47,7 +48,7 @@ export function usePaymentRouting() {
   /** The answer of the call that started the payment. */
   const openStarted = useCallback(
     ({ intent, method, purchaseId, transition }: StartedPaymentRoute) => {
-      if (intent.status === "SUCCEEDED" || intent.status === "FAILED") {
+      if (intent.status === "SUCCEEDED" || endedWithoutSuccess(intent)) {
         openSettled(intent, purchaseId);
         return;
       }

@@ -456,6 +456,9 @@ export const copy = {
     continueLabel: "Continue",
     // Proposed.
     consentRequired: "Tick the box to agree before you continue.",
+    // Proposed: the Privacy notice changed while the person was signing up.
+    consentOutdated:
+      "Our Privacy notice has just been updated. Read it, then tap Continue again.",
     signupExpired: "Your sign-up took too long. Open your invite again.",
     openInvite: "Open invite",
     nameRequired: "Go back and enter your first and last name.",
@@ -486,6 +489,7 @@ export const copy = {
       PAYOUT_ACCOUNT:
         "Enter your 4-digit app PIN to change the payout account.",
       PASSWORD_CHANGE: "Enter your 4-digit app PIN to change your password.",
+      ACCOUNT_DELETION: "Enter your 4-digit app PIN to close your account.",
     },
     checking: "Checking your PIN",
     // Proposed: the password way in when the PIN is locked (TICKETS LND-118).
@@ -534,6 +538,18 @@ export const copy = {
   },
 
   /** Not designed: notification permission and foreground pushes (TICKETS LND-112). */
+  /**
+   * Not designed: the build is below the minimum supported version
+   * (platform SYSTEM_DESIGN section 3). The words are the tenant app's.
+   */
+  forceUpdate: {
+    title: "Update Gatepass",
+    body: "This version is no longer supported.",
+    update: "Update",
+    openFailed:
+      "We couldn’t open the store. Update Gatepass from your app store.",
+  },
+
   push: {
     // Proposed.
     prePromptTitle: "Know the moment rent lands",

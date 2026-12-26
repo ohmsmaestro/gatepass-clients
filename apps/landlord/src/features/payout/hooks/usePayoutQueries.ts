@@ -42,7 +42,8 @@ export function usePayoutAccountSummary() {
 
 /**
  * `GET /landlord/settlements?month=`: the payouts of one `YYYY-MM` month
- * with the amount paid out and the next payout (133, 135).
+ * with the amount paid out, the next payout and the month's `totals`
+ * after reversals and refunds (133, 135).
  */
 export function useSettlements(month: string) {
   const apiClient = useApiClient();
@@ -65,8 +66,8 @@ export function useSettlements(month: string) {
         return settlements ?? EMPTY_SETTLEMENT_LIST;
       } catch (thrownValue) {
         const error = toAppError(thrownValue);
-        // The platform has no settlements yet (the endpoint answers 404):
-        // that is the designed empty state, "No payouts yet", not an error.
+        // A 404 means there are no settlements to show yet: the designed
+        // empty state, "No payouts yet". Every other failure is an error.
         if (error.status === 404 || error.code === "NOT_FOUND") {
           return EMPTY_SETTLEMENT_LIST;
         }

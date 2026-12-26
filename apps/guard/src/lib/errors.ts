@@ -13,11 +13,30 @@ export function toAppError(thrownValue: unknown): AppError {
 }
 
 /**
+ * Whether the error is the platform refusing this build of the app
+ * (`426 APP_UPDATE_REQUIRED`). The API layer hands such a refusal on as a
+ * call that did not get through, with the refusal as its `cause`.
+ */
+export function isAppUpdateRequiredError(thrownValue: unknown): boolean {
+  if (!(thrownValue instanceof AppError)) {
+    return false;
+  }
+  return (
+    thrownValue.code === "APP_UPDATE_REQUIRED" ||
+    thrownValue.status === 426 ||
+    isAppUpdateRequiredError(thrownValue.cause)
+  );
+}
+
+/**
  * The words for an error no screen handles by code. The envelope's own
  * `message` is never shown (SYSTEM_DESIGN section 15): each case maps to
  * app copy.
  */
 export function generalErrorMessage(error: AppError): string {
+  if (isAppUpdateRequiredError(error)) {
+    return copy.common.updateRequired;
+  }
   if (error.isNetworkError) {
     return copy.common.offline;
   }

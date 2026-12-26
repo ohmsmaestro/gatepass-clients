@@ -513,10 +513,7 @@ const Roster = () => {
         isOpen={modal.value === COPY_WEEK_MODAL}
         weekStart={weekStart}
         onClose={modal.close}
-        onCopied={() => {
-          modal.close();
-          refreshRoster();
-        }}
+        onCopied={refreshRoster}
       />
       <PublishChangesModal
         isOpen={modal.value === CHANGES_MODAL}

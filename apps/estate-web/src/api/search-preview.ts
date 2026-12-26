@@ -50,7 +50,6 @@ const PREVIEW_SEARCH_ENTRIES: PreviewSearchEntry[] = [
       title: "Kemi Ogundipe",
       subtitle: "Tenant · House 44 · invited by Tunde Lawal",
       tenancyId: previewId(2),
-      badge: "Resident",
     },
   },
   {
@@ -63,7 +62,6 @@ const PREVIEW_SEARCH_ENTRIES: PreviewSearchEntry[] = [
       subtitle: "Tenant · House 12",
       tenancyId: ADAEZE_TENANCY_ID,
       unitId: HOUSE_12_UNIT_ID,
-      badge: "Resident",
     },
   },
   {

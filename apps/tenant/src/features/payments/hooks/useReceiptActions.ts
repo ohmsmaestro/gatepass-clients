@@ -4,7 +4,11 @@ import { useMutation } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { copy } from "../../../copy/en";
 import { openShareSheet } from "../../../lib/externalLinks";
-import { type Receipt, fetchFileUrl } from "../api/paymentsApi";
+import {
+  type Receipt,
+  fetchFileUrl,
+  fetchReceipt,
+} from "../api/paymentsApi";
 import { receiptShareMessage } from "../model/receiptView";
 
 /**
@@ -13,9 +17,11 @@ import { receiptShareMessage } from "../model/receiptView";
  * - Share opens the system share sheet with the receipt's words and its
  *   public check link (`verifyUrl`), which shows the same receipt to
  *   anyone.
- * - PDF asks for a short-lived link to the stored file
- *   (`GET /tenant/files/{pdfFileId}`) and opens it in the in-app browser,
- *   from where it can be saved or sent on.
+ * - PDF reads the receipt again for its short-lived download link
+ *   (`pdfUrl`; the one on a receipt read earlier has expired) and opens it
+ *   in the in-app browser, from where it can be saved or sent on. While
+ *   the answer has no link, the stored file is asked for instead
+ *   (`GET /tenant/files/{pdfFileId}`).
  *
  * Attaching the PDF itself to the share sheet needs the file on the
  * phone first (expo-file-system), which the app does not carry yet.
@@ -25,8 +31,17 @@ export function useReceiptActions(receipt: Receipt | undefined) {
   const showToast = useToast();
 
   const openPdf = useMutation({
-    async mutationFn(pdfFileId: string) {
-      const fileUrl = await fetchFileUrl(apiClient, pdfFileId);
+    async mutationFn(shownReceipt: Receipt) {
+      const freshReceipt = await fetchReceipt(
+        apiClient,
+        shownReceipt.reference,
+      );
+      const fileUrl =
+        freshReceipt.pdfUrl ??
+        (await fetchFileUrl(apiClient, freshReceipt.pdfFileId));
+      if (!fileUrl) {
+        throw new Error("The receipt has no PDF yet.");
+      }
       await WebBrowser.openBrowserAsync(fileUrl);
     },
     onError() {
@@ -49,7 +64,7 @@ export function useReceiptActions(receipt: Receipt | undefined) {
     share,
     openPdf: () => {
       if (receipt !== undefined) {
-        openPdf.mutate(receipt.pdfFileId);
+        openPdf.mutate(receipt);
       }
     },
     isOpeningPdf: openPdf.isPending,

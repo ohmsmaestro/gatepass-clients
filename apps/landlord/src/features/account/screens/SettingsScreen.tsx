@@ -14,8 +14,9 @@ import { formatAge } from "../model/relativeAge";
 
 /**
  * Settings hub: notifications (143), password (144), help (146), privacy
- * policy (147), terms (148) and the red "Sign out" row, which opens the
- * sheet 149 over this screen. Back → 137.
+ * policy (147), "Your data" (not designed: data export and account
+ * closure), terms (148) and the red "Sign out" row, which opens the sheet
+ * 149 over this screen. Back → 137.
  */
 export function SettingsScreen() {
   const destinations = useLandlordDestinations();
@@ -75,6 +76,13 @@ export function SettingsScreen() {
               title={copy.s142.privacyPolicy}
               subLine={copy.s142.privacyPolicyDetail}
               onPress={() => destinations.openPrivacyPolicy()}
+            />
+            {/* Not drawn on 142: the data rights the platform serves. */}
+            <AccountRow
+              icon="download"
+              title={copy.yourData.settingsRow}
+              subLine={copy.yourData.settingsRowDetail}
+              onPress={() => destinations.openYourData()}
             />
             <AccountRow
               icon="document"

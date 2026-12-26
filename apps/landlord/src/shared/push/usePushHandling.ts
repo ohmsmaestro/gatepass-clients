@@ -1,4 +1,5 @@
-import { useSessionStore } from "@gatepass/mobile-shell";
+import type { GatepassApiClient } from "@gatepass/api-client";
+import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useToast } from "@gatepass/mobile-ui";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
@@ -13,7 +14,10 @@ import { afterPushReceived } from "../api/invalidate";
 import { resolveLandlordContext } from "../bootstrap/landlordContext";
 import { copy } from "../copy/en";
 
-/** `data.type`, `data.id`, `data.deepLink` of a push (platform §8.3). */
+/**
+ * `data.type` and the ids of a push (platform §8.3). The platform builds
+ * no `data.id` or `data.deepLink`: the route comes from the type and ids.
+ */
 function readPushData(notification: Notifications.Notification): {
   notificationType: string;
   data: NotificationData;
@@ -43,6 +47,41 @@ function isPushForAnotherAccount(data: NotificationData): boolean {
     resolveLandlordContext(session.memberships)?.landlordProfileId !==
     pushedProfileId
   );
+}
+
+/** Pushes this run already sent a receipt for, by `data.notificationId`. */
+const receiptedNotificationIds = new Set<string>();
+
+/**
+ * `POST /auth/notifications/{notificationId}/delivered`: tells the
+ * platform that the phone got a push, so the text message that waits as
+ * its fallback is not sent (platform SYSTEM_DESIGN section 11). Sent once
+ * per push for the signed-in person's own inbox row; the data-only pushes
+ * carry no `notificationId` and get no receipt. A failure is dropped: the
+ * only cost is the fallback text.
+ */
+function reportPushDelivered(
+  apiClient: GatepassApiClient,
+  data: NotificationData,
+): void {
+  const notificationId = data.notificationId;
+  if (
+    typeof notificationId !== "string" ||
+    notificationId.length === 0 ||
+    receiptedNotificationIds.has(notificationId) ||
+    useSessionStore.getState().accessToken === null
+  ) {
+    return;
+  }
+  receiptedNotificationIds.add(notificationId);
+  apiClient
+    .POST("/auth/notifications/{notificationId}/delivered", {
+      params: { path: { notificationId } },
+    })
+    .catch(() => {
+      // The next arrival or tap of the same push may try again.
+      receiptedNotificationIds.delete(notificationId);
+    });
 }
 
 /** The last tap delivered: a cold-start tap is reported twice by the OS layer. */
@@ -88,9 +127,11 @@ Notifications.setNotificationHandler({
  * in the notification shade opens its route above the tab root, also from
  * a cold start (the target waits for the gate). A push that arrives while
  * the app is open shows an in-app banner and refetches what the event can
- * have changed, without navigating. Mounted once, under the toast provider.
+ * have changed, without navigating. Every push that arrives or is tapped
+ * is receipted with the platform. Mounted once, under the toast provider.
  */
 export function usePushHandling(): void {
+  const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const showToast = useToast();
 
@@ -99,18 +140,31 @@ export function usePushHandling(): void {
     void Notifications.getLastNotificationResponseAsync()
       .then((lastResponse) => {
         if (lastResponse !== null) {
+          reportPushDelivered(
+            apiClient,
+            readPushData(lastResponse.notification).data,
+          );
           deliverPushTap(lastResponse);
           Notifications.clearLastNotificationResponse();
         }
       })
       .catch(() => undefined);
 
+    // A push that arrived while the app was not running is receipted when
+    // it is tapped; one that arrives while it runs, on arrival.
     const tapSubscription =
-      Notifications.addNotificationResponseReceivedListener(deliverPushTap);
+      Notifications.addNotificationResponseReceivedListener((response) => {
+        reportPushDelivered(
+          apiClient,
+          readPushData(response.notification).data,
+        );
+        deliverPushTap(response);
+      });
 
     const receivedSubscription = Notifications.addNotificationReceivedListener(
       (notification) => {
         const { notificationType, data } = readPushData(notification);
+        reportPushDelivered(apiClient, data);
         if (isPushForAnotherAccount(data)) {
           return;
         }
@@ -147,5 +201,5 @@ export function usePushHandling(): void {
       tapSubscription.remove();
       receivedSubscription.remove();
     };
-  }, [queryClient, showToast]);
+  }, [apiClient, queryClient, showToast]);
 }

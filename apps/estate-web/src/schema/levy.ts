@@ -19,6 +19,8 @@ export interface BillLevyValues {
   scope: LevyScope;
   streetIds: string[];
   blockIds: string[];
+  /** Unit tags of the estate ("Phase 2"), when it has any. */
+  tags: string[];
 }
 
 /** The typed amount in kobo, or `null` while it is not a valid amount. */
@@ -68,6 +70,7 @@ export const billLevySchema = yup.object({
     .oneOf(["ALL_UNITS", "CHOSEN_UNITS"])
     .required("Choose who pays"),
   streetIds: yup.array().of(yup.string().required()).required(),
+  tags: yup.array().of(yup.string().required()).required(),
   blockIds: yup
     .array()
     .of(yup.string().required())
@@ -76,10 +79,11 @@ export const billLevySchema = yup.object({
       "chosen-units",
       "Choose at least one street or block",
       function validateChosenUnits(blockIds) {
-        const { scope, streetIds } = this.parent as BillLevyValues;
+        const { scope, streetIds, tags } = this.parent as BillLevyValues;
         return (
           scope !== "CHOSEN_UNITS" ||
           streetIds.length > 0 ||
+          tags.length > 0 ||
           (blockIds ?? []).length > 0
         );
       },

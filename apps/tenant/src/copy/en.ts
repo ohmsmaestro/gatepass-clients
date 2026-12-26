@@ -313,6 +313,9 @@ export const copy = {
     consentAccessibilityLabel:
       "I agree to the Terms and Privacy notice. My data stays in Nigeria under the NDPA 2023.",
     consentRequired: "Tick the box to agree before you continue.",
+    // Not designed: the Terms or the Privacy notice changed while signing up.
+    consentOutdated:
+      "Our Terms or Privacy notice changed. Read them again, then continue.",
     continueLabel: "Continue",
     signupExpired: "Your sign-up took too long. Enter your invite code again.",
   },

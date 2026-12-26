@@ -1,5 +1,6 @@
 import { AppError } from "@gatepass/api-client";
 import {
+  reloadAccount,
   signOut,
   useApiClient,
   useDevicePreferencesStore,
@@ -75,8 +76,9 @@ interface DeleteAccountInput {
 /**
  * "Delete my account": the PIN sheet (`ACCOUNT_DELETION`), then
  * `POST /tenant/account/deletion`. Never optimistic. Once the platform has
- * accepted, the phone notes the pending deletion (for the grace-period
- * sheet), signs out and wipes itself; the root navigator then shows 63.
+ * accepted, the phone signs out and wipes itself; the root navigator then
+ * shows 63. The pending deletion is the platform's to remember
+ * (`user.deletionScheduledFor` at the next sign-in on any phone).
  * Throws `DELETION_BLOCKED`, `REFUND_ACCOUNT_NAME_MISMATCH` and
  * `STEP_UP_CANCELLED` (the sheet was closed) as `AppError`.
  */
@@ -102,15 +104,6 @@ export function useDeleteAccount() {
           details: [{ blockers: accountDeletion.blockers }],
         });
       }
-      const userId = useSessionStore.getState().user?.id;
-      if (userId !== undefined) {
-        await useDevicePreferencesStore.getState().update({
-          pendingAccountDeletion: {
-            userId,
-            scheduledFor: accountDeletion.scheduledFor,
-          },
-        });
-      }
       useRefundAccountStore.getState().clear();
       useAccountDeletedStore.getState().show({
         walletRefundKobo: accountDeletion.walletRefundKobo,
@@ -127,8 +120,9 @@ export function useDeleteAccount() {
 
 /**
  * "Keep my account": `DELETE /tenant/account/deletion` during the grace
- * period. The phone's note of the pending deletion is dropped on success,
- * and also when the platform has no deletion to cancel (`NOT_FOUND`).
+ * period. Afterwards `/auth/me` is read again, which no longer carries
+ * `deletionScheduledFor`, so the sheet closes; the same when the platform
+ * has no deletion to cancel (`NOT_FOUND`).
  */
 export function useCancelAccountDeletion() {
   const apiClient = useApiClient();
@@ -144,9 +138,11 @@ export function useCancelAccountDeletion() {
           throw thrownValue;
         }
       }
+      // A note an earlier build of the app left on this phone.
       await useDevicePreferencesStore
         .getState()
         .update({ pendingAccountDeletion: null });
+      await reloadAccount(apiClient);
     },
   });
 }

@@ -1,4 +1,9 @@
-import { firstNameOf, formatDayAndMonth, formatNaira } from "@gatepass/core";
+import {
+  firstNameOf,
+  formatDayAndMonth,
+  formatNaira,
+  formatRelativeDayAndTime,
+} from "@gatepass/core";
 import {
   AppText,
   Card,
@@ -57,6 +62,11 @@ export function WaitingCard({
             {isJustSent ? (
               <AppText variant="meta" tone="secondary">
                 {copy.s130.justNow}
+              </AppText>
+            ) : record.recordedAt ? (
+              // Opened later from the ledger: when it was recorded.
+              <AppText variant="meta" tone="secondary">
+                {formatRelativeDayAndTime(record.recordedAt)}
               </AppText>
             ) : null}
           </View>

@@ -30,6 +30,12 @@ interface CompleteSignupInput {
   signupToken: string;
   password: string;
   details: RegistrationDetails;
+  /**
+   * `version` of `GET /auth/legal/PRIVACY` as 106 showed it; left out when
+   * the document could not be read (the platform then records the version
+   * in force).
+   */
+  privacyVersion: string | undefined;
 }
 
 /**
@@ -37,6 +43,12 @@ interface CompleteSignupInput {
  * names from 104, the password and the Terms and Privacy consents, then
  * starts the session. A new account has no PIN, so the root navigator opens
  * Create PIN next.
+ *
+ * The Privacy consent carries the version of the notice the person could
+ * read (`422` field `version`, issue `OUTDATED` when it changed meanwhile).
+ * The Terms consent carries none: the platform checks a `TERMS` version
+ * against the resident terms (`GET /auth/legal/TERMS`), while a landlord
+ * reads `LANDLORD_TERMS`, whose version it would refuse.
  */
 export function useCompleteSignup() {
   const apiClient = useApiClient();
@@ -46,6 +58,7 @@ export function useCompleteSignup() {
       signupToken,
       password,
       details,
+      privacyVersion,
     }: CompleteSignupInput) => {
       const device = await readDeviceInfo();
       const { data: authSession } = await apiClient.POST(
@@ -62,7 +75,11 @@ export function useCompleteSignup() {
             ownershipType: details.ownershipType ?? undefined,
             consents: [
               { type: "TERMS", granted: true },
-              { type: "PRIVACY", granted: true },
+              {
+                type: "PRIVACY",
+                granted: true,
+                ...(privacyVersion ? { version: privacyVersion } : {}),
+              },
             ],
             device,
           },

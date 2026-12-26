@@ -18,6 +18,7 @@ export type LandlordTarget =
   | { route: "TenantInvites"; filter?: "EXPIRED" }
   | { route: "Reminders" }
   | { route: "SupportChat" }
+  | { route: "YourData" }
   | { route: "Notifications" };
 
 /** The fields a notification's `data` can carry; all optional and untrusted. */
@@ -77,6 +78,10 @@ export function targetFromNotification(
       return { route: "Reminders" };
     case "SUPPORT_REPLY":
       return { route: "SupportChat" };
+    // Carries `data.exportId` and no route: the copy is opened from "Your
+    // data" (platform SYSTEM_DESIGN section 11).
+    case "DATA_EXPORT_READY":
+      return { route: "YourData" };
     default:
       return INBOX;
   }
@@ -187,6 +192,7 @@ export function openLandlordTarget(target: LandlordTarget): boolean {
     case "Settlements":
     case "Reminders":
     case "SupportChat":
+    case "YourData":
     case "Notifications":
       navigate(target.route);
       return true;

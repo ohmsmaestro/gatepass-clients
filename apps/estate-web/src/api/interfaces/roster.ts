@@ -10,13 +10,9 @@ export type RosterTone = Schema<"EstateTone">;
 
 /**
  * One cell of the grid. `version` is what `PATCH /estate/shifts/{id}`
- * needs as `If-Match`; the contract does not carry it on a slot yet (and
- * the platform refuses `If-Match: *`), so a change without it is made by
- * unassigning the shift and assigning the slot again.
+ * needs as `If-Match`; it is on every slot that has a shift row.
  */
-export type RosterSlot = Schema<"EstateRosterSlot"> & {
-  version?: number;
-};
+export type RosterSlot = Schema<"EstateRosterSlot">;
 
 /** The week the grid shows and the gate its rows are filtered to. */
 export interface RosterQuery {
@@ -55,23 +51,15 @@ export type ShiftRepeat = ShiftCreateRequest["repeat"];
 export interface ShiftUpdate extends ShiftUpdateRequest {
   /** Path parameter; not part of the request body. */
   shiftId: string;
-  /** The slot's `version`, sent as `If-Match`; `null` when it is not known. */
-  version: number | null;
-  /**
-   * The shift as the grid shows it: what is assigned again when the
-   * version is not known, and what is put back when the change is refused.
-   */
-  previousShift: {
-    gateId: string;
-    guardId: string;
-    startsAt: string;
-    endsAt: string;
-  };
+  /** The slot's `version`, sent as `If-Match`. */
+  version: number;
 }
 
 /** `POST /estate/roster/copy-last-week` and `POST /estate/roster/publish`. */
 export type RosterWeekRequest = Schema<"EstateRosterWeekRequest">;
 export type RosterCopyResponse = Schema<"EstateRosterCopyResponse">;
+/** An assignment of the week before that was not copied, with its reason. */
+export type RosterCopySkippedShift = Schema<"EstateRosterCopySkippedShift">;
 export type RosterChange = Schema<"EstateRosterChange">;
 export type RosterPublishResponse = Schema<"EstateRosterPublishResponse">;
 /** `GET /estate/roster/publications/{id}`: "View changes". */

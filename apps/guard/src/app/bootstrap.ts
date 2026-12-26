@@ -1,4 +1,5 @@
 import {
+  setAppUpdateRequiredListener,
   setDeviceRevokedListener,
   setDeviceToken,
   setFailedCallListener,
@@ -23,6 +24,7 @@ import {
   reportError,
 } from "../services/telemetry/crashReporter";
 import { logFailedCall } from "../services/telemetry/telemetry";
+import { useAppUpdateStore } from "../state/appUpdateStore";
 import { useDeviceStore } from "../state/deviceStore";
 import { useGuardSessionStore } from "../state/guardSessionStore";
 
@@ -39,6 +41,14 @@ export async function bootstrap(): Promise<void> {
   installCrashReporting();
   // The `traceId` of every failed call goes to the local log (GRD-116).
   setFailedCallListener(logFailedCall);
+  // `426 APP_UPDATE_REQUIRED`: the gate keeps working; 70 and 94 say so.
+  setAppUpdateRequiredListener((update) => {
+    if (update === null) {
+      useAppUpdateStore.getState().clear();
+    } else {
+      useAppUpdateStore.getState().setUpdateRequired(update.updateUrl);
+    }
+  });
   setDeviceRevokedListener(() => {
     void wipeRevokedDevice();
   });

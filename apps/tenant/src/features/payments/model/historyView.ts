@@ -22,30 +22,25 @@ export function kindOfFilter(
   return filter === "ALL" ? undefined : filter;
 }
 
+/** What a row was paid for; `OTHER` is a deposit or a fee. */
+export type HistoryItemKind = NonNullable<PaymentHistoryItem["kind"]>;
+
 /**
- * What a row is about. The history item carries no `kind`, so it is the
- * chosen filter when there is one, and otherwise read from the receipt
- * reference (`GP-PWR-…` electricity, `GP-RNT-…` rent).
+ * What a row is about: the item's own `kind`. An answer without it (an
+ * older platform) falls back to the chosen filter, which the platform
+ * applied to the list.
  */
 export function kindOfItem(
   item: PaymentHistoryItem,
   filter: HistoryFilter,
-): PaymentHistoryKind | undefined {
-  if (filter !== "ALL") {
-    return filter;
+): HistoryItemKind | undefined {
+  if (item.kind !== undefined) {
+    return item.kind;
   }
-  if (item.reference.startsWith("GP-PWR-")) {
-    return "ELECTRICITY";
-  }
-  if (item.reference.startsWith("GP-RNT-")) {
-    return "RENT";
-  }
-  return undefined;
+  return filter === "ALL" ? undefined : filter;
 }
 
-export function historyIconName(
-  kind: PaymentHistoryKind | undefined,
-): IconName {
+export function historyIconName(kind: HistoryItemKind | undefined): IconName {
   switch (kind) {
     case "ELECTRICITY":
       return "bolt";
@@ -53,6 +48,7 @@ export function historyIconName(
       return "home";
     case "SERVICE_CHARGE":
       return "building";
+    case "OTHER":
     case undefined:
       return "receipt";
   }
@@ -104,11 +100,16 @@ export function historyStatusOf(item: PaymentHistoryItem): HistoryStatus {
   }
 }
 
-/** "15 Dec · Bank transfer": the day and how it was paid (the item has no detail line). */
+/**
+ * The grey line: "15 Dec · 98.4 kWh", "2 Oct · Palm Estate RA". The words
+ * after the day are the item's `detail`; a row without one names how it
+ * was paid ("15 Dec · Bank transfer").
+ */
 export function historySubtitleOf(item: PaymentHistoryItem): string {
+  const detail = item.detail?.trim();
   return copy.payments.history.rowSubtitle(
     formatDayAndMonth(item.at),
-    copy.payments.methods.shortName[item.method],
+    detail ? detail : copy.payments.methods.shortName[item.method],
   );
 }
 

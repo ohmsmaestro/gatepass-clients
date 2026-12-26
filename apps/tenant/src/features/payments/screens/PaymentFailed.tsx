@@ -24,18 +24,21 @@ import { useMoneyStateStore } from "../../../state/moneyState";
 import { usePaymentIntent } from "../hooks/usePaymentIntent";
 import { usePaymentRouting } from "../hooks/usePaymentRouting";
 import { useStartPayment } from "../hooks/useStartPayment";
+import { moneyOutcomeOf } from "../model/paymentIntentWatch";
 
 const failedCopy = copy.payments.failed;
 
 /**
- * A payment the bank did not complete: the bank's reason in plain words,
+ * A payment that did not go through: the bank's reason in plain words,
  * what was attempted and the ways on. A USSD failure is steered to bank
- * transfer. When the amount sent did not match (`AMOUNT_MISMATCH`) the
- * money is in the wallet and the way on is to pay from it.
+ * transfer.
  *
- * The payment answer does not say whether the bank debited the payer, so
- * the design's "No money left your account." is replaced by the careful
- * sentence of TEN-175 and the status reads "Failed".
+ * Where the money is comes from the payment answer: `notDebited: true`
+ * adds the design's "No money left your account." and the status
+ * "Failed · not charged"; `notDebited: false` means money did arrive
+ * (short, over, late) and is in the wallet, with `receivedKobo` naming how
+ * much, and the way on is to pay from the wallet. An answer that says
+ * neither keeps the careful sentence of TEN-175.
  */
 export function PaymentFailed() {
   const navigation = useTenantNavigation();
@@ -75,9 +78,14 @@ export function PaymentFailed() {
   }
 
   const failure = intent.failure;
+  const moneyOutcome = moneyOutcomeOf(intent);
   const isMismatch = failure?.code === "AMOUNT_MISMATCH";
+  const isInWallet = isMismatch || moneyOutcome === "IN_WALLET";
   const totalText = formatNaira(intent.totalKobo);
-  const reference = intent.receiptReference ?? intent.id;
+  // The reference of this attempt at the payments provider: the one to
+  // quote to support, also when the payment failed.
+  const attemptReference = intent.reference ?? intent.receiptReference;
+  const reference = attemptReference ?? intent.id;
 
   function chooseAnother() {
     if (isPower) {
@@ -94,23 +102,31 @@ export function PaymentFailed() {
   }
 
   function payByTransfer() {
-    // The same bills (or the same token) again, by transfer. What was
-    // being paid is only known while the app stays open; otherwise the
+    // The same bills (or the same token) again, by transfer. The bills
+    // are named by the payment itself (`charges[]`); an electricity
+    // purchase is only known while the app stays open, otherwise the
     // checkout is the way back.
     if (!isOnline) {
       showToast(copy.payments.methods.needsInternet);
       return;
     }
-    if (lastAttempt === null || lastAttempt.intentId !== params.intentId) {
+    const rememberedAttempt =
+      lastAttempt !== null && lastAttempt.intentId === params.intentId
+        ? lastAttempt
+        : null;
+    const chargeIds =
+      intent?.charges !== undefined && intent.charges.length > 0
+        ? intent.charges.map((charge) => charge.chargeId)
+        : rememberedAttempt?.chargeIds;
+    const power = rememberedAttempt?.power;
+    if (chargeIds === undefined && power === undefined) {
       chooseAnother();
       return;
     }
     const retry = {
       method: "BANK_TRANSFER" as const,
-      ...(lastAttempt.chargeIds === undefined
-        ? {}
-        : { chargeIds: lastAttempt.chargeIds }),
-      ...(lastAttempt.power === undefined ? {} : { power: lastAttempt.power }),
+      ...(chargeIds === undefined ? {} : { chargeIds }),
+      ...(power === undefined ? {} : { power }),
     };
     startPayment.mutate(
       { ...retry, idempotencyKey: keyFor(retry) },
@@ -138,32 +154,49 @@ export function PaymentFailed() {
     ...(methodName === undefined
       ? []
       : [{ label: failedCopy.paidWith, value: methodName }]),
-    ...(intent.receiptReference === undefined
+    ...(attemptReference === undefined
       ? []
       : [
           {
             label: failedCopy.reference,
-            value: intent.receiptReference,
+            value: attemptReference,
             isNumeric: true,
           },
         ]),
     {
       label: failedCopy.status,
-      value: isMismatch
+      value: isInWallet
         ? failedCopy.mismatchStatus
-        : failedCopy.statusFailedUnknown,
-      valueTone: isMismatch ? "check" : "deny",
+        : moneyOutcome === "NOT_DEBITED"
+          ? failedCopy.statusNotCharged
+          : failedCopy.statusFailedUnknown,
+      valueTone: isInWallet ? "check" : "deny",
     },
   ];
 
-  if (isMismatch) {
+  if (isInWallet) {
+    const receivedKobo = intent.receivedKobo ?? undefined;
+    const receivedText =
+      receivedKobo === undefined ? undefined : formatNaira(receivedKobo);
+    const arrivedDifferent =
+      receivedKobo !== undefined && receivedKobo !== intent.totalKobo;
     return (
       <ResultScreen
         scheme="light"
         tone="check"
         iconName="warning"
-        heading={failedCopy.mismatchHeading}
-        body={failure.message || failedCopy.mismatchBody(totalText)}
+        heading={
+          isMismatch || arrivedDifferent
+            ? failedCopy.mismatchHeading
+            : failedCopy.inWalletHeading
+        }
+        body={
+          receivedText === undefined
+            ? failure?.message || failedCopy.inWalletBody
+            : arrivedDifferent
+              ? failedCopy.mismatchBody(receivedText, totalText)
+              : failedCopy.lateBody(receivedText)
+        }
         summaryRows={rows}
         primaryAction={{
           label: failedCopy.payFromWallet,
@@ -181,7 +214,11 @@ export function PaymentFailed() {
       tone="deny"
       iconName="close"
       heading={failedCopy.heading}
-      body={`${reason} ${failedCopy.maybeDebited}`}
+      body={`${reason} ${
+        moneyOutcome === "NOT_DEBITED"
+          ? failedCopy.notDebited
+          : failedCopy.maybeDebited
+      }`}
       summaryRows={rows}
       primaryAction={
         intent.method === "BANK_TRANSFER"

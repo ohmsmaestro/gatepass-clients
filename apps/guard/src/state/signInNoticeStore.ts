@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 /** Why the phone is back at the guard picker without a handover. */
-export type SignInNotice = "pinReset" | "shiftClosed" | null;
+export type SignInNotice = "pinReset" | "guardRemoved" | "shiftClosed" | null;
 
 interface SignInNoticeStore {
   notice: SignInNotice;

@@ -15,8 +15,9 @@ import { clearGuardSessionLocally } from "./guardSession";
  * Shifts that end without a handover (GRD-178).
  *
  * - `guard.signed_out` / `GUARD_SIGNED_OUT`: the security lead reset the
- *   guard's PIN. The shift is closed on the phone with `SHIFT_ENDED` and
- *   the picker says why.
+ *   guard's PIN (`reason: PIN_RESET`) or removed the guard
+ *   (`GUARD_REMOVED`). The shift is closed on the phone with `SHIFT_ENDED`
+ *   and the picker says why.
  * - A shift the platform closed by itself (two hours after its rostered
  *   end): found after a sync, cleared without an event because the
  *   platform already holds the end of the shift.
@@ -35,6 +36,8 @@ let shiftCheckInProgress = false;
  */
 export async function signOutAfterPinReset(
   guardId: string | null,
+  /** `PIN_RESET` or `GUARD_REMOVED`; anything else reads as a PIN reset. */
+  reason: string | null = null,
 ): Promise<void> {
   const session = sessionRepository.current();
   const gateDatabase = getGateDatabase();
@@ -77,7 +80,9 @@ export async function signOutAfterPinReset(
       .catch(() => undefined);
   }
   await clearGuardSessionLocally();
-  useSignInNoticeStore.getState().setNotice("pinReset");
+  useSignInNoticeStore
+    .getState()
+    .setNotice(reason === "GUARD_REMOVED" ? "guardRemoved" : "pinReset");
   void requestSync("afterAction");
 }
 

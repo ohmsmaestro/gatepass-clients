@@ -1,8 +1,10 @@
 import type { Schema } from "@gatepass/api-client";
 import {
   addDaysToDayKey,
+  formatDayAndDate,
   formatDayAndMonth,
   formatNaira,
+  formatTime,
   todayDayKey,
 } from "@gatepass/core";
 import type { IconName } from "@gatepass/mobile-ui";
@@ -13,7 +15,7 @@ export type SettlementList = Schema<"LandlordSettlementListResponse">;
 type Settlement = Schema<"LandlordSettlement">;
 type SettlementStatus = Schema<"LandlordSettlementStatus">;
 
-/** What 135 shows before the first payout, and while settlements answer 404. */
+/** What 135 shows before the first payout. */
 export const EMPTY_SETTLEMENT_LIST: SettlementList = {
   paidOutKobo: 0,
   next: null,
@@ -87,6 +89,38 @@ export function nextPayoutText(
   return copy.s135.nextOn(amount, formatDayAndMonth(nextPayout.on));
 }
 
+/**
+ * What the dark card of 135 says about the month. The platform's `totals`
+ * (after reversals and refunds) are used when it sends them; an answer
+ * without them falls back to `paidOutKobo` and has no second line.
+ */
+export interface SettlementMonthSummary {
+  paidOutKobo: number;
+  /** "Net ₦4,105,000 after reversals · ₦600,000 pending", or `null`. */
+  netLine: string | null;
+}
+
+export function settlementMonthSummary(
+  settlements: SettlementList,
+): SettlementMonthSummary {
+  const totals = settlements.totals;
+  if (totals === undefined) {
+    return { paidOutKobo: settlements.paidOutKobo, netLine: null };
+  }
+  const lineParts = [
+    totals.netKobo !== totals.paidOutKobo
+      ? copy.s135.netAfterReversals(formatNaira(totals.netKobo))
+      : null,
+    totals.pendingKobo > 0
+      ? copy.s135.pendingTotal(formatNaira(totals.pendingKobo))
+      : null,
+  ].filter((linePart) => linePart !== null);
+  return {
+    paidOutKobo: totals.paidOutKobo,
+    netLine: lineParts.length > 0 ? lineParts.join(" · ") : null,
+  };
+}
+
 interface SettlementStatusPresentation {
   tone: StatusTone;
   icon: IconName;
@@ -130,9 +164,16 @@ export function settlementRow(settlement: Settlement): SettlementRowModel {
       settlement.itemCount > 1
         ? copy.s135.batched(settlement.label, settlement.itemCount)
         : settlement.label,
-    dateText: presentation.isUpcoming
-      ? copy.s135.due(dayAndMonth)
-      : dayAndMonth,
+    dateText:
+      settlement.status === "ON_HOLD" && settlement.holdUntil !== undefined
+        ? // Held after a payout-account change (D-14): says until when.
+          copy.s135.heldUntil(
+            formatDayAndDate(settlement.holdUntil),
+            formatTime(settlement.holdUntil),
+          )
+        : presentation.isUpcoming
+          ? copy.s135.due(dayAndMonth)
+          : dayAndMonth,
     amountText: formatNaira(settlement.amountKobo),
     statusLabel: copy.s135.status[settlement.status],
     tone: presentation.tone,

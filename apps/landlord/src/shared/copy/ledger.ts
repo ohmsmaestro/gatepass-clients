@@ -80,6 +80,12 @@ export const ledgerCopy = {
     toFormerTenant: "To former tenant",
     // Proposed: a refund whose tenant the platform names.
     toTenant: (tenantName: string) => `To ${tenantName}`,
+    // Proposed: your own payment of an estate bill for a unit with no tenant.
+    paidToEstate: "Paid to the estate",
+    // Proposed: a payment that was later refunded or reversed.
+    refundedOn: (dayAndMonth: string) => `refunded ${dayAndMonth}`,
+    // Proposed: what a screen reader says for the month's net.
+    monthNet: (amount: string) => `Net ${amount}`,
     statuses: {
       SETTLED: "Settled",
       AWAITING_TENANT: "Awaiting tenant",
@@ -99,6 +105,8 @@ export const ledgerCopy = {
     entryAmount: "Amount",
     entryStatus: "Status",
     entryRecordedBy: "Recorded by",
+    // Proposed: the day a payment was refunded or reversed.
+    entryRefunded: "Refunded",
     // Proposed: the signed-in person recorded the entry.
     entryRecordedByYou: "You",
     viewDispute: "View dispute",
@@ -138,6 +146,9 @@ export const ledgerCopy = {
     covers: "Covers",
     // Proposed: the platform gives the end of the period only.
     coversUntil: (date: string) => `Until ${date}`,
+    /** "1 Mar 2027 – 28 Feb 2028" */
+    coversPeriod: (fromDate: string, toDate: string) =>
+      `${fromDate} – ${toDate}`,
     gatepassFee: "Gatepass fee",
     settledTo: "Settled to",
     settledOn: "Settled on",

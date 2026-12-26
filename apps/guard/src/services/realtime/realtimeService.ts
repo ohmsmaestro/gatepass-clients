@@ -65,8 +65,7 @@ function sosMessageOf(data: Record<string, unknown>): SosMessage | null {
     status: textOf(data.status),
     gateId: textOf(data.gateId),
     gateName: textOf(data.gateName),
-    raisedByFirstName:
-      textOf(data.raisedByFirstName) ?? textOf(data.raisedBy),
+    raisedByFirstName: textOf(data.raisedByFirstName) ?? textOf(data.raisedBy),
     ...(Array.isArray(data.recipients)
       ? { recipients: data.recipients as SosMessage["recipients"] }
       : {}),
@@ -138,7 +137,8 @@ export function handleRealtimeMessage(
       void adoptPlatformLock(textOf(data.lockedUntil) ?? undefined);
       return;
     case "guard.signed_out":
-      void signOutAfterPinReset(textOf(data.guardId));
+      // `{guardId, reason: PIN_RESET or GUARD_REMOVED}`.
+      void signOutAfterPinReset(textOf(data.guardId), textOf(data.reason));
       return;
     default:
   }

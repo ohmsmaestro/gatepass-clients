@@ -38,11 +38,13 @@ import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { TextButton, TextLink } from "@/components/ui/text-link";
+import AuthContext from "@/context/auth-context";
 import LiveCountsContext from "@/context/live-counts-context";
 import { track } from "@/utils/functions/track";
 import {
   NOTIFICATION_TABS,
   isNotificationInTab,
+  isNotificationForConsole,
   notificationFromEvent,
   notificationGroupsOf,
   notificationPath,
@@ -154,6 +156,7 @@ const NotificationsPanel = () => {
   const navigate = useNavigate();
   const panel = useOverlay("panel");
   const isOpen = panel.value === PANEL_VALUE;
+  const { membership } = AuthContext.useContainer();
   const { unreadNotifications, refreshLiveCounts } =
     LiveCountsContext.useContainer();
   const [category, setCategory] = useState<NotificationTab>("ALL");
@@ -202,6 +205,9 @@ const NotificationsPanel = () => {
 
   useTopic(NEW_NOTIFICATION_EVENTS, (liveFeedEvent) => {
     if (!isOpen || isNotServed || error || !firstPage) {
+      return;
+    }
+    if (!isNotificationForConsole(liveFeedEvent.data, membership?.estateId)) {
       return;
     }
     const newNotification = notificationFromEvent(liveFeedEvent.data);

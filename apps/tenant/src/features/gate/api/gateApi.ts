@@ -45,9 +45,9 @@ export async function fetchWalkInRequest(
 }
 
 /**
- * One page of the visit log: `GET /tenant/visits?category=`. Where the
- * platform does not serve the log yet (404) the page is empty, so the
- * screen shows "No visits yet" instead of an error.
+ * One page of the visit log: `GET /tenant/visits?category=`. When the
+ * platform has no log for the home (`404 NOT_FOUND`) the page is empty,
+ * so the screen shows "No visits yet" instead of an error.
  */
 export async function fetchVisitPage(
   apiClient: GatepassApiClient,

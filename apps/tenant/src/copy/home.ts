@@ -108,6 +108,8 @@ export const homeCopy = {
     // Not designed (TEN-141).
     empty: "No one expected today",
     makePass: "Make a pass",
+    // Not designed: more are expected today than Home lists (the first 20).
+    more: "More expected today · see all passes",
     status: {
       expected: "Expected",
       inside: "Inside",

@@ -88,12 +88,6 @@ export function HelpScreen() {
     ).catch(() => showToast(copy.s146.callFailed));
   }
 
-  function openLicences() {
-    Linking.openURL(supportChannels.licencesUrl).catch(() =>
-      showToast(copy.s146.linkFailed),
-    );
-  }
-
   function renderQuestions() {
     if (isLoadingFirstCopy) {
       return (
@@ -203,7 +197,10 @@ export function HelpScreen() {
               label: copy.s146.footerPrivacy,
               onPress: destinations.openPrivacyPolicy,
             },
-            { label: copy.s146.footerLicences, onPress: openLicences },
+            {
+              label: copy.s146.footerLicences,
+              onPress: destinations.openLicences,
+            },
           ]}
         />
       </ScrollView>

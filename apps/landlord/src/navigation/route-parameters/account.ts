@@ -16,4 +16,7 @@ export type AccountRouteParameters = {
   SupportChat: { prefilledMessage?: string } | undefined;
   PrivacyPolicy: undefined;
   Terms: undefined;
+  Licences: undefined;
+  /** Not designed: data export and account closure, opened from 142. */
+  YourData: undefined;
 };

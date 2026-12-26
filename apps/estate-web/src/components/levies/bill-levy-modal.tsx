@@ -44,6 +44,7 @@ const INITIAL_VALUES: BillLevyValues = {
   scope: "ALL_UNITS",
   streetIds: [],
   blockIds: [],
+  tags: [],
 };
 
 function isAccountRequiredError(error: ApiError | null): boolean {
@@ -54,13 +55,16 @@ interface BillLevyModalProps {
   isOpen: boolean;
   /** Units of the estate, for "Every unit · 86"; unknown while loading. */
   estateUnitCount: number | undefined;
+  /** The estate's unit tags with how many units carry each. */
+  unitTags: { tag: string; count: number }[];
   onClose: () => void;
   onBilled: (billedLevy: LevyCreateResponse) => void;
 }
 
 /**
  * `/levies?modal=bill`: a name, a flat amount per unit, a due date and
- * who pays. The payer is never chosen: an occupied unit's tenant pays, a
+ * who pays ("Choose units" by street, block or, when the estate has
+ * them, unit tag). The payer is never chosen: an occupied unit's tenant pays, a
  * vacant unit goes to its landlord. The summary is the platform's preview
  * of the amount and scope, asked for 400 ms after either changes. Billing
  * is immediate; the request carries an `Idempotency-Key`, so a repeated
@@ -69,6 +73,7 @@ interface BillLevyModalProps {
 const BillLevyModal = ({
   isOpen,
   estateUnitCount,
+  unitTags,
   onClose,
   onBilled,
 }: BillLevyModalProps) => {
@@ -96,7 +101,11 @@ const BillLevyModal = ({
         scope: values.scope,
         scopeFilter:
           values.scope === "CHOSEN_UNITS"
-            ? { streetIds: values.streetIds, blockIds: values.blockIds }
+            ? {
+                streetIds: values.streetIds,
+                blockIds: values.blockIds,
+                ...(values.tags.length > 0 ? { tags: values.tags } : {}),
+              }
             : null,
       });
 
@@ -145,10 +154,13 @@ const BillLevyModal = ({
   useUnsavedChanges(isOpen && formik.dirty);
 
   /* The summary: asked for again 400 ms after the amount or scope changes. */
-  const { amount, scope, streetIds, blockIds } = formik.values;
+  const { amount, scope, streetIds, blockIds, tags, dueOn } = formik.values;
   const amountPerUnitKobo = levyAmountKoboOf(amount) ?? 0;
   const streetKey = streetIds.join(",");
   const blockKey = blockIds.join(",");
+  const tagKey = JSON.stringify(tags);
+  // The reminder days are worked out from the due date once it is whole.
+  const previewDueOn = /^\d{4}-\d{2}-\d{2}$/.test(dueOn) ? dueOn : "";
   const latestPreviewNumber = useRef(0);
   useEffect(() => {
     if (!isOpen) {
@@ -165,8 +177,12 @@ const BillLevyModal = ({
             ? {
                 streetIds: streetKey ? streetKey.split(",") : [],
                 blockIds: blockKey ? blockKey.split(",") : [],
+                ...(tagKey !== "[]"
+                  ? { tags: JSON.parse(tagKey) as string[] }
+                  : {}),
               }
             : null,
+        ...(previewDueOn ? { dueOn: previewDueOn } : {}),
       }).then(([previewResponse, error]) => {
         // An answer to an earlier amount or scope is dropped.
         if (previewNumber !== latestPreviewNumber.current) {
@@ -180,7 +196,15 @@ const BillLevyModal = ({
       });
     }, PREVIEW_DEBOUNCE_MILLISECONDS);
     return () => window.clearTimeout(previewTimer);
-  }, [isOpen, amountPerUnitKobo, scope, streetKey, blockKey]);
+  }, [
+    isOpen,
+    amountPerUnitKobo,
+    scope,
+    streetKey,
+    blockKey,
+    tagKey,
+    previewDueOn,
+  ]);
 
   function closeModal() {
     formik.resetForm();
@@ -321,6 +345,11 @@ const BillLevyModal = ({
             onBlocksChange={(chosenBlockIds) =>
               void formik.setFieldValue("blockIds", chosenBlockIds)
             }
+            unitTags={unitTags}
+            tags={tags}
+            onTagsChange={(chosenTags) =>
+              void formik.setFieldValue("tags", chosenTags)
+            }
             error={errorOf("blockIds")}
           />
         ) : null}
@@ -347,6 +376,14 @@ const BillLevyModal = ({
               { label: "Paid into", value: levyPreview?.paidInto ?? "—" },
             ]}
           />
+          {levyPreview?.unassignedLines ? (
+            <p className="mt-2 text-sm text-content-secondary">
+              {/* Not designed: units with no landlord on Gatepass yet. */}
+              {levyPreview.unassignedLines === 1
+                ? "1 of these units has no landlord on Gatepass yet. Nobody is told about its bill until one joins."
+                : `${levyPreview.unassignedLines} of these units have no landlord on Gatepass yet. Nobody is told about their bills until one joins.`}
+            </p>
+          ) : null}
           {isPreviewUnavailable ? (
             <p className="mt-2 text-sm text-content-secondary">
               {/* Not designed: the preview could not be read. */}

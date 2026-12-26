@@ -21,9 +21,8 @@ function isNotFound(thrownValue: unknown): boolean {
 
 /**
  * `GET /landlord/reminder-settings`: the schedule, its statistics and the
- * message templates (126). Answers `null` when nothing is saved to read:
- * the platform does not serve the route yet (HTTP 404), and 126 then shows
- * the designed defaults. Landlord only; pass `isEnabled: false` otherwise.
+ * message templates (126). Answers `null` when nothing is saved to read
+ * (HTTP 404), and 126 then shows the designed defaults. Landlord only; pass `isEnabled: false` otherwise.
  */
 export function useReminderSettings(isEnabled = true) {
   const apiClient = useApiClient();
@@ -57,8 +56,7 @@ export function useReminderSettings(isEnabled = true) {
 
 /**
  * `GET /landlord/reminders/log`: the newest reminders sent to tenants
- * (126, "Recently sent for you"). An HTTP 404 (the route is not served
- * yet) is an empty log. Landlord only; pass `isEnabled: false` otherwise.
+ * (126, "Recently sent for you"). An HTTP 404 is an empty log. Landlord only; pass `isEnabled: false` otherwise.
  */
 export function useRecentReminders(isEnabled = true) {
   const apiClient = useApiClient();

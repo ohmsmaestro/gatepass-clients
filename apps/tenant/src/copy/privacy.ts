@@ -67,6 +67,10 @@ export const privacyCopy = {
     readyBody: (expiryDate: string) =>
       `We sent the download link to you. It works until ${expiryDate}.`,
     readyBodyNoDate: "We sent the download link to you.",
+    /** Not designed: the finished export can be opened from the app too. */
+    downloadPdf: "Download PDF",
+    downloadCsv: "Download CSV",
+    downloadFailed: "We couldn’t open the file. Try again.",
     includesLabel: "Includes",
     includesValue: "Payments, receipts, passes, visit log",
     formatLabel: "Format",
@@ -175,15 +179,12 @@ export const privacyCopy = {
       PRIVACY: "Privacy notice",
       LANDLORD_TERMS: "Landlord terms",
       ESTATE_TERMS: "Estate terms",
+      LICENCES: "Licences",
     },
     versionLine: (version: string, effectiveDate: string) =>
       `Version ${version} · effective ${effectiveDate}`,
     loadingLabel: "Loading the document",
     offline: "Connect to read this.",
     loadFailedTitle: "We couldn’t load this document",
-    // Invented: the design links "Licences" but draws no screen for it.
-    licencesTitle: "Licences",
-    licencesUnavailable:
-      "The open-source licences aren’t included in this version of the app yet.",
   },
 } as const;

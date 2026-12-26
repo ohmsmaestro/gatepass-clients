@@ -41,6 +41,12 @@ const ACCOUNT_NUMBER_DISPLAY_LENGTH = "0123 4548 21".length;
 interface ChangePayoutAccountCardProps {
   /** The schedule of the current account: a change keeps it. */
   schedule: PayoutSchedule;
+  /**
+   * The current account's choice "use for every property": a change keeps
+   * it. `undefined` when the platform did not send it (one account for
+   * every property, the set-up default).
+   */
+  useForAll: boolean | undefined;
   /** Tenants who are told about the change; `undefined` while unknown. */
   tenantCount: number | undefined;
   /** Upper-case verified name, when it is known. */
@@ -62,6 +68,7 @@ interface ChangePayoutAccountCardProps {
  */
 export function ChangePayoutAccountCard({
   schedule,
+  useForAll,
   tenantCount,
   legalName,
   matchStrip,
@@ -118,9 +125,8 @@ export function ChangePayoutAccountCard({
           bankCode: formValues.bankCode,
           accountNumber,
           schedule,
-          // The contract does not return this choice; a change keeps the
-          // set-up default, one account for every property.
-          useForAll: true,
+          // A change keeps the choice the current account was saved with.
+          useForAll: useForAll ?? true,
         },
         stepUpToken,
       },

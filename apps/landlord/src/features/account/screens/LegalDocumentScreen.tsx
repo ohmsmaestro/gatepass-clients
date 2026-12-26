@@ -1,5 +1,6 @@
 // 147 · Privacy policy (LandlordPrivacyPolicy.dc.html)
 // 148 · Terms & conditions (LandlordTerms.dc.html)
+// Not designed · Licences, opened from 146 · Help & support (LandlordHelp.dc.html)
 import { useSessionStore } from "@gatepass/mobile-shell";
 import {
   AppText,
@@ -150,6 +151,14 @@ export function PrivacyPolicyScreen() {
 /** 148 · Terms & conditions: `GET /auth/legal/LANDLORD_TERMS`. */
 export function TermsScreen() {
   return <LegalDocumentScreen documentType="LANDLORD_TERMS" />;
+}
+
+/**
+ * Not designed: "Licences" in the footer of 146. The open-source licence
+ * list, `GET /auth/legal/LICENCES`, drawn like 147 and 148.
+ */
+export function LicencesScreen() {
+  return <LegalDocumentScreen documentType="LICENCES" />;
 }
 
 const styles = StyleSheet.create({

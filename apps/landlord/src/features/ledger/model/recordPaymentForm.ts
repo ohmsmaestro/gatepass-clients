@@ -149,6 +149,8 @@ export interface WaitingRecord {
   status: Schema<"LandlordOffAppStatus">;
   /** The tenant has not answered: the entry can still be withdrawn. */
   isWithdrawable: boolean;
+  /** When it was recorded; absent for a card drawn from the ledger row. */
+  recordedAt?: string;
 }
 
 /** The waiting card of a record as the platform answers it. */
@@ -164,6 +166,7 @@ export function waitingRecordFromPayment(
     receivedOn: offAppPayment.receivedOn,
     status: offAppPayment.status,
     isWithdrawable: offAppPayment.withdrawable,
+    recordedAt: offAppPayment.recordedAt,
   };
 }
 

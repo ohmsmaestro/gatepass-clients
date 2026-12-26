@@ -120,21 +120,21 @@ export async function createDispute(
 }
 
 /**
- * The open case on a receipt, when there is one: read from
- * `GET /tenant/disputes` (first page) and matched on the receipt
- * reference. Used after `DISPUTE_ALREADY_OPEN`.
+ * The open case about a payment, when there is one: read from
+ * `GET /tenant/disputes` (first page) and matched on the payment id the
+ * report was sent with. Only used when a `DISPUTE_ALREADY_OPEN` answer
+ * came without its `disputeId` detail.
  */
-export async function findDisputeForReceipt(
+export async function findDisputeForSubject(
   apiClient: GatepassApiClient,
-  receiptReference: string,
+  subjectId: string,
 ): Promise<DisputeSummary | undefined> {
   const { data: disputePage } = await apiClient.GET("/tenant/disputes", {
     params: { header: tenancyHeader(), query: { limit: 50 } },
   });
   const disputes = requireAnswer(disputePage, "disputes").items;
   const isAboutReceipt = (dispute: DisputeSummary) =>
-    dispute.receiptReference === receiptReference ||
-    dispute.subjectId === receiptReference;
+    dispute.subjectId === subjectId;
   return (
     disputes.find(
       (dispute) =>

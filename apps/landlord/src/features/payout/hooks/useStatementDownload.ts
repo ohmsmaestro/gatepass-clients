@@ -16,8 +16,9 @@ export type StatementFormat = StatementExportRequest["format"];
  * (`LANDLORD_STATEMENT`) and "Download statement" on 135
  * (`SETTLEMENT_STATEMENT`) (TICKETS LND-184). It says "Preparing your
  * statement…", then opens the file, or says it will be announced by a
- * notification; while statements answer 404 it says they are not
- * available yet.
+ * notification when it takes longer than the polling window. A 404 (no
+ * statement can be made for the profile) says statements are not
+ * available.
  */
 export function useStatementDownload(kind: StatementExportRequest["kind"]) {
   const showToast = useToast();

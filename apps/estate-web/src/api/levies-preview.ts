@@ -208,6 +208,14 @@ export function previewLevyList(
     items: matchingLevies
       .slice(firstRow, firstRow + PREVIEW_PAGE_SIZE)
       .map(levyRowOf),
+    counts: {
+      active: previewLevies.filter((levy) => levy.status === "COLLECTING")
+        .length,
+      complete: previewLevies.filter((levy) => levy.status === "COMPLETE")
+        .length,
+    },
+    // The sample estate has no unit tags.
+    scopeOptions: { unitTotal: ARTBOARD_UNIT_COUNT, tags: [] },
   };
 }
 
@@ -238,6 +246,7 @@ function previewPayment(
     levyName: paymentFields.levyName,
     amountKobo: paymentFields.amountKobo,
     channel: paymentFields.channel,
+    status: "SUCCESSFUL",
     // The estate account is paid the next business day.
     settlement: isPaidToday
       ? { status: "PENDING", on: addDaysToDayKey(paidOn, 1) }
@@ -586,6 +595,11 @@ function levyDetailOf(levy: Levy): LevyDetail {
       daysLeft: daysBetweenDayKeys(todayDayKey(), levy.dueOn),
       nextReminderOn: nextReminderOn(levy),
     },
+    lineCounts: {
+      all: levy.unitsBilled,
+      owes: levy.unitsBilled - levy.unitsPaid,
+      paid: levy.unitsPaid,
+    },
   };
 }
 
@@ -620,6 +634,11 @@ export function previewLevyLines(
       items: matchingLines
         .slice(firstRow, firstRow + PREVIEW_LINES_PER_PAGE)
         .map(contractLineOf),
+      counts: {
+        all: levy.unitsBilled,
+        owes: levy.unitsBilled - levy.unitsPaid,
+        paid: levy.unitsPaid,
+      },
     },
   };
 }
@@ -664,8 +683,6 @@ function reminderDatesFor(dueOn: string): string[] {
   ];
 }
 
-const DEFAULT_PREVIEW_DUE_IN_DAYS = 14;
-
 export function previewLevyPreview(
   previewRequest: LevyPreviewRequest,
 ): LevyPreviewResponse {
@@ -680,9 +697,11 @@ export function previewLevyPreview(
     landlordLines: unitsBilled - tenantLines,
     totalKobo: unitsBilled * previewRequest.amountPerUnitKobo,
     paidInto: ESTATE_ACCOUNT_TEXT,
-    reminderDates: reminderDatesFor(
-      addDaysToDayKey(todayDayKey(), DEFAULT_PREVIEW_DUE_IN_DAYS),
-    ),
+    // Without a due date there is nothing to work the reminders out from.
+    reminderDates: previewRequest.dueOn
+      ? reminderDatesFor(previewRequest.dueOn)
+      : [],
+    unassignedLines: 0,
   };
 }
 

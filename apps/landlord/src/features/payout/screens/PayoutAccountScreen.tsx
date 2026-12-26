@@ -206,6 +206,7 @@ export function PayoutAccountScreen() {
       {account && isEditing ? (
         <ChangePayoutAccountCard
           schedule={account.schedule}
+          useForAll={account.useForAll}
           tenantCount={tenantCountQuery.data}
           legalName={legalName}
           matchStrip={wording.matchStrip}

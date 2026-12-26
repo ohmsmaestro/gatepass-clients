@@ -38,6 +38,7 @@ import {
   monthFromParameter,
   monthName,
   nextPayoutText,
+  settlementMonthSummary,
   settlementRow,
   shiftMonth,
 } from "../model/settlements";
@@ -127,12 +128,14 @@ export function SettlementsScreen() {
         </>
       );
     }
+    const monthSummary = settlementMonthSummary(settlements);
     return (
       <>
         {staleDataBanner}
         <SettlementsSummaryCard
           monthName={monthName(month)}
-          paidOutKobo={settlements.paidOutKobo}
+          paidOutKobo={monthSummary.paidOutKobo}
+          netLine={monthSummary.netLine}
           nextPayoutText={
             isCurrentMonth && settlements.next
               ? nextPayoutText(settlements.next)

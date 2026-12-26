@@ -17,7 +17,10 @@ import {
   isAccessDeniedError,
   isStaleVersionError,
 } from "@/utils/functions/conflict";
-import { formatDayKeyLong } from "@/utils/functions/levies";
+import {
+  formatDayKeyLong,
+  reminderScheduleText,
+} from "@/utils/functions/levies";
 
 const FORM_ID = "change-due-date-form";
 
@@ -47,7 +50,7 @@ const ChangeDueDateModal = ({
     initialValues: { dueOn: "" },
     validationSchema: changeDueDateSchema,
     async onSubmit(values, formikHelpers) {
-      const [, error] = await updateRequest.makeRequest({
+      const [changedLevy, error] = await updateRequest.makeRequest({
         levyId: levy.id,
         version: levy.version,
         dueOn: values.dueOn,
@@ -76,7 +79,13 @@ const ChangeDueDateModal = ({
         );
         return;
       }
-      NotifySuccess(`Due date changed to ${formatDayKeyLong(values.dueOn)}`);
+      // The answer names the reminder days that follow from the new date.
+      const reminderDates = changedLevy.reminderDates ?? [];
+      NotifySuccess(
+        reminderDates.length > 0
+          ? `Due date changed to ${formatDayKeyLong(values.dueOn)} · reminders ${reminderScheduleText(reminderDates)}`
+          : `Due date changed to ${formatDayKeyLong(values.dueOn)}`,
+      );
       closeModal();
       onChanged();
     },
