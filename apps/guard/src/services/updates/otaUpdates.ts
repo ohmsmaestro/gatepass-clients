@@ -1,17 +1,16 @@
-import { lagosMinutesOfDay } from "@gatepass/core";
 import * as Updates from "expo-updates";
 import { gateDesk } from "../../data/repositories/gateDeskRepository";
 import { sessionRepository } from "../../data/repositories/sessionRepository";
 import { canApplyUpdate } from "../../domain/sync/updatePolicy";
-import { trustedNow } from "../clock/trustedClock";
 import { writeLog } from "../telemetry/telemetry";
 import { millisecondsSinceGuardActivity } from "./guardActivity";
 
 /**
- * Over-the-air updates (guard ARCHITECTURE section 17, ADR-13, GRD-178).
+ * Over-the-air updates (guard ARCHITECTURE section 17, GRD-178).
  * `expo-updates` never checks on its own (`checkAutomatically: "NEVER"` in
- * app.config.ts): this file asks, and only at a moment the rule allows —
- * no guard signed in, or the nightly window on a phone left alone. The
+ * app.config.ts): this file asks, and only at a moment the rule allows:
+ * no guard signed in (coordinator decision overriding ADR-13: the nightly
+ * 02:00–04:00 signed-in window is gone, see `updatePolicy.ts`). The
  * update is downloaded and applied in the same moment, so a bundle that
  * was fetched can never load by itself at a restart in the middle of a
  * shift.
@@ -30,7 +29,6 @@ function isUpdateMoment(): boolean {
     hasOpenAlert:
       gateDesk.activeSosAlert() !== null ||
       gateDesk.incomingSosAlert() !== null,
-    estateMinutesOfDay: lagosMinutesOfDay(trustedNow()),
     idleMilliseconds: millisecondsSinceGuardActivity(),
   });
 }

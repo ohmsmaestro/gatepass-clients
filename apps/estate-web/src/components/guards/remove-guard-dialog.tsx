@@ -12,6 +12,7 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { track } from "@/utils/functions/track";
 
 interface RemoveGuardDialogProps {
   isOpen: boolean;
@@ -74,6 +75,7 @@ const RemoveGuardDialog = ({
       );
       return;
     }
+    track("guard_removed", { role: guard.role });
     NotifySuccess(`${guard.name} removed`);
     onRemoved();
   }

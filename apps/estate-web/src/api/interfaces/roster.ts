@@ -41,6 +41,18 @@ export interface RosterCandidateQuery {
   endsAt: string;
 }
 
+/**
+ * `GET` · `PUT /estate/shift-templates`: the shift patterns of every gate
+ * ("Day" 7 am – 7 pm). `PUT` replaces the whole list; a pattern without
+ * an `id` is new.
+ */
+export type ShiftTemplate = Schema<"EstateShiftTemplate">;
+
+/** The gate editor asks for the patterns only while it is open. */
+export interface ShiftTemplatesQuery {
+  isEditorOpen: boolean;
+}
+
 /** `POST /estate/shifts`, `PATCH` and `DELETE /estate/shifts/{id}`. */
 export type Shift = Schema<"EstateShift">;
 export type ShiftWarning = Schema<"EstateShiftWarning">;

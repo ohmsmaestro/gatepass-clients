@@ -12,6 +12,7 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { unitLabelAsDrawn } from "@/utils/functions/residents";
+import { track } from "@/utils/functions/track";
 
 function resumeErrorMessage(error: ApiError): string {
   if (isAccessDeniedError(error)) {
@@ -64,6 +65,7 @@ const ResumeAccessDialog = ({
       NotifyError(resumeErrorMessage(error));
       return;
     }
+    track("access_resumed");
     NotifySuccess(`Gate access resumed for ${unitLabel}`);
     onResumed();
   }

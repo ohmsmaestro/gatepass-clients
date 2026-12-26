@@ -218,6 +218,21 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions) {
       wantedDestinations = destinations;
       synchroniseSubscriptions();
     },
+    /**
+     * Opens the socket again at once instead of waiting out the growing
+     * reconnect delay. Nothing happens while it is up, or while the app
+     * has stopped it (background).
+     */
+    reconnectNow(): void {
+      if (!client.active || client.connected) {
+        return;
+      }
+      void client.deactivate().then(() => {
+        if (activeConnection !== null && !client.active) {
+          client.activate();
+        }
+      });
+    },
   };
 }
 
@@ -324,6 +339,13 @@ export function useRealtimeConnection(): void {
 /** The destinations the mounted hook wants; read when a connection is made. */
 let wantedDestinations: readonly string[] = [NOTIFICATIONS_QUEUE];
 let activeConnection: ReturnType<typeof createRealtimeConnection> | null = null;
+
+/** Step 6 of the reconnect sequence (app/useReconnectSync.ts). */
+export function reconnectRealtime(): void {
+  if (AppState.currentState === "active") {
+    activeConnection?.reconnectNow();
+  }
+}
 
 function wantedDestinationsNow(): readonly string[] {
   return wantedDestinations;

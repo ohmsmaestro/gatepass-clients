@@ -22,6 +22,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import AuthContext from "@/context/auth-context";
 import { OVERVIEW_PATH, isSetupComplete } from "@/utils/functions/setup";
+import { track } from "@/utils/functions/track";
 
 interface SetupStepDefinition {
   title: string;
@@ -158,7 +159,10 @@ const SetupStepRow = ({ setupStep, stepDefinition }: SetupStepRowProps) => {
           variant="outline"
           dimension="sm"
           aria-label={`Start: ${stepDefinition.title}`}
-          onClick={() => navigate(stepDefinition.startPath)}
+          onClick={() => {
+            track("setup_step_started", { step: setupStep.key });
+            navigate(stepDefinition.startPath);
+          }}
         >
           Start
         </Button>

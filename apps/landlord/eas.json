@@ -11,6 +11,13 @@
       },
       "channel": "dev"
     },
+    "development-mock": {
+      "extends": "development",
+      "env": {
+        "APP_VARIANT": "development",
+        "APP_ENVIRONMENT": "mock"
+      }
+    },
     "preview": {
       "distribution": "internal",
       "env": {

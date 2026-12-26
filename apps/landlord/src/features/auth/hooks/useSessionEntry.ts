@@ -5,6 +5,7 @@ import { resolveLandlordContext } from "../../../shared/bootstrap/landlordContex
 import { createLandlordOnboardingPolicy } from "../../../shared/bootstrap/onboardingProgress";
 import { usePendingInviteStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
+import { useChosenRoleStore } from "../../../shared/bootstrap/chosenRole";
 
 /** Client-side code: the account signed in but has no place in this app. */
 export const NO_LANDLORD_ACCESS_CODE = "NO_LANDLORD_ACCESS";
@@ -73,6 +74,8 @@ export function useSessionEntry() {
         );
       }
 
+      // A landlord or caretaker signed in: the role this phone remembers.
+      useChosenRoleStore.getState().remember("landlord");
       return establishSession({
         apiClient,
         authSession: { ...authSession, memberships },

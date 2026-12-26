@@ -11,7 +11,8 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 import { purgeTenancy } from "../../../data/invalidate";

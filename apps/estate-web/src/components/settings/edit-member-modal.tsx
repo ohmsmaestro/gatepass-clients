@@ -18,6 +18,7 @@ import {
   STALE_VERSION_MESSAGE,
   isStaleVersionError,
 } from "@/utils/functions/conflict";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "edit-team-member-form";
 
@@ -84,6 +85,7 @@ const EditMemberModal = ({
         NotifyError(refusalMessageOf(error));
         return;
       }
+      track("team_member_role_changed", { role: values.role });
       NotifySuccess(`${updatedMember.name}’s role saved`);
       onChanged();
     },
@@ -104,6 +106,7 @@ const EditMemberModal = ({
       NotifyError(refusalMessageOf(error));
       return;
     }
+    track("team_member_removed", { role: teamMember.role });
     NotifySuccess(`${teamMember.name} removed from the console`);
     setIsConfirmingRemoval(false);
     onChanged();

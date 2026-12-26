@@ -1,6 +1,7 @@
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { afterOffAppAnswered } from "../../../data/invalidate";
+import { analytics } from "../../../lib/analytics";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import { useCan } from "../../../lib/access";
 import {
@@ -56,6 +57,7 @@ export function useConfirmOffAppPayment() {
     mutationFn: (offAppPaymentId: string) =>
       confirmOffAppPayment(apiClient, offAppPaymentId),
     onSuccess() {
+      analytics.track("offapp_payment_answered", { answer: "confirmed" });
       const tenancyId = useSessionStore.getState().activeTenancyId;
       if (tenancyId !== null) {
         void afterOffAppAnswered(queryClient, tenancyId);

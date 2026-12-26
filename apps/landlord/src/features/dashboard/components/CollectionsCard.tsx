@@ -7,7 +7,7 @@ import {
   SegmentedProgressBar,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { coreColors, statusColors } from "@gatepass/tokens";
+import { coreColors, radii, statusColors } from "@gatepass/tokens";
 import { Pressable, StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
 import {
@@ -134,5 +134,10 @@ const styles = StyleSheet.create({
   },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  legendDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1 },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
 });

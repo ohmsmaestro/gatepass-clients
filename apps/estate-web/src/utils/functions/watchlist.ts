@@ -5,7 +5,7 @@ import type {
   WatchlistLasts,
 } from "@/api/interfaces/watchlist";
 import { formatDayAndMonth } from "./format";
-import type { StatusTone } from "./status";
+import { type StatusTone, statusBadge } from "./status";
 
 const LAGOS_NOON_SUFFIX = "T12:00:00+01:00";
 const MASK_CHARACTER = "•";
@@ -90,9 +90,7 @@ export function watchlistActionBadge(action: WatchlistAction): {
   label: string;
   tone: StatusTone;
 } {
-  return action === "STOP"
-    ? { label: "All gates", tone: "danger" }
-    : { label: "Warn only", tone: "warning" };
+  return statusBadge("watchlistAction", action === "STOP" ? "STOP" : "WARN");
 }
 
 const NAME_TITLES: readonly string[] = ["Mr", "Mrs", "Ms", "Dr", "Chief"];

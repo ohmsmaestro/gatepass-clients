@@ -11,9 +11,9 @@ import {
   NoteStrip,
   VerdictButton,
   VerdictHero,
-  VerdictScreen,
   VisitorCard,
 } from "../../../ui/verdict/VerdictLayout";
+import { VerdictScreen } from "../components/VerdictScreen";
 import { useVerdict } from "../hooks/useVerdict";
 import {
   hostFirstNameOf,

@@ -40,6 +40,7 @@ import {
   type IdentityFormValues,
   identityFormSchema,
 } from "../model/identityForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const METHOD_OPTIONS = [
   { value: "BVN", label: copy.s107.bvn },
@@ -139,7 +140,7 @@ export function KycScreen() {
         },
       },
     );
-  });
+  }, announceFirstInvalidField);
 
   const isChecking = verifyMutation.isPending || pollState === "polling";
   const hasNoAttemptsLeft = checkError?.code === "KYC_ATTEMPTS_EXCEEDED";
@@ -264,6 +265,7 @@ export function KycScreen() {
                 field.onChange(formatDateOfBirthInput(enteredText))
               }
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isChecking}
               keyboardType="number-pad"
               placeholder={copy.s107.dateOfBirthPlaceholder}

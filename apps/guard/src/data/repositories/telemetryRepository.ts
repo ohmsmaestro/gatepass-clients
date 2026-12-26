@@ -39,6 +39,19 @@ export interface QueuedAnalyticsEvent {
   properties: Record<string, string | number | boolean | null>;
 }
 
+/** A queued event with its place in the queue, for the upload. */
+export interface StoredAnalyticsEvent extends QueuedAnalyticsEvent {
+  position: number;
+}
+
+interface AnalyticsRow extends SqlRow {
+  position: number;
+  name: string;
+  at: number;
+  guard_hash: string | null;
+  properties_json: string;
+}
+
 interface LogRow extends SqlRow {
   at: number;
   level: string;
@@ -182,6 +195,45 @@ export const telemetryRepository = {
          SELECT MAX(position) FROM analytics_events
        ) - ?`,
       [ANALYTICS_QUEUE_LIMIT],
+    );
+  },
+
+  /** The oldest queued events, in the order they happened. */
+  oldestAnalyticsEvents(eventCount: number): StoredAnalyticsEvent[] {
+    const analyticsRows =
+      getGateDatabase()
+        ?.prepareQuery<AnalyticsRow>(
+          `SELECT position, name, at, guard_hash, properties_json
+           FROM analytics_events ORDER BY position LIMIT ?`,
+        )
+        .all([eventCount]) ?? [];
+    return analyticsRows.map((analyticsRow) => {
+      let properties: QueuedAnalyticsEvent["properties"];
+      try {
+        properties = JSON.parse(
+          analyticsRow.properties_json,
+        ) as QueuedAnalyticsEvent["properties"];
+      } catch {
+        properties = {};
+      }
+      return {
+        position: analyticsRow.position,
+        name: analyticsRow.name,
+        atMilliseconds: analyticsRow.at,
+        guardHash: analyticsRow.guard_hash,
+        properties,
+      };
+    });
+  },
+
+  /** Drops the events the platform has taken: everything up to `position`. */
+  async removeAnalyticsEventsThrough(
+    transaction: DatabaseTransaction,
+    position: number,
+  ): Promise<void> {
+    await transaction.execute(
+      "DELETE FROM analytics_events WHERE position <= ?",
+      [position],
     );
   },
 

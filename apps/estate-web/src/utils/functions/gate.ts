@@ -6,7 +6,7 @@ import type {
 } from "@/api/interfaces/gate";
 import { formatTime } from "./format";
 import type { BadgeContent } from "./people";
-import type { StatusTone } from "./status";
+import { type StatusTone, statusBadge } from "./status";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -36,23 +36,21 @@ export function gateStatusBadge(
 ): BadgeContent {
   switch (gateActivityRow.statusKind) {
     case "INSIDE":
-      return { label: "Inside", tone: "success" };
     case "OVERSTAYED":
-      return { label: "Overstayed", tone: "warning" };
     case "TURNED_AWAY":
-      return { label: "Turned away", tone: "danger" };
     case "INCIDENT":
-      return { label: "Incident", tone: "warning" };
     case "EVENT_LIVE":
-      return { label: "Event live", tone: "purple" };
+      return statusBadge("visit", gateActivityRow.statusKind);
     case "LEFT":
-    default:
+    default: {
+      const leftBadge = statusBadge("visit", "LEFT");
       return {
+        ...leftBadge,
         label: gateActivityRow.leftAt
-          ? `Left ${clockOnly(gateActivityRow.leftAt)}`
-          : "Left",
-        tone: "neutral",
+          ? `${leftBadge.label} ${clockOnly(gateActivityRow.leftAt)}`
+          : leftBadge.label,
       };
+    }
   }
 }
 

@@ -19,9 +19,9 @@ import {
   NoteStrip,
   VerdictButton,
   VerdictHero,
-  VerdictScreen,
   VisitorCard,
 } from "../../../ui/verdict/VerdictLayout";
+import { VerdictScreen } from "../components/VerdictScreen";
 import { askHostToAllowEarly, canAskHostOnline } from "../hooks/useAskHost";
 import {
   useCheckIn,

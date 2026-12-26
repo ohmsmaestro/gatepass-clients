@@ -34,6 +34,7 @@ import ImportCheckStep from "./import-check-step";
 import ImportDropzone from "./import-dropzone";
 import ImportFileRow from "./import-file-row";
 import ImportResultStep from "./import-result-step";
+import { track } from "@/utils/functions/track";
 
 /** The check is polled every 2 s while the platform works on the job. */
 const POLL_INTERVAL_MILLISECONDS = 2000;
@@ -86,6 +87,9 @@ const ImportUnitsModal = ({
   const [releasedJobId, setReleasedJobId] = useState<string | null>(null);
   /** One key per job, so a repeated "Import" cannot add the rows twice. */
   const commitKey = useRef<{ jobId: string; key: string } | null>(null);
+
+  /** The job of a file sent from this modal, until its check is tracked. */
+  const sentJobId = useRef<string | null>(null);
 
   const isSending = fileUpload.isUploading || createImportRequest.isLoading;
   const loadedJobId = importJob?.id ?? null;
@@ -152,6 +156,28 @@ const ImportUnitsModal = ({
     };
   }, [isOpen, isPending, loadedJobId]);
 
+  // The check of a file sent here is done: one event with its counts.
+  const checkedJob = importJob?.status === "CHECKED" ? importJob : null;
+  const checkedJobId = checkedJob?.id ?? null;
+  const checkedReadyCount = checkedJob?.ready ?? 0;
+  const checkedExistingCount = checkedJob?.existing ?? 0;
+  const checkedInvalidCount = checkedJob?.invalid ?? 0;
+  useEffect(() => {
+    if (checkedJobId !== null && checkedJobId === sentJobId.current) {
+      sentJobId.current = null;
+      track("unit_import_checked", {
+        ready: checkedReadyCount,
+        existing: checkedExistingCount,
+        invalid: checkedInvalidCount,
+      });
+    }
+  }, [
+    checkedJobId,
+    checkedReadyCount,
+    checkedExistingCount,
+    checkedInvalidCount,
+  ]);
+
   // The platform could not read the file: back to the upload with why.
   const hasJobFailed = importJob?.status === "FAILED";
   useEffect(() => {
@@ -196,6 +222,7 @@ const ImportUnitsModal = ({
       setUploadMessage(importErrorMessage(checkError));
       return;
     }
+    sentJobId.current = createdJob.id;
     setImportJob(createdJob);
     onJobChange(createdJob.id);
   }
@@ -227,6 +254,7 @@ const ImportUnitsModal = ({
       NotifyError(importErrorMessage(error));
       return;
     }
+    track("unit_import_committed", { imported: commitResponse.imported });
     setImportedCount(commitResponse.imported);
     setImportJob({
       ...importJob,

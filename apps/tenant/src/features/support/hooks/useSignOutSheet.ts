@@ -1,5 +1,6 @@
 import { endSessionLocally } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { noteSignOutSource } from "../../../lib/analytics";
 import { useIsOnline } from "../../../lib/connectivity";
 import { useSignOut } from "../../auth";
 import { unregisterPush } from "../../notifications";
@@ -13,14 +14,16 @@ import { unregisterPush } from "../../notifications";
  * the phone drops its push registration with the OS, and the refresh
  * token is set aside so the platform's copy of the session is ended on
  * the next start with a connection (`sendPendingSessionRevocation`,
- * mounted by App.tsx).
+ * mounted by App.tsx). `queuedPasses` is how many passes made offline
+ * are lost with the sign-out, for the `signed_out` event.
  */
-export function useSignOutSheet() {
+export function useSignOutSheet(queuedPasses = 0) {
   const isOnline = useIsOnline();
   const queryClient = useQueryClient();
   const signOut = useSignOut();
   const wipeOffline = useMutation({
     mutationFn: async () => {
+      noteSignOutSource("sheet", queuedPasses);
       await unregisterPush();
       await endSessionLocally({ revokeLater: true });
       queryClient.clear();
@@ -31,7 +34,7 @@ export function useSignOutSheet() {
     isSigningOut: signOut.isPending || wipeOffline.isPending,
     signOut() {
       if (isOnline) {
-        signOut.mutate(undefined);
+        signOut.mutate({ queuedPasses });
       } else {
         wipeOffline.mutate();
       }

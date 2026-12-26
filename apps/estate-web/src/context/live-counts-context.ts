@@ -25,6 +25,11 @@ interface LiveCountsSnapshot extends LiveCounts {
 
 /** The counts and a way to read them again after a change made here. */
 export interface LiveCountsState extends LiveCountsSnapshot {
+  /**
+   * The counts of this estate were read at least once. Until then an
+   * absent emergency alert means "not known yet", not "none".
+   */
+  hasLoadedCounts: boolean;
   /** Reads the counts again, e.g. after a landlord invite is sent or cancelled. */
   refreshLiveCounts: () => void;
 }
@@ -47,6 +52,8 @@ const COUNT_HINT_EVENTS: readonly string[] = [
   "incident.updated",
   "incident.closed",
   "sos.raised",
+  // Someone acknowledged the alert: the open emergency may have changed.
+  "sos.recipient_updated",
   "roster.gap",
   "landlord.joined",
   // The member's own inbox grew: the unread count on the bell moves.
@@ -73,8 +80,8 @@ function liveCountsFrom(
  * Badge counts of the active estate. They are read from
  * `GET /estate/nav-counts` when the console opens and again whenever the
  * tab is shown. The realtime connection keeps them current in between:
- * `counts.updated` and every incident, roster or landlord event ask for a
- * fresh read, and so do `notification.created`, every reconnect and an
+ * `counts.updated` and every incident, emergency-alert (`sos.raised`,
+ * `sos.recipient_updated`), roster or landlord event ask for a fresh read, and so do `notification.created`, every reconnect and an
  * `invalidate("counts")` on the cache. Until the counts arrive, or
  * when they cannot be read, every count is zero and the badges stay hidden.
  */
@@ -85,6 +92,7 @@ function useLiveCountsState(): LiveCountsState {
   const activeEstateId = membership?.estateId;
   const hintTimer = useRef<number>();
   const [liveCounts, setLiveCounts] = useState<LiveCountsSnapshot>(NO_COUNTS);
+  const [hasLoadedCounts, setHasLoadedCounts] = useState(false);
 
   const loadLiveCounts = useCallback(async () => {
     const [navigationCounts, error] = await getNavigationCountsApi();
@@ -92,6 +100,7 @@ function useLiveCountsState(): LiveCountsState {
       return;
     }
     setLiveCounts(liveCountsFrom(navigationCounts));
+    setHasLoadedCounts(true);
   }, []);
 
   useEffect(() => {
@@ -99,6 +108,7 @@ function useLiveCountsState(): LiveCountsState {
       return undefined;
     }
     setLiveCounts(NO_COUNTS);
+    setHasLoadedCounts(false);
     void loadLiveCounts();
 
     function reloadWhenShown() {
@@ -141,8 +151,8 @@ function useLiveCountsState(): LiveCountsState {
   }, [loadLiveCounts]);
 
   return useMemo(
-    () => ({ ...liveCounts, refreshLiveCounts }),
-    [liveCounts, refreshLiveCounts],
+    () => ({ ...liveCounts, hasLoadedCounts, refreshLiveCounts }),
+    [liveCounts, hasLoadedCounts, refreshLiveCounts],
   );
 }
 

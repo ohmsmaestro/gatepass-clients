@@ -6,7 +6,7 @@ import { useIsRealtimeConnected } from "../../../data/realtime";
 import { decideWalkIn, fetchHome, fetchTenancies } from "../api/homeApi";
 
 /** Without the live connection, Home is re-read this often while it is on screen. */
-const HOME_REFRESH_MILLISECONDS = 60_000;
+const HOME_REFRESH_MILLISECONDS = 30_000;
 /** A walk-in request is time-boxed: without the live connection Home is re-read faster while one is open. */
 const WALK_IN_REFRESH_MILLISECONDS = 5_000;
 

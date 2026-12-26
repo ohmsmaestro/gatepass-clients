@@ -84,6 +84,8 @@ import {
   type UnitListingFormValues,
   unitListingRequest,
 } from "../model/unitListingForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
+import { isServiceChargeLocked } from "../../../shared/api/pendingContractFields";
 
 type UnitDetail = Schema<"LandlordUnitDetail">;
 type PropertyDetail = Schema<"LandlordPropertyDetail">;
@@ -436,6 +438,7 @@ function OptionalAmountField({
             value={field.value}
             onChangeValue={field.onChange}
             onBlur={field.onBlur}
+            ref={field.ref}
             suffix={suffix}
             isLocked={isLocked}
             editable={!isDisabled}
@@ -587,7 +590,7 @@ function UnitListingForm({
     );
   }
 
-  const submit = handleSubmit(save);
+  const submit = handleSubmit(save, announceFirstInvalidField);
 
   return (
     <Screen
@@ -623,6 +626,7 @@ function UnitListingForm({
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSaving}
               helperText={copy.s116.nameHint}
               error={fieldState.error?.message}
@@ -753,6 +757,7 @@ function UnitListingForm({
               value={field.value}
               onChangeValue={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               isLocked={areTermsLocked}
               editable={!isSaving}
               error={fieldState.error?.message}
@@ -781,7 +786,9 @@ function UnitListingForm({
             name="serviceCharge"
             label={copy.s116.serviceChargeLabel}
             suffix={copy.s116.serviceChargeSuffix}
-            isLocked={areTermsLocked}
+            // Adopt when contract field lands (LND-151): read-only with a
+            // lock where the estate's band sets the service charge.
+            isLocked={areTermsLocked || isServiceChargeLocked(unit)}
             isDisabled={isSaving}
           />
           <OptionalAmountField
@@ -868,6 +875,7 @@ function UnitListingForm({
                     field.onChange(formatMeterNumberInput(enteredText))
                   }
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSaving}
                   keyboardType="number-pad"
                   maxLength={METER_DISPLAY_LENGTH}
@@ -912,6 +920,7 @@ function UnitListingForm({
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSaving}
               keyboardType="number-pad"
               autoComplete="off"

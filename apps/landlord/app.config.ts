@@ -8,6 +8,35 @@ type AppVariant = "development" | "preview" | "production";
 
 const APP_VARIANT = (process.env.APP_VARIANT ?? "development") as AppVariant;
 
+/**
+ * The platform the build talks to (ARCHITECTURE section 13). It follows
+ * the variant (`development` → `dev`, `preview` → `staging`, `production`
+ * → `production`); `APP_ENVIRONMENT=mock` points a development build at
+ * the contract's mock server instead (`npm run mock` in
+ * gatepass-api/api-contract, Prism on port 4010). `mock` is ignored
+ * outside the development variant.
+ */
+type AppEnvironment = "mock" | "dev" | "staging" | "production";
+
+const VARIANT_ENVIRONMENT: Record<AppVariant, AppEnvironment> = {
+  development: "dev",
+  preview: "staging",
+  production: "production",
+};
+
+const APP_ENVIRONMENT: AppEnvironment =
+  APP_VARIANT === "development" && process.env.APP_ENVIRONMENT === "mock"
+    ? "mock"
+    : VARIANT_ENVIRONMENT[APP_VARIANT];
+
+/**
+ * The mock server on the machine that runs it. An Android emulator
+ * reaches that machine at `http://10.0.2.2:4010`: set
+ * `EXPO_PUBLIC_MOCK_API_URL` (or `EXPO_PUBLIC_API_URL`) for it.
+ */
+const MOCK_API_URL =
+  process.env.EXPO_PUBLIC_MOCK_API_URL ?? "http://localhost:4010";
+
 const BASE_IDENTIFIER = "ng.gatepass.landlord";
 
 const VARIANT_SETTINGS: Record<
@@ -101,23 +130,33 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-secure-store",
     "expo-updates",
     "expo-notifications",
+    // Statements and receipts are handed to the system share sheet.
+    "expo-sharing",
     [
       "expo-image-picker",
       {
-        // 140 · Profile: "Take photo" and "Choose from library".
+        // 140 · Profile, and the photos and documents attached to forms
+        // (113, 116, 124, 130, 131): "Take photo" and the photo library.
         cameraPermission:
-          "Gatepass uses the camera to take your profile photo.",
+          "Gatepass uses the camera to take your profile photo and photos you attach.",
         photosPermission:
-          "Gatepass uses your photos to set your profile photo.",
+          "Gatepass uses your photos to set your profile photo and attach photos you choose.",
         microphonePermission: false,
       },
     ],
   ],
   extra: {
     appVariant: APP_VARIANT,
+    appEnvironment: APP_ENVIRONMENT,
     updatesChannel: variantSettings.updatesChannel,
     ...(easProjectId === undefined ? {} : { eas: { projectId: easProjectId } }),
-    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl,
+    apiUrl:
+      process.env.EXPO_PUBLIC_API_URL ??
+      (APP_ENVIRONMENT === "mock" ? MOCK_API_URL : variantSettings.apiUrl),
+    // Left out, the live endpoint is `/ws` on the API's host (env.ts).
+    ...(process.env.EXPO_PUBLIC_WS_URL
+      ? { wsUrl: process.env.EXPO_PUBLIC_WS_URL }
+      : {}),
     publicWebUrl: "https://gatepass.ng",
     tenantAppUrl: "gatepass://",
     estateConsoleUrl: "https://console.gatepass.ng",

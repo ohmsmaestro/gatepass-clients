@@ -5,6 +5,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { plural } from "@gatepass/core";
 import { useEffect, useMemo } from "react";
+import { getAnnouncementAudiencesApi } from "@/api/announcements";
 import type { ResidentListTab } from "@/api/interfaces/residents";
 import { RESIDENTS_PAGE_SIZE, getResidentsApi } from "@/api/residents";
 import { useExportJob } from "@/components/hooks/use-export-job";
@@ -41,6 +42,14 @@ import { RefetchHairline } from "@/components/ui/refetch-hairline";
 
 /** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
 const LIST_CACHE_TAGS: readonly string[] = ["residents"];
+
+/**
+ * The header's "212 residents" is everyone living on the estate. The list
+ * counts households, staff and tenancies per tab; the number of people is
+ * the `residents` count of `GET /estate/announcements/audiences`.
+ */
+const RESIDENT_TOTAL_CACHE_TAGS: readonly string[] = ["residents"];
+const NO_PARAMETERS = {};
 
 const ALL_STREETS = "";
 const RESIDENT_TABS: readonly ResidentListTab[] = [
@@ -108,6 +117,13 @@ const Residents = () => {
     [],
     { cacheKey: "residents", tags: LIST_CACHE_TAGS },
   );
+  const audiencesRequest = useFetcher(
+    getAnnouncementAudiencesApi,
+    NO_PARAMETERS,
+    [],
+    { cacheKey: "resident-total", tags: RESIDENT_TOTAL_CACHE_TAGS },
+  );
+  const residentTotal = audiencesRequest.response?.residents;
   const { error } = residentsRequest;
   const residentList = residentsRequest.response;
   const tabCounts = residentList?.tabCounts;
@@ -172,7 +188,11 @@ const Residents = () => {
         title="Residents"
         subtitle={
           tabCounts
-            ? `${plural(tabCounts.households, "household")}, all invited by their landlords`
+            ? `${
+                residentTotal === undefined
+                  ? ""
+                  : `${plural(residentTotal, "resident")} in `
+              }${plural(tabCounts.households, "household")}, all invited by their landlords`
             : "All invited by their landlords"
         }
         actions={

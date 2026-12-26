@@ -7,6 +7,7 @@ export * from "./components/Banner";
 export * from "./components/BottomSheet";
 export * from "./components/Brand";
 export * from "./components/Button";
+export * from "./components/FocusRingPressable";
 export * from "./components/Card";
 export * from "./components/Checkbox";
 export * from "./components/CodeText";

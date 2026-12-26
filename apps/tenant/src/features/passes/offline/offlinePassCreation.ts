@@ -7,7 +7,12 @@ import {
 import * as Crypto from "expo-crypto";
 import { create } from "zustand";
 import { copy } from "../../../copy/en";
+import { analytics } from "../../../lib/analytics";
 import { hasServerClockOffset, serverNow } from "../../../lib/serverClock";
+import {
+  setGateAccessPaused,
+  useGateAccessStore,
+} from "../../../state/gateAccess";
 import {
   type OfflinePassItem,
   type PassOptions,
@@ -238,11 +243,17 @@ export async function loadOfflinePasses(): Promise<void> {
     items: current.items.length > 0 ? current.items : items,
     context: current.context ?? (isContext(context) ? context : null),
   }));
+  const loadedContext = useOfflinePassStore.getState().context;
+  if (loadedContext?.isAccessPaused === true) {
+    // What the phone knew before it was closed: the red banner of TEN-219.
+    setGateAccessPaused(loadedContext.tenancyId, true);
+  }
 }
 
 /** Empties the memory copy after sign-out; the secure store is cleared by the session. */
 export function forgetOfflinePasses(): void {
   useOfflinePassStore.setState({ isLoaded: false, items: [], context: null });
+  useGateAccessStore.setState({ pausedTenancyIds: [] });
 }
 
 /**
@@ -287,6 +298,9 @@ export async function noteGateAccess(
   tenancyId: string,
   isAccessPaused: boolean,
 ): Promise<void> {
+  // The banner on Home and Passes reads this (state/gateAccess.ts); it is
+  // kept for every home, with or without a signing context.
+  setGateAccessPaused(tenancyId, isAccessPaused);
   await loadOfflinePasses();
   const currentContext = useOfflinePassStore.getState().context;
   if (
@@ -552,6 +566,12 @@ export async function createOfflinePass(
     state: "WAITING",
   };
   await setItems([...items, item]);
+  analytics.track("pass_created", {
+    type: item.type,
+    source: "offline",
+    party_size: item.partySize,
+    offline: true,
+  });
   return item;
 }
 
@@ -630,6 +650,14 @@ export interface OfflinePassSyncOutcome {
   rejected: OfflinePassQueueItem[];
 }
 
+/** Whole minutes since a pass was made offline, for `offline_pass_synced`. */
+function minutesSince(createdAt: string): number | undefined {
+  const createdTime = Date.parse(createdAt);
+  return Number.isFinite(createdTime)
+    ? Math.max(0, Math.round((serverNow().getTime() - createdTime) / 60_000))
+    : undefined;
+}
+
 /** Codes that mean the platform no longer trusts this phone's key. */
 const KEY_TROUBLE_CODES: ReadonlySet<string> = new Set([
   "PASS_SIGNATURE_INVALID",
@@ -692,10 +720,19 @@ export async function syncOfflinePasses(
         item.state === "UPLOADING" ? { ...item, state: "WAITING" } : item,
       );
     } else if (result.result === "ACCEPTED") {
+      analytics.track("offline_pass_synced", {
+        result: "accepted",
+        minutes_waiting: minutesSince(item.createdAt),
+      });
       if (result.pass) {
         accepted.push(result.pass);
       }
     } else {
+      analytics.track("offline_pass_synced", {
+        result: "rejected",
+        error_code: result.error?.code,
+        minutes_waiting: minutesSince(item.createdAt),
+      });
       const rejectedItem: OfflinePassQueueItem = {
         ...item,
         state: "REJECTED",

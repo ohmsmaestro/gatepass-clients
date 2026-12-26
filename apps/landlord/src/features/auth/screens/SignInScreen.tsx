@@ -22,6 +22,7 @@ import { usePendingInviteStore } from "../../../shared/bootstrap/registrationDra
 import { copy } from "../../../shared/copy/en";
 import { SignInForm } from "../components/SignInForm";
 import { useResidentApp } from "../hooks/useResidentApp";
+import { useChosenRoleStore } from "../../../shared/bootstrap/chosenRole";
 
 type AccountType = "resident" | "landlord";
 
@@ -41,6 +42,11 @@ export function SignInScreen() {
     (pendingInvite) => pendingInvite.intent,
   );
   const residentApp = useResidentApp();
+  // The role chosen on this phone last time (LND-125).
+  const chosenRole = useChosenRoleStore((chosen) => chosen.role);
+  useEffect(() => {
+    void useChosenRoleStore.getState().hydrate();
+  }, []);
   const [hasNoLandlordAccess, setHasNoLandlordAccess] = useState(false);
 
   // An invite link started the app: show the invite once sign-in is up.
@@ -102,6 +108,20 @@ export function SignInScreen() {
               ) : null}
               {residentApp.isMissing ? (
                 <Banner tone="neutral" message={copy.s100.residentAppMissing} />
+              ) : chosenRole === "resident" ? (
+                <View style={styles.noAccess}>
+                  <Banner
+                    tone="neutral"
+                    icon="home"
+                    message={copy.s100.lastUsedAsResident}
+                  />
+                  <Button
+                    label={copy.s100.openResidentApp}
+                    variant="secondary"
+                    dimension="medium"
+                    onPress={() => void residentApp.open()}
+                  />
+                </View>
               ) : null}
               {hasNoLandlordAccess ? (
                 <View style={styles.noAccess}>

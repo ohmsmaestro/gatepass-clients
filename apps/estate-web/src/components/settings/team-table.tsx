@@ -3,6 +3,7 @@ import type { TeamMember } from "@/api/interfaces/team";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/loader";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { statusBadge } from "@/utils/functions/status";
 import {
   Table,
   TableBody,
@@ -69,15 +70,10 @@ const TeamTable = ({
             <TableCell>{roleLabel(teamMember.role)}</TableCell>
             <TableCell>{lastActiveLabel(teamMember.lastActiveAt)}</TableCell>
             <TableCell>
-              {isInvited ? (
-                <StatusBadge status="INVITED" tone="info" label="Invited" />
-              ) : (
-                <StatusBadge
-                  status="TWO_STEP_ON"
-                  tone="success"
-                  label="2-step on"
-                />
-              )}
+              <StatusBadge
+                status={isInvited ? "INVITED" : "TWO_STEP_ON"}
+                {...statusBadge("teamMember", isInvited ? "INVITED" : "ACTIVE")}
+              />
             </TableCell>
             <TableCell last>
               {teamMember.you ? null : isInvited ? (

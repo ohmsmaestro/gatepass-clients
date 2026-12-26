@@ -9,6 +9,8 @@ import {
 } from "../../../shared/api/landlordProfile";
 import { loadOnboardingFacts } from "../../../shared/bootstrap/onboardingFacts";
 import { useVerifiedIdentityStore } from "../../../shared/bootstrap/registrationDraft";
+import { analytics } from "../../../shared/analytics/analytics";
+import { toAppError } from "../../../shared/api/errors";
 
 export type IdentityMethod = Schema<"LandlordKycRequest">["method"];
 
@@ -29,6 +31,9 @@ export type IdentityCheckOutcome =
 
 const POLL_INTERVAL_MILLISECONDS = 5_000;
 const POLL_LIMIT_MILLISECONDS = 60_000;
+
+/** Identity checks sent in this run of the app, for `lnd_kyc_result`. */
+let identityAttemptCount = 0;
 
 /**
  * `POST /landlord/kyc`. The identity number lives only in the request: it
@@ -61,6 +66,22 @@ export function useVerifyIdentity() {
   const verifyMutation = useMutation({
     // Never retried: each attempt counts against three a day.
     retry: false,
+    onMutate({ method }) {
+      identityAttemptCount += 1;
+      analytics.track("lnd_kyc_submitted", { method });
+    },
+    onSuccess(outcome) {
+      analytics.track("lnd_kyc_result", {
+        result: outcome.kind,
+        attempt: identityAttemptCount,
+      });
+    },
+    onError(thrownValue) {
+      analytics.track("lnd_kyc_result", {
+        result: toAppError(thrownValue).code,
+        attempt: identityAttemptCount,
+      });
+    },
     mutationFn: async ({
       method,
       identityNumber,

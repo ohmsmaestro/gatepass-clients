@@ -1,6 +1,7 @@
 import { AppText, Icon, useTheme } from "@gatepass/mobile-ui";
 import { accentColors } from "@gatepass/tokens";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import {
   type Notification,

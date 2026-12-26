@@ -7,6 +7,7 @@ import {
   type OfferedDocumentVersions,
   signupConsents,
 } from "../model/signupConsents";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /**
  * 104 "Continue": `POST /auth/signup/start` with the invite code only. The
@@ -51,6 +52,9 @@ export function useCompleteSignup() {
   const apiClient = useApiClient();
   const enterSession = useSessionEntry();
   return useMutation({
+    onSuccess() {
+      analytics.track("lnd_signup_password_created");
+    },
     mutationFn: async ({
       signupToken,
       password,

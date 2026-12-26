@@ -34,6 +34,8 @@ import {
   rateLimitMessage,
   readErrorText,
 } from "@/utils/functions/api-error";
+import { bucketOfCount } from "@/utils/functions/analytics-buckets";
+import { track } from "@/utils/functions/track";
 
 /** Progress only: the form is one page (estate PRD, OQ-04). */
 const REGISTRATION_STEPS = ["Estate", "You", "Done"] as const;
@@ -141,6 +143,9 @@ const Register = () => {
         return;
       }
 
+      track("estate_request_submitted", {
+        units: bucketOfCount(validRequest.units),
+      });
       const receivedState: RegisterReceivedLocationState = {
         reference: requestResponse.reference,
         callbackPhoneMasked: requestResponse.callbackPhoneMasked,

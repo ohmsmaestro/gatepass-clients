@@ -21,6 +21,7 @@ import {
   formatDayKeyLong,
   reminderScheduleText,
 } from "@/utils/functions/levies";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "change-due-date-form";
 
@@ -79,6 +80,10 @@ const ChangeDueDateModal = ({
         );
         return;
       }
+      track("levy_due_date_changed", {
+        scope: levy.scope,
+        units: levy.unitsBilled,
+      });
       // The answer names the reminder days that follow from the new date.
       const reminderDates = changedLevy.reminderDates ?? [];
       NotifySuccess(

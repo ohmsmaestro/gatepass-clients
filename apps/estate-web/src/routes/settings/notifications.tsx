@@ -24,6 +24,8 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import CacheContext from "@/context/cache-context";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "notification-preferences-form";
 const NO_PREFERENCES: NotificationPreferenceList = [];
@@ -39,6 +41,7 @@ interface PreferenceValues {
  * changed. Nothing is applied until "Save changes".
  */
 const SettingsNotifications = () => {
+  const { invalidate } = CacheContext.useContainer();
   const preferencesRequest = useFetcher(getNotificationPreferencesApi, {});
   const savePreferencesRequest = useRequest(updateNotificationPreferencesApi);
   /** The matrix as last saved here; newer than what the page loaded. */
@@ -69,12 +72,33 @@ const SettingsNotifications = () => {
         );
         return;
       }
+      const loadedPreferences = formik.initialValues.preferences;
+      track("settings_saved", {
+        tab: "notifications",
+        // The catalogue codes of the rows that were switched.
+        changed: values.preferences
+          .filter((savedPreference) => {
+            const loadedPreference = loadedPreferences.find(
+              (preference) =>
+                preference.eventType === savedPreference.eventType,
+            );
+            return (
+              loadedPreference === undefined ||
+              loadedPreference.console !== savedPreference.console ||
+              loadedPreference.email !== savedPreference.email ||
+              loadedPreference.sms !== savedPreference.sms
+            );
+          })
+          .map((savedPreference) => savedPreference.eventType),
+      });
       // Some platform versions answer the save with no body.
       setSavedPreferences(
         Array.isArray(updatedPreferences)
           ? updatedPreferences
           : values.preferences,
       );
+      // The shell reads the emergency row to decide whether to ring.
+      invalidate("notification-preferences");
       NotifySuccess("Changes saved");
     },
   });

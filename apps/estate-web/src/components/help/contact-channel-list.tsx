@@ -11,6 +11,7 @@ import {
   SUPPORT_PHONE_LABEL,
   SUPPORT_WHATSAPP_LABEL,
 } from "@/utils/functions/support";
+import { track } from "@/utils/functions/track";
 
 type ContactKind = PublicHelpContact["kind"];
 
@@ -113,6 +114,9 @@ const ContactChannelList = ({
             target={kindDefinition.opensNewTab ? "_blank" : undefined}
             rel={kindDefinition.opensNewTab ? "noreferrer" : undefined}
             className={CONTACT_ROW_CLASSES}
+            onClick={() =>
+              track("help_contact_opened", { channel: contactChannel.kind })
+            }
           >
             <ContactRowContent
               icon={kindDefinition.icon}

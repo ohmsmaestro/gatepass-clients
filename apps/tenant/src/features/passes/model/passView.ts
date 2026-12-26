@@ -152,6 +152,21 @@ export function passStatusChip(pass: Pass): PassStatusChip {
 }
 
 /**
+ * An open pass of a home whose estate has paused gate access (TEN-219):
+ * the row reads "Paused by estate" until access is back.
+ */
+export function isPausedByEstate(
+  pass: Pick<Pass, "status" | "suspended">,
+): boolean {
+  return (
+    pass.suspended === true &&
+    (pass.status === "SCHEDULED" ||
+      pass.status === "ACTIVE" ||
+      pass.status === "PAUSED")
+  );
+}
+
+/**
  * The chip on the dark cards of 20 and 22: "Active" while the pass is
  * live and unused, "Checked in" (lime) once the guest is inside.
  */

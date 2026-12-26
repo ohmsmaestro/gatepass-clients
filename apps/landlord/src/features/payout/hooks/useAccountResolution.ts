@@ -9,6 +9,7 @@ import {
   type AccountResolution,
   resolutionFromError,
 } from "../model/accountResolution";
+import { analytics } from "../../../shared/analytics/analytics";
 
 const RESOLVE_DEBOUNCE_MILLISECONDS = 400;
 
@@ -69,6 +70,14 @@ export function useAccountResolution({
         }
         // A newer bank or number has been entered since: drop this answer.
         if (latestRequest.current === requestNumber) {
+          if (
+            nextResolution.kind === "match" ||
+            nextResolution.kind === "mismatch"
+          ) {
+            analytics.track("lnd_payout_resolve_result", {
+              match: nextResolution.kind === "match",
+            });
+          }
           setResolution(nextResolution);
         }
       })();

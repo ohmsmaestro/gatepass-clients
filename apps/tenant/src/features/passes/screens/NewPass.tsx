@@ -19,7 +19,9 @@ import {
   useToast,
 } from "@gatepass/mobile-ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -83,6 +85,13 @@ export function NewPass() {
   const passQuery = usePass(passId);
   const ownerFirstName = useOwnerFirstName();
   const close = () => navigation.goBack();
+  const isEditing = passId !== undefined;
+  useEffect(() => {
+    if (!isEditing) {
+      // The route does not say which button opened the sheet.
+      analytics.track("pass_sheet_opened", { source: "unknown" });
+    }
+  }, [isEditing]);
 
   if (!canManagePasses) {
     return (

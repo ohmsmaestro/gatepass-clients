@@ -33,6 +33,7 @@ import {
 } from "@/utils/functions/conflict";
 import { formatAmount } from "@/utils/functions/format";
 import LevyScopePicker from "./levy-scope-picker";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "bill-levy-form";
 const PREVIEW_DEBOUNCE_MILLISECONDS = 400;
@@ -145,6 +146,10 @@ const BillLevyModal = ({
         return;
       }
 
+      track("levy_billed", {
+        scope: values.scope,
+        units: billedLevy.unitsBilled,
+      });
       idempotencyKey.current = crypto.randomUUID();
       formikHelpers.resetForm();
       setLevyPreview(null);

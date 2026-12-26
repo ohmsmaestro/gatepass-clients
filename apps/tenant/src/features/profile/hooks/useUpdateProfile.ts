@@ -5,6 +5,7 @@ import {
   useSessionStore,
 } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { afterAccountChanged } from "../../../data/invalidate";
 import { type ProfileChanges, updateProfile } from "../api/profileApi";
 
@@ -33,7 +34,10 @@ export function useUpdateProfile() {
         return updateProfile(apiClient, changes);
       }
     },
-    onSuccess(user) {
+    onSuccess(user, changes) {
+      analytics.track("profile_saved", {
+        changed_photo: "photoFileId" in changes,
+      });
       useSessionStore.getState().setUser(user);
       void afterAccountChanged(queryClient);
     },

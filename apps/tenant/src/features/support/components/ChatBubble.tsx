@@ -1,7 +1,8 @@
 import { coreColors } from "@gatepass/tokens";
 import { AppText, Icon, useTheme } from "@gatepass/mobile-ui";
 import type { ReactNode } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import { useAttachmentUrl } from "../hooks/useSupportChat";
 

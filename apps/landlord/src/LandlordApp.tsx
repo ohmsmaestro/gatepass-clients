@@ -44,6 +44,7 @@ import {
   initializeAnalytics,
   trackScreenView,
 } from "./shared/analytics/analytics";
+import { useApiErrorReporting } from "./shared/api/errorReporting";
 import { shouldPersistQueryKey } from "./shared/api/keys";
 import { useForcedUpdateWatch } from "./shared/appVersion/appVersion";
 import {
@@ -55,6 +56,7 @@ import { CLIENT_NAME, refreshAccessToken } from "./shared/bootstrap/session";
 import { useConnectivityWiring } from "./shared/connectivity/connectivity";
 import { copy } from "./shared/copy/en";
 import { usePushHandling } from "./shared/push/usePushHandling";
+import { useRealtimeConnection } from "./shared/realtime/realtime";
 import { StepUpProvider } from "./shared/stepUp/StepUpProvider";
 
 void SplashScreen.preventAutoHideAsync();
@@ -135,7 +137,8 @@ const RUNNING_APP_VERSION = Constants.expoConfig?.version ?? "0.0.0";
 /**
  * Work that runs for the whole life of the app and draws nothing but the
  * notification pre-prompt: connectivity, the persisted query cache (per
- * user and landlord profile), push handling, the re-gate after an
+ * user and landlord profile), push handling, the live connection (STOMP
+ * invalidation hints), the count and report of failed requests, the re-gate after an
  * `ACCESS_DENIED`, the forced update (`426 APP_UPDATE_REQUIRED`) and the
  * revocation of a session that was signed out without internet.
  */
@@ -151,6 +154,8 @@ function AppServices() {
     scope: landlordProfileId,
   });
   usePushHandling();
+  useRealtimeConnection();
+  useApiErrorReporting();
   useAccessDeniedRecovery();
   useForcedUpdateWatch();
 

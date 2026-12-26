@@ -2,6 +2,7 @@
 import { formatRelativeDayAndTime, formatTime } from "@gatepass/core";
 import {
   AppText,
+  Banner,
   Button,
   ErrorState,
   FloatingActionButton,
@@ -25,18 +26,19 @@ import { useState } from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { StaleDataBanner } from "../../../components/StaleDataBanner";
 import { copy } from "../../../copy/en";
 import type { PassListTab } from "../../../data/keys";
 import { useCan, useTenantContext } from "../../../lib/access";
+import { useIsGateAccessPaused } from "../../../state/gateAccess";
 import { PassRow } from "../components/PassRow";
 import { PassesEmptyIllustration } from "../components/PassesEmptyIllustration";
 import { RejectedPassRow } from "../components/RejectedPassRow";
@@ -74,6 +76,8 @@ export function Passes() {
   const tenantContext = useTenantContext();
   const canManagePasses = useCan("passes.manage");
   const ownerFirstName = useOwnerFirstName();
+  // The estate paused gate access (TEN-219): red banner, no new passes.
+  const isAccessPaused = useIsGateAccessPaused(tenantContext?.tenancyId);
   // Passes made without internet that the platform has not stored yet.
   const queuedPasses = useOfflinePassQueue(tenantContext?.tenancyId ?? "");
   const [tab, setTab] = useState<PassListTab>("ACTIVE");
@@ -94,6 +98,18 @@ export function Passes() {
   const estateName = tenantContext?.estateName ?? "";
   const canAddStaff =
     passOptionsQuery.data?.limits.residentsCanAddStaff !== false;
+  const accessPausedBanner = isAccessPaused ? (
+    <Banner
+      tone="deny"
+      icon="lock"
+      announce="alert"
+      message={
+        unitLabel && estateName
+          ? copy.passes.newPass.accessPaused(estateName, unitLabel)
+          : copy.passes.newPass.accessPausedNoHome
+      }
+    />
+  ) : null;
 
   if (!canManagePasses) {
     return (
@@ -183,6 +199,7 @@ export function Passes() {
           }
         >
           <LargeTitleHeader title={copy.passes.list.title} />
+          {accessPausedBanner}
           <View style={styles.emptyBody}>
             <PassesEmptyIllustration />
             <AppText variant="heading" align="center">
@@ -194,12 +211,13 @@ export function Passes() {
             <View style={styles.emptyActions}>
               <Button
                 label={copy.passes.empty.makePass}
+                disabled={isAccessPaused}
                 leadingIcon={
                   <Icon name="plus" size={18} color={theme.colors.actionText} />
                 }
                 onPress={() => navigation.navigate("NewPass")}
               />
-              {canAddStaff ? (
+              {canAddStaff && !isAccessPaused ? (
                 <TextLink
                   label={copy.passes.empty.staffLink}
                   align="center"
@@ -304,6 +322,7 @@ export function Passes() {
             />
           }
         />
+        {accessPausedBanner}
         <StaleDataBanner
           error={listQuery.data ? listQuery.error : null}
           dataUpdatedAt={listQuery.dataUpdatedAt}
@@ -398,10 +417,13 @@ export function Passes() {
         {canAddStaff ? (
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: isAccessPaused }}
+            disabled={isAccessPaused}
             onPress={() => navigation.navigate("StaffPass")}
             style={({ pressed }) => [
               styles.staffCard,
               {
+                opacity: isAccessPaused ? 0.4 : 1,
                 borderRadius: theme.radii.card,
                 borderColor: lineColors.dashed,
                 transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
@@ -428,6 +450,7 @@ export function Passes() {
       </ScrollView>
       <FloatingActionButton
         label={copy.passes.list.newPass}
+        isDisabled={isAccessPaused}
         onPress={() => navigation.navigate("NewPass")}
       />
     </Screen>

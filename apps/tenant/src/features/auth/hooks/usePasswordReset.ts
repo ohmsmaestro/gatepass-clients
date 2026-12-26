@@ -1,5 +1,6 @@
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 
 /**
  * Step 1 of 05 · Reset password: `POST /auth/password/forgot`. The platform
@@ -27,6 +28,7 @@ export function useSaveNewPassword() {
   return useMutation({
     mutationFn: async (input: { resetToken: string; newPassword: string }) => {
       await apiClient.POST("/auth/password/reset", { body: input });
+      analytics.track("password_reset_completed");
     },
   });
 }

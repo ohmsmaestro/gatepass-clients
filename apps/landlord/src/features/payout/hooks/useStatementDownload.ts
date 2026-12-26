@@ -5,7 +5,7 @@ import { copy } from "../../../shared/copy/en";
 import {
   type StatementExportRequest,
   monthDateRange,
-  openExportedFile,
+  shareExportedFile,
   useStatementExport,
 } from "../../../shared/exports/useStatementExport";
 
@@ -15,7 +15,8 @@ export type StatementFormat = StatementExportRequest["format"];
  * A statement of one `YYYY-MM` month, for "PDF" / "CSV" on 133
  * (`LANDLORD_STATEMENT`) and "Download statement" on 135
  * (`SETTLEMENT_STATEMENT`) (TICKETS LND-184). It says "Preparing your
- * statement…", then opens the file, or says it will be announced by a
+ * statement…", then "Statement ready" and opens the share sheet with the
+ * file, or says it will be announced by a
  * notification when it takes longer than the polling window. A 404 (no
  * statement can be made for the profile) says statements are not
  * available.
@@ -37,8 +38,8 @@ export function useStatementDownload(kind: StatementExportRequest["kind"]) {
           ...monthDateRange(month),
         });
         if (exportResult.outcome === "ready") {
-          await openExportedFile(exportResult.url);
           showToast(copy.exports.ready);
+          await shareExportedFile(exportResult.url, format);
         } else {
           showToast(copy.exports.notifyWhenReady);
         }

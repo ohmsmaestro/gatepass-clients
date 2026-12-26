@@ -9,6 +9,7 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { track } from "@/utils/functions/track";
 
 interface RemoveWatchlistDialogProps {
   /** The entry being removed; `null` while the dialog is closed. */
@@ -45,6 +46,11 @@ const RemoveWatchlistDialog = ({
       );
       return;
     }
+    track("watchlist_removed", {
+      action: watchlistEntry.action,
+      hasPhone: Boolean(watchlistEntry.phone),
+      hasPlate: Boolean(watchlistEntry.plate),
+    });
     NotifySuccess("Removed from the watchlist");
     onRemoved();
   }

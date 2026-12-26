@@ -10,6 +10,7 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import { useOnboardingProgress } from "../../../app/onboardingProgress";
 import { copy } from "../../../copy/en";
 import { usePushPermissionRequest } from "@gatepass/mobile-shell/native";
@@ -43,7 +44,12 @@ export function NotifPermission() {
   async function handleAllowPress() {
     // The token is registered in the background when permission is given;
     // a failed prompt must not block set-up.
-    await requestPushPermission();
+    const permissionAnswer = await requestPushPermission();
+    analytics.track("push_permission_answered", {
+      granted: permissionAnswer === "granted",
+      source: "primer",
+    });
+    analytics.track("signup_step_completed", { step: "notifications" });
     continueOnboarding();
   }
 
@@ -62,7 +68,13 @@ export function NotifPermission() {
             label={copy.notifPermission.later}
             variant="link"
             disabled={isAsking}
-            onPress={continueOnboarding}
+            onPress={() => {
+              analytics.track("push_permission_answered", {
+                granted: false,
+                source: "later",
+              });
+              continueOnboarding();
+            }}
           />
         </View>
       }

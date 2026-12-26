@@ -213,3 +213,28 @@ export function refusedProposalFields(error: AppError): RefusedProposalField[] {
       : [{ field: formField, message: error.fieldMessage(requestField) }],
   );
 }
+
+/**
+ * The size of a rent change as a coarse bucket for analytics, never the
+ * amounts: "decrease", "none", "1-10", "11-25", "26-50" or "over-50".
+ */
+export function percentChangeBucket(
+  newRentKobo: number,
+  currentRentKobo: number,
+): string {
+  if (currentRentKobo <= 0 || newRentKobo === currentRentKobo) {
+    return "none";
+  }
+  if (newRentKobo < currentRentKobo) {
+    return "decrease";
+  }
+  const percentIncrease =
+    ((newRentKobo - currentRentKobo) / currentRentKobo) * 100;
+  if (percentIncrease <= 10) {
+    return "1-10";
+  }
+  if (percentIncrease <= 25) {
+    return "11-25";
+  }
+  return percentIncrease <= 50 ? "26-50" : "over-50";
+}

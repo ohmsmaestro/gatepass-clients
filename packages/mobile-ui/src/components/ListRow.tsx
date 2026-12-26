@@ -1,5 +1,6 @@
 import { Children, type ReactNode, isValidElement } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText, type AppTextTone } from "./AppText";
 import { Card } from "./Card";

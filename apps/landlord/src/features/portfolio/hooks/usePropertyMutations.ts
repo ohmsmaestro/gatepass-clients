@@ -9,6 +9,7 @@ import {
   afterPropertySaved,
   afterUnitListingSaved,
 } from "../../../shared/api/invalidate";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /**
  * `POST /landlord/properties`. Throws `UNIT_NOT_ASSIGNED_TO_YOU`,
@@ -34,7 +35,12 @@ export function useCreateProperty() {
       }
       return createdProperty;
     },
-    onSuccess() {
+    onSuccess(_createdProperty, property) {
+      analytics.track("lnd_property_added", {
+        units: property.unitIds?.length ?? property.unitCount ?? 0,
+        type: property.type,
+        managed_for_owner: property.managedForOwner === true,
+      });
       if (landlordProfileId !== null) {
         void afterPropertySaved(queryClient, landlordProfileId);
       }
@@ -131,7 +137,15 @@ export function useSaveUnitListing() {
       }
       return savedListing;
     },
-    onSuccess(_savedListing, { unitId }) {
+    onSuccess(_savedListing, { unitId, listing }) {
+      analytics.track("lnd_unit_saved", {
+        frequency: listing.rentFrequency,
+        instalments:
+          listing.instalmentsAllowed === true
+            ? (listing.instalmentCount ?? 0)
+            : 0,
+        has_meter: Boolean(listing.electricityMeterNo),
+      });
       if (landlordProfileId !== null) {
         void afterUnitListingSaved(queryClient, landlordProfileId, unitId);
       }

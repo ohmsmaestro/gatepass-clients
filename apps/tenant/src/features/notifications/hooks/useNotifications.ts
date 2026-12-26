@@ -6,6 +6,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { afterNotificationsChanged } from "../../../data/invalidate";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import {
@@ -125,7 +126,11 @@ export function useMarkAllNotificationsRead() {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => markAllNotificationsRead(apiClient),
+    mutationFn: async () => {
+      const answer = await markAllNotificationsRead(apiClient);
+      analytics.track("notifications_marked_read");
+      return answer;
+    },
     async onMutate() {
       const tenancyId = useSessionStore.getState().activeTenancyId ?? "";
       const snapshot = await markReadInCache(queryClient, tenancyId);

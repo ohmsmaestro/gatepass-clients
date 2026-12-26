@@ -12,6 +12,7 @@ import {
   type InviteCodeFormValues,
   inviteCodeFormSchema,
 } from "../model/inviteCodeForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const INVITE_CODE_DISPLAY_LENGTH = "PLM-4K7Q".length;
 
@@ -37,7 +38,7 @@ export function InviteCodeEntrySheet() {
       screen: "InviteLanding",
       params: { code: formValues.inviteCode },
     });
-  });
+  }, announceFirstInvalidField);
 
   return (
     <BottomSheetPanel onClose={navigation.goBack} title={copy.inviteCode.title}>
@@ -53,6 +54,7 @@ export function InviteCodeEntrySheet() {
                 field.onChange(formatInviteCode(enteredCode))
               }
               onBlur={field.onBlur}
+              ref={field.ref}
               placeholder={copy.inviteCode.placeholder}
               autoCapitalize="characters"
               autoCorrect={false}

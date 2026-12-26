@@ -28,6 +28,7 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { useIncidentOwners } from "./use-incident-owners";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "log-incident-form";
 const NO_CHOICE = "";
@@ -114,6 +115,7 @@ const LogIncidentModal = ({
         setSubmitError(logErrorMessage(error));
         return;
       }
+      track("incident_logged", { category: values.category });
       NotifySuccess(`${loggedIncident.reference} logged`);
       resetForm();
       idempotencyKey.current = crypto.randomUUID();

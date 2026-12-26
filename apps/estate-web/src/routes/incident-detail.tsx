@@ -64,6 +64,7 @@ import {
   seenByText,
   subscribeToIncidentChanges,
 } from "@/utils/functions/incidents";
+import { track } from "@/utils/functions/track";
 
 const CLOSE_MODAL = "close";
 const UNASSIGNED = "";
@@ -277,6 +278,7 @@ const IncidentDetailPage = () => {
       );
       return false;
     }
+    track("incident_note_added", { category: shownIncident.category });
     await incidentRequest.makeRequest();
     setPendingNote(null);
     return true;
@@ -304,6 +306,7 @@ const IncidentDetailPage = () => {
       );
       return;
     }
+    track("incident_owner_changed", { category: shownIncident.category });
     NotifySuccess(isUnassigning ? "Owner removed" : "Owner changed");
     refreshIncident();
   }

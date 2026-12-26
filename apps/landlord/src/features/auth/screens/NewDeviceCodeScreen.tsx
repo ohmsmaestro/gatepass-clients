@@ -16,6 +16,7 @@ import {
 } from "../../../shared/states/OfflineWriteNotice";
 import { CodeEntry } from "../components/CodeEntry";
 import { useSessionEntry } from "../hooks/useSessionEntry";
+import { analytics } from "../../../shared/analytics/analytics";
 
 export function NewDeviceCodeScreen() {
   const navigation = useLandlordNavigation();
@@ -34,6 +35,8 @@ export function NewDeviceCodeScreen() {
         // Starts the session; the root navigator leaves for the dashboard,
         // or for the set-up step the account still owes.
         await enterSession(verifyResult);
+        analytics.track("lnd_new_device_code_verified");
+        analytics.track("lnd_sign_in_succeeded");
       }
     },
   });

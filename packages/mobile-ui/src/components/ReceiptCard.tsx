@@ -124,9 +124,7 @@ function ReceiptCardFrame({
 function TearLine() {
   const theme = useTheme();
   return (
-    <View
-      style={[styles.tearLine, { borderColor: theme.colors.border }]}
-    />
+    <View style={[styles.tearLine, { borderColor: theme.colors.border }]} />
   );
 }
 

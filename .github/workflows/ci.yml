@@ -5,6 +5,15 @@
 # committed-secrets check, the console build, a JavaScript bundle of each
 # mobile app, and the contract-diff check of the generated API types.
 #
+# Affected-only (GRD-102): on a pull request Turborepo works out which
+# workspace packages the change touches (their own files, or a package they
+# depend on) against the base branch. Typecheck runs for those packages
+# only, with Turborepo's task cache restored between runs; the console
+# build and each mobile bundle run only when that app is affected. A push
+# to main, and a change to the workflow or the root scripts and settings,
+# runs everything. Lint and the repository checks always cover the whole
+# repository.
+#
 # Nothing here builds native binaries or publishes: EAS Build and EAS Update
 # are run by hand (or by a later release workflow) with the profiles and
 # channels in each app's eas.json.
@@ -29,14 +38,50 @@ env:
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
+  affected:
+    name: Affected packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mobile_apps: ${{ steps.list.outputs.mobile_apps }}
+      console: ${{ steps.list.outputs.console }}
+    steps:
+      # Full history: the comparison needs the merge base with the base branch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The version comes from "packageManager" in package.json (pnpm 9.15.9).
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: List the packages this change touches
+        id: list
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            node scripts/ci-affected.mjs | tee -a "$GITHUB_OUTPUT"
+          else
+            node scripts/ci-affected.mjs --all | tee -a "$GITHUB_OUTPUT"
+          fi
+        env:
+          TURBO_SCM_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+
   checks:
     name: Typecheck, lint and repository checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      # The version comes from "packageManager" in package.json (pnpm 9.15.9).
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
@@ -50,8 +95,25 @@ jobs:
       - name: Committed secrets
         run: pnpm check:secrets
 
-      - name: Typecheck
-        run: pnpm -r typecheck
+      # Turborepo's local task cache: a package whose inputs did not change
+      # since an earlier run is not typechecked again.
+      - name: Restore the Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+
+      - name: Typecheck (affected packages)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: pnpm exec turbo run typecheck --affected
+        env:
+          TURBO_SCM_BASE: origin/${{ github.base_ref }}
+
+      - name: Typecheck (all packages)
+        if: ${{ github.event_name != 'pull_request' }}
+        run: pnpm exec turbo run typecheck
 
       - name: Lint
         run: pnpm lint
@@ -61,6 +123,8 @@ jobs:
 
   console-build:
     name: Estate console build
+    needs: affected
+    if: ${{ needs.affected.outputs.console == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -83,6 +147,11 @@ jobs:
           VITE_APP_ENV: ci
           VITE_DESIGN_PREVIEW: "false"
 
+      # EST-022: initial JavaScript ≤ 250 KB, a lazy chunk ≤ 80 KB and
+      # CSS ≤ 40 KB, all gzip. Reads the files the build just wrote.
+      - name: Bundle-size budget
+        run: pnpm --filter estate-web check:bundle
+
       - uses: actions/upload-artifact@v4
         with:
           name: estate-web-dist
@@ -91,12 +160,15 @@ jobs:
 
   mobile-bundles:
     name: ${{ matrix.app }} JavaScript bundle
+    needs: affected
+    # An empty matrix is an error, so the job is skipped when no app is affected.
+    if: ${{ needs.affected.outputs.mobile_apps != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        app: [tenant, landlord, guard]
+        app: ${{ fromJSON(needs.affected.outputs.mobile_apps) }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

@@ -10,9 +10,9 @@ import {
   DoneBox,
   VerdictButton,
   VerdictHero,
-  VerdictScreen,
   VisitorCard,
 } from "../../../ui/verdict/VerdictLayout";
+import { VerdictScreen } from "../components/VerdictScreen";
 import { useDenialLog, useVerdict } from "../hooks/useVerdict";
 import {
   typeLabelOf,

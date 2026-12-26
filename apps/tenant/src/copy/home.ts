@@ -143,6 +143,16 @@ export const homeCopy = {
       detail ? `${day} · ${detail}` : day,
   },
 
+  // Proposed copy (wording of TEN-219 / TEN-218; not designed): the banners
+  // of a paused or ending home.
+  banners: {
+    accessPaused: (estateName: string, unitLabel: string) =>
+      `${estateName} has paused gate access for ${unitLabel}. Contact the estate office.`,
+    accessPausedNoHome:
+      "Your estate has paused gate access for this home. Contact the estate office.",
+    tenancyEnds: (date: string) => `Tenancy ends on ${date}`,
+  },
+
   states: {
     loadingLabel: "Loading your home",
     // Not designed (TEN-141).

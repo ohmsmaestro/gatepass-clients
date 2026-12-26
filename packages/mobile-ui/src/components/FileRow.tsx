@@ -8,8 +8,16 @@ interface FileRowProps {
   fileName: string;
   /** "PDF · 2.4 MB · your estate will check it". */
   detail: string;
-  /** `uploading` shows a spinner; `failed` shows the detail in red with a retry. */
+  /**
+   * `uploading` shows a spinner, or a progress bar when `progress` is
+   * given; `failed` shows the detail in red with a retry.
+   */
   status?: "ready" | "uploading" | "failed";
+  /** Share of the upload that is done, 0 to 1. Read only while `uploading`. */
+  progress?: number;
+  /** "Cancel"; shown in place of the bin while the upload runs. */
+  cancelLabel?: string;
+  onCancelPress?: () => void;
   /** "Remove file". */
   removeAccessibilityLabel: string;
   onRemovePress?: () => void;
@@ -19,12 +27,16 @@ interface FileRowProps {
 }
 
 const FILE_TILE_EDGE = 40;
+const PROGRESS_TRACK_HEIGHT = 4;
 
 /** An attached file: document tile, name, detail line and a red bin. */
 export function FileRow({
   fileName,
   detail,
   status = "ready",
+  progress,
+  cancelLabel,
+  onCancelPress,
   removeAccessibilityLabel,
   onRemovePress,
   retryLabel,
@@ -32,6 +44,14 @@ export function FileRow({
 }: FileRowProps) {
   const theme = useTheme();
   const touchPadding = (theme.sizes.touchTarget - FILE_TILE_EDGE) / 2;
+  const progressShare =
+    status === "uploading" && progress !== undefined
+      ? Math.min(1, Math.max(0, progress))
+      : null;
+  const canCancel =
+    status === "uploading" &&
+    cancelLabel !== undefined &&
+    onCancelPress !== undefined;
   return (
     <View
       style={[
@@ -55,7 +75,7 @@ export function FileRow({
           },
         ]}
       >
-        {status === "uploading" ? (
+        {status === "uploading" && progressShare === null ? (
           <ActivityIndicator color={theme.colors.accent} />
         ) : (
           <Icon
@@ -77,7 +97,46 @@ export function FileRow({
         >
           {detail}
         </AppText>
+        {progressShare === null ? null : (
+          <View
+            accessibilityRole="progressbar"
+            accessibilityValue={{
+              min: 0,
+              max: 100,
+              now: Math.round(progressShare * 100),
+            }}
+            style={[
+              styles.progressTrack,
+              {
+                borderRadius: theme.radii.pill,
+                backgroundColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${Math.round(progressShare * 100)}%`,
+                  borderRadius: theme.radii.pill,
+                  backgroundColor: theme.colors.accent,
+                },
+              ]}
+            />
+          </View>
+        )}
       </View>
+      {canCancel ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={12}
+          onPress={onCancelPress}
+        >
+          <AppText variant="bodySmall" weight="bold" tone="secondary">
+            {cancelLabel}
+          </AppText>
+        </Pressable>
+      ) : null}
       {status === "failed" && retryLabel && onRetryPress ? (
         <Pressable
           accessibilityRole="button"
@@ -89,7 +148,7 @@ export function FileRow({
           </AppText>
         </Pressable>
       ) : null}
-      {onRemovePress ? (
+      {onRemovePress && !canCancel ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={removeAccessibilityLabel}
@@ -173,6 +232,125 @@ export function UploadButton({
   );
 }
 
+export interface UploadZoneSource {
+  /** Stable name of the source: "camera", "library", "document". */
+  key: string;
+  /** "Take photo". */
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+}
+
+interface UploadZoneProps {
+  /** "Add proof of ownership". */
+  title: string;
+  /** "PDF, JPG or PNG · up to 10 MB". */
+  detail?: string;
+  icon?: IconName;
+  /**
+   * Where a file can come from. With one source the whole zone is the
+   * button; with more, each source is a pill under the title.
+   */
+  sources: readonly UploadZoneSource[];
+  isDisabled?: boolean;
+  /** Red dashed border: a required file is missing. */
+  isInvalid?: boolean;
+}
+
+/**
+ * Dashed zone that adds a file from the camera, the photo library or the
+ * document picker. The same look as `UploadButton`, with one pill per
+ * source when there is more than one.
+ */
+export function UploadZone({
+  title,
+  detail,
+  icon = "upload",
+  sources,
+  isDisabled = false,
+  isInvalid = false,
+}: UploadZoneProps) {
+  const theme = useTheme();
+  const onlySource = sources.length === 1 ? sources[0] : undefined;
+  if (onlySource !== undefined) {
+    return (
+      <UploadButton
+        title={title}
+        detail={detail}
+        icon={icon}
+        onPress={onlySource.onPress}
+        isDisabled={isDisabled}
+        isInvalid={isInvalid}
+      />
+    );
+  }
+  return (
+    <View
+      style={[
+        styles.zone,
+        {
+          borderRadius: theme.radii.field,
+          borderColor: isInvalid
+            ? theme.colors.status.deny.border
+            : lineColors.dashed,
+          opacity: isDisabled ? 0.5 : 1,
+        },
+      ]}
+    >
+      <View style={styles.zoneHeading}>
+        <Icon
+          name={icon}
+          size={theme.sizes.icon - 2}
+          color={theme.colors.accent}
+        />
+        <View style={styles.text}>
+          <AppText variant="bodySmall" weight="bold" tone="accent">
+            {title}
+          </AppText>
+          {detail ? (
+            <AppText variant="meta" tone="secondary">
+              {detail}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.zoneSources}>
+        {sources.map((source) => (
+          <Pressable
+            key={source.key}
+            accessibilityRole="button"
+            accessibilityLabel={`${title}. ${source.label}`}
+            accessibilityState={{ disabled: isDisabled }}
+            disabled={isDisabled}
+            hitSlop={(theme.sizes.touchTarget - ZONE_SOURCE_HEIGHT) / 2}
+            onPress={source.onPress}
+            style={({ pressed }) => [
+              styles.zoneSource,
+              {
+                borderRadius: theme.radii.pill,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface,
+                opacity: pressed ? 0.7 : 1,
+              },
+            ]}
+          >
+            <Icon
+              name={source.icon}
+              size={theme.sizes.iconSmall}
+              color={theme.colors.accent}
+            />
+            <AppText variant="label" weight="bold" tone="accent">
+              {source.label}
+            </AppText>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const ZONE_SOURCE_HEIGHT = 36;
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
@@ -188,6 +366,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   text: { flex: 1, gap: 2 },
+  progressTrack: {
+    height: PROGRESS_TRACK_HEIGHT,
+    marginTop: 4,
+    overflow: "hidden",
+  },
+  progressFill: { height: PROGRESS_TRACK_HEIGHT },
+  zone: {
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+  },
+  zoneHeading: { flexDirection: "row", alignItems: "center", gap: 12 },
+  zoneSources: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  zoneSource: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: ZONE_SOURCE_HEIGHT,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+  },
   upload: {
     flexDirection: "row",
     alignItems: "center",

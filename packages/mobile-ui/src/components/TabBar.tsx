@@ -1,5 +1,6 @@
 import { statusColors } from "@gatepass/tokens";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";

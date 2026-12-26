@@ -15,9 +15,11 @@ import {
 } from "@gatepass/mobile-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as WebBrowser from "expo-web-browser";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import { environment } from "../../../app/env";
 import {
   useTenantNavigation,
@@ -61,6 +63,28 @@ export function SignUpRole() {
   const inviteCode = useWatch({ control, name: "inviteCode" });
   const lookup = useInvitePreview(inviteCode);
   const foundInvite = lookup.kind === "found" ? lookup.invite : null;
+  const hasLinkedCode = route.params?.code !== undefined;
+  const lookupKind = lookup.kind;
+  const foundInviteType = foundInvite?.type;
+  useEffect(() => {
+    const result =
+      lookupKind === "found"
+        ? "found"
+        : lookupKind === "notFound"
+          ? "not_found"
+          : lookupKind === "expired"
+            ? "expired"
+            : lookupKind === "alreadyUsed"
+              ? "used"
+              : null;
+    if (result !== null) {
+      analytics.track("invite_code_checked", {
+        result,
+        source: hasLinkedCode ? "link" : "typed",
+        invite_type: foundInviteType,
+      });
+    }
+  }, [lookupKind, foundInviteType, hasLinkedCode]);
 
   function handleAcceptPress() {
     if (foundInvite === null) {

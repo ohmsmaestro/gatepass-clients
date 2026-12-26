@@ -669,6 +669,11 @@ function unassignedUnitCount(): number {
   ).length;
 }
 
+/** The estate's unit total, for the sidebar estate card. */
+export function previewUnitCount(): number {
+  return ARTBOARD_UNIT_COUNT + addedUnitCount;
+}
+
 export function previewUnitList(
   unitListQuery: UnitListQuery,
 ): UnitListResponse {
@@ -1105,11 +1110,15 @@ export function previewLandlordList(
         (landlordListQuery.tab === "INVITES" && landlord.invite !== null);
       return matchesSearch && matchesTab;
     })
-    .sort((firstLandlord, secondLandlord) =>
-      landlordListQuery.sort === "name"
-        ? firstLandlord.name.localeCompare(secondLandlord.name)
-        : 0,
-    );
+    .sort((firstLandlord, secondLandlord) => {
+      if (landlordListQuery.sort === "name") {
+        return firstLandlord.name.localeCompare(secondLandlord.name);
+      }
+      if (landlordListQuery.sort === "-units") {
+        return secondLandlord.units.length - firstLandlord.units.length;
+      }
+      return 0;
+    });
 
   const isFiltered = searchText !== "" || landlordListQuery.tab !== "ALL";
   const pendingInviteCount = previewPendingLandlordInviteCount();

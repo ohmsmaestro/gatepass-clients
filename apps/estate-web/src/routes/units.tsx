@@ -5,6 +5,8 @@ import { plural } from "@gatepass/core";
 import { useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import type { Unit, UnitListTab } from "@/api/interfaces/units";
+import type { LandlordListStats } from "@/api/interfaces/landlords";
+import { getLandlordsApi } from "@/api/landlords";
 import { UNITS_PAGE_SIZE, getUnitsApi } from "@/api/units";
 import { useCan } from "@/components/hooks/use-can";
 import { useFetcher } from "@/components/hooks/use-fetcher";
@@ -34,6 +36,7 @@ import {
 import { StatCardSkeletons } from "@/components/ui/stat-card";
 import { TableFooter } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import CacheContext from "@/context/cache-context";
 import EstateContext from "@/context/estate-context";
 import {
   NO_PERMISSION_MESSAGE,
@@ -43,6 +46,32 @@ import { RefetchHairline } from "@/components/ui/refetch-hairline";
 
 /** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
 const LIST_CACHE_TAGS: readonly string[] = ["units"];
+
+/** The landlords list carries the rent-status share the fourth card needs. */
+const RENT_STATUS_CACHE_TAGS: readonly string[] = ["landlords"];
+/**
+ * The first page of the landlords list as the Landlords page opens it, so
+ * both pages share one cache entry. Only its `stats` are used here.
+ */
+const RENT_STATUS_QUERY = {
+  tab: "ALL",
+  search: "",
+  sort: "-invitedAt",
+  page: 1,
+} as const;
+
+/**
+ * Units whose rent is overdue: the tenancies that are not up to date. The
+ * platform sends the share of tenancies up to date and their number,
+ * never a rent amount; the count is the remainder, as on 185 · Landlords
+ * ("74 of 78 tenancies").
+ */
+function rentOverdueUnitsOf(landlordStats: LandlordListStats): number {
+  const tenanciesUpToDate = Math.round(
+    (landlordStats.rentUpToDatePct * landlordStats.tenancies) / 100,
+  );
+  return Math.max(0, landlordStats.tenancies - tenanciesUpToDate);
+}
 
 const ADD_DRAWER = "add";
 const IMPORT_MODAL = "import";
@@ -70,6 +99,7 @@ const Units = () => {
   const [searchParameters, setSearchParameters] = useSearchParams();
   const canSeeMoney = useCan("MONEY");
   const { streets } = EstateContext.useContainer();
+  const { invalidate } = CacheContext.useContainer();
   const listState = useListState({
     defaults: LIST_DEFAULTS,
     allowedValues: { tab: UNIT_TABS },
@@ -94,6 +124,16 @@ const Units = () => {
   const unitList = unitsRequest.response;
   usePageWithinTotal(listState, unitList);
   const stats = unitList?.stats;
+
+  // "Rent overdue" is a count of units; no rent amount is requested.
+  const rentStatusRequest = useFetcher(getLandlordsApi, RENT_STATUS_QUERY, [], {
+    cacheKey: "landlords",
+    tags: RENT_STATUS_CACHE_TAGS,
+  });
+  const landlordStats = rentStatusRequest.response?.stats;
+  const rentOverdueUnits = landlordStats
+    ? rentOverdueUnitsOf(landlordStats)
+    : undefined;
 
   const tabs = useMemo((): SegmentedTab<UnitListTab>[] => {
     const statusTabs: SegmentedTab<UnitListTab>[] = [
@@ -124,8 +164,9 @@ const Units = () => {
     [streets.value],
   );
 
+  /** Re-reads this list and whatever else shows units (the sidebar count). */
   function refreshUnits() {
-    void unitsRequest.makeRequest();
+    invalidate(...LIST_CACHE_TAGS);
   }
 
   /** The import's job id stays in the address bar, so a reload restores it. */
@@ -168,6 +209,19 @@ const Units = () => {
       ].join(" · ")
     : "Each unit links its landlord and tenant";
 
+  const importUnitsButton = (
+    <Button
+      variant="outline"
+      dimension="md"
+      onClick={() => modal.open(IMPORT_MODAL)}
+      leftSlot={() => (
+        <ArrowUpTrayIcon className="h-4 w-4" aria-hidden="true" />
+      )}
+    >
+      Import units
+    </Button>
+  );
+
   const addUnitButton = (
     <Button
       variant="primary"
@@ -186,23 +240,18 @@ const Units = () => {
         subtitle={subtitle}
         actions={
           <>
-            <Button
-              variant="outline"
-              dimension="md"
-              onClick={() => modal.open(IMPORT_MODAL)}
-              leftSlot={() => (
-                <ArrowUpTrayIcon className="h-4 w-4" aria-hidden="true" />
-              )}
-            >
-              Import units
-            </Button>
+            {importUnitsButton}
             {addUnitButton}
           </>
         }
       />
 
       {stats ? (
-        <UnitStats stats={stats} canSeeMoney={canSeeMoney} />
+        <UnitStats
+          stats={stats}
+          canSeeMoney={canSeeMoney}
+          rentOverdueUnits={rentOverdueUnits}
+        />
       ) : unitsRequest.error ? null : (
         <StatCardSkeletons
           cards={canSeeMoney ? 4 : 3}
@@ -276,7 +325,12 @@ const Units = () => {
             <EmptyState
               title="No units yet"
               description="Import a spreadsheet or add one by one."
-              action={addUnitButton}
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {importUnitsButton}
+                  {addUnitButton}
+                </div>
+              }
             />
           )
         ) : (

@@ -44,7 +44,11 @@ interface UploadedFileRowProps {
   onRemovePress: () => void;
 }
 
-/** One attached file with its state: "PDF · 2.4 MB · …", uploading, or failed with a retry. */
+/**
+ * One attached file with its state: "PDF · 2.4 MB · …"; going up, with a
+ * progress bar and "Cancel" (which stops the upload and drops the row); or
+ * failed, with a retry.
+ */
 export function UploadedFileRow({
   file,
   note,
@@ -61,13 +65,18 @@ export function UploadedFileRow({
     file.status === "failed" && file.failure !== null
       ? uploadFailureMessage(file.failure, isPdfOnly)
       : file.status === "uploading"
-        ? copy.uploads.uploading
+        ? file.progress === null
+          ? copy.uploads.uploading
+          : copy.uploads.uploadingPercent(Math.round(file.progress * 100))
         : detailParts.join(" · ");
   return (
     <FileRow
       fileName={file.fileName}
       detail={detail}
       status={file.status}
+      progress={file.progress ?? undefined}
+      cancelLabel={copy.uploads.cancelUpload}
+      onCancelPress={onRemovePress}
       removeAccessibilityLabel={copy.uploads.removeFile}
       onRemovePress={onRemovePress}
       retryLabel={copy.uploads.retry}

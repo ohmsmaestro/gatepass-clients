@@ -40,6 +40,8 @@ import {
   SCHEDULE_OPTIONS,
   payoutFormSchema,
 } from "../model/payoutForm";
+import { analytics } from "../../../shared/analytics/analytics";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const ACCOUNT_NUMBER_DISPLAY_LENGTH = "0123 4548 21".length;
 
@@ -104,6 +106,10 @@ export function PayoutSetupScreen() {
       },
       {
         onSuccess({ account }) {
+          analytics.track("lnd_payout_saved", {
+            schedule: account.schedule,
+            use_for_all: formValues.useForAll,
+          });
           navigation.replace("PayoutSaved", {
             bankName: account.bankName,
             lastFourDigits: account.last4,
@@ -140,7 +146,7 @@ export function PayoutSetupScreen() {
     );
   }
 
-  const submit = handleSubmit(() => save());
+  const submit = handleSubmit(() => save(), announceFirstInvalidField);
 
   return (
     <Screen
@@ -228,6 +234,7 @@ export function PayoutSetupScreen() {
                   field.onChange(formatNubanInput(enteredText))
                 }
                 onBlur={field.onBlur}
+                ref={field.ref}
                 editable={!isSaving}
                 keyboardType="number-pad"
                 maxLength={ACCOUNT_NUMBER_DISPLAY_LENGTH}

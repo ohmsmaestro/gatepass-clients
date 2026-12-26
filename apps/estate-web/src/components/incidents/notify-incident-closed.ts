@@ -9,6 +9,7 @@ import {
   announceIncidentChange,
   incidentClosedMessage,
 } from "@/utils/functions/incidents";
+import { track } from "@/utils/functions/track";
 
 /** "Undo" is offered for 10 seconds (estate SYSTEM_DESIGN section 12). */
 const UNDO_WINDOW_MILLISECONDS = 10 * 1000;
@@ -50,6 +51,9 @@ export function notifyIncidentClosed(
       );
       return;
     }
+    track("incident_close_undone", {
+      category: closeResponse.incident.category,
+    });
     NotifySuccess(`${reference} reopened`);
     announceIncidentChange();
     onChanged();

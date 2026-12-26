@@ -105,6 +105,7 @@ export function PaySuccess() {
               style={styles.action}
               label={successCopy.shareReceipt}
               leadingIcon={<ShareIcon />}
+              isLoading={receiptActions.isSharing}
               onPress={receiptActions.share}
             />
           ) : null}

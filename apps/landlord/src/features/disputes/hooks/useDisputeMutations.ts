@@ -7,6 +7,7 @@ import {
   requireLandlordProfileHeader,
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
+import { analytics } from "../../../shared/analytics/analytics";
 
 interface RespondToDisputeInput {
   disputeId: string;
@@ -42,7 +43,11 @@ export function useRespondToDispute() {
       }
       return answeredDispute;
     },
-    onSuccess(answeredDispute, { disputeId }) {
+    onSuccess(answeredDispute, { disputeId, response }) {
+      analytics.track("lnd_dispute_responded", {
+        response: response.response,
+        has_evidence: response.evidenceFileIds.length > 0,
+      });
       if (landlordProfileId !== null) {
         // Kept for the read-only state of 131: the detail has no response.
         queryClient.setQueryData(

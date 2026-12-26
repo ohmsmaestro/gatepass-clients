@@ -8,6 +8,7 @@ import {
 import { useOnboardingProgress } from "../../../shared/bootstrap/onboardingProgress";
 import { useVerifiedIdentityStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /**
  * Entered with `replace` after the identity check; there is no way back to
@@ -44,11 +45,17 @@ export function KycSuccessScreen() {
       ]}
       primaryAction={{
         label: copy.s108.addPayoutAccount,
-        onPress: () => navigation.navigate("PayoutSetup"),
+        onPress: () => {
+          analytics.track("lnd_kyc_success_next", { choice: "payout" });
+          navigation.navigate("PayoutSetup");
+        },
       }}
       secondaryAction={{
         label: copy.s108.goToDashboard,
-        onPress: goToDashboard,
+        onPress: () => {
+          analytics.track("lnd_kyc_success_next", { choice: "dashboard" });
+          goToDashboard();
+        },
       }}
     />
   );

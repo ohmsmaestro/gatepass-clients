@@ -2,13 +2,14 @@ import { statusColors } from "@gatepass/tokens";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   type PressableProps,
   type StyleProp,
   StyleSheet,
   Text,
   type ViewStyle,
 } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
+import { useReduceMotion } from "../accessibility";
 import { useTheme } from "../theme/ThemeProvider";
 
 export type ButtonVariant =
@@ -44,7 +45,10 @@ const PILL_HEIGHT = 44;
 const SMALL_HEIGHT = 40;
 const COMPACT_HEIGHT = 32;
 
-/** The design's button: 52 pt high, radius 16, press scale 0.97. */
+/**
+ * The design's button: 52 pt high, radius 16, press scale 0.97. With
+ * reduced motion on, a press does not scale the button.
+ */
 export function Button({
   label,
   variant = "primary",
@@ -59,6 +63,7 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const isDisabled = Boolean(disabled) || isLoading;
+  const isReduceMotionEnabled = useReduceMotion();
   const isCondensed = dimension === "small" || dimension === "compact";
 
   const backgroundColor = {
@@ -115,7 +120,12 @@ export function Button({
           backgroundColor,
           borderColor,
           opacity: isDisabled ? 0.5 : 1,
-          transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
+          transform: [
+            {
+              scale:
+                pressed && !isReduceMotionEnabled ? theme.motion.pressScale : 1,
+            },
+          ],
           alignSelf: isBlock ? "stretch" : "flex-start",
         },
         style,

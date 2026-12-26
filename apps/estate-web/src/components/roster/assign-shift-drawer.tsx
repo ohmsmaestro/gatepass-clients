@@ -53,6 +53,7 @@ import {
   slotSummary,
 } from "@/utils/functions/roster";
 import { RefetchHairline } from "@/components/ui/refetch-hairline";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "assign-shift-form";
 const MINUTES_PER_DAY = 24 * 60;
@@ -185,6 +186,21 @@ const AssignShiftDrawer = ({
       if (error) {
         showError(error);
         return;
+      }
+      const isOverWeeklyHours = (savedShift.warnings ?? []).some(
+        (warning) => warning.code === "ROSTER_WEEKLY_HOURS",
+      );
+      if (currentGuard) {
+        track("shift_changed", {
+          notifyNow: values.notifyNow,
+          overWeeklyHours: isOverWeeklyHours,
+        });
+      } else {
+        track("shift_assigned", {
+          repeat: values.repeat,
+          notifyNow: values.notifyNow,
+          overWeeklyHours: isOverWeeklyHours,
+        });
       }
       announceSaved(savedShift, values.notifyNow);
     },
@@ -325,6 +341,7 @@ const AssignShiftDrawer = ({
       showError(error);
       return;
     }
+    track("shift_unassigned");
     NotifySuccess(`${firstNameOf(currentGuard.name)} unassigned`);
     formik.resetForm();
     onSaved();

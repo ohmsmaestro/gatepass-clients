@@ -16,6 +16,7 @@ import { Transfer } from "./screens/Transfer";
 import { UssdPending } from "./screens/UssdPending";
 
 export { PendingPaymentBanner } from "./components/PendingPaymentBanner";
+export { pollPendingPayment } from "./hooks/usePaymentIntent";
 
 /** Route name → screen, for the routes this feature has built. */
 export const paymentsScreens = {

@@ -1,6 +1,7 @@
 import { formatNaira } from "@gatepass/core";
 import { AppText, SkeletonBlock, useTheme } from "@gatepass/mobile-ui";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import type { PowerQuote } from "../api/powerApi";
 import { formatUnits } from "../model/power";

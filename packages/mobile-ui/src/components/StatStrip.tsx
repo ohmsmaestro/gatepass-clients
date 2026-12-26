@@ -85,7 +85,10 @@ export function StatStrip({ accessibilityLabel, cells }: StatStripProps) {
               accessibilityRole="button"
               accessibilityLabel={cellLabel}
               onPress={cell.onPress}
-              style={({ pressed }) => [cellStyle, { opacity: pressed ? 0.7 : 1 }]}
+              style={({ pressed }) => [
+                cellStyle,
+                { opacity: pressed ? 0.7 : 1 },
+              ]}
             >
               {cellContent}
             </Pressable>

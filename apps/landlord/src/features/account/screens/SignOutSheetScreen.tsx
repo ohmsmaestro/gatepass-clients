@@ -18,6 +18,7 @@ import { copy } from "../../../shared/copy/en";
 import { useSignOut } from "../../auth";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { useSignOutSummary } from "../hooks/useSignOutSummary";
+import { analytics } from "../../../shared/analytics/analytics";
 
 const PROFILE_AVATAR_EDGE_LENGTH = 64;
 const SIGN_OUT_BADGE_EDGE_LENGTH = 28;
@@ -125,7 +126,10 @@ export function SignOutSheetScreen() {
               label={copy.s149.staySignedIn}
               variant="secondary"
               disabled={isSigningOut}
-              onPress={navigation.goBack}
+              onPress={() => {
+                analytics.track("lnd_sign_out_cancelled");
+                navigation.goBack();
+              }}
             />
           </View>
           <View style={styles.action}>

@@ -1,10 +1,14 @@
 import clientRequest from "./client";
-import { handleRequest } from "./client/request";
+import { type RequestResult, handleRequest } from "./client/request";
 import { IS_DESIGN_PREVIEW, designPreviewResponse } from "./design-preview";
 import { previewOverview, readPreviewEmergency } from "./gate-preview";
 import { previewOpenIncidentCount } from "./incidents-preview";
-import { previewPendingLandlordInviteCount } from "./people-preview";
+import {
+  previewPendingLandlordInviteCount,
+  previewUnitCount,
+} from "./people-preview";
 import type {
+  EstateUnitCount,
   NavigationCounts,
   Overview,
   OverviewRange,
@@ -82,4 +86,31 @@ function getOverviewApi({ range }: { range: OverviewRange }) {
   );
 }
 
-export { getSetupChecklistApi, getNavigationCountsApi, getOverviewApi };
+/**
+ * How many units the estate has, for the sidebar estate card ("Lekki
+ * Phase 1 · 86 units"). Neither `/auth/me` nor the estate profile carries
+ * the number; the `UNITS` step of `GET /estate/setup-checklist` does, and
+ * every console role may read it.
+ */
+async function getEstateUnitCountApi(): Promise<
+  RequestResult<EstateUnitCount>
+> {
+  if (IS_DESIGN_PREVIEW) {
+    return designPreviewResponse({ unitCount: previewUnitCount() });
+  }
+  const [setupChecklist, error] = await getSetupChecklistApi();
+  if (error) {
+    return [null, error];
+  }
+  const unitsStep = setupChecklist.steps.find(
+    (setupStep) => setupStep.key === "UNITS",
+  );
+  return [{ unitCount: unitsStep?.count ?? 0 }, null];
+}
+
+export {
+  getSetupChecklistApi,
+  getNavigationCountsApi,
+  getOverviewApi,
+  getEstateUnitCountApi,
+};

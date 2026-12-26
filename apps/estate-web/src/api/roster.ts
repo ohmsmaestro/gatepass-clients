@@ -14,6 +14,8 @@ import {
   previewRosterMonth,
   previewRosterCandidates,
   previewRosterPublication,
+  previewReplaceShiftTemplates,
+  previewShiftTemplates,
   previewUnassignShift,
   previewUpdateShift,
 } from "./roster-preview";
@@ -28,6 +30,8 @@ import type {
   RosterQuery,
   Shift,
   ShiftCreateRequest,
+  ShiftTemplate,
+  ShiftTemplatesQuery,
   ShiftUpdate,
 } from "@/api/interfaces/roster";
 
@@ -160,7 +164,37 @@ function getRosterPublicationApi({ publicationId }: { publicationId: string }) {
   );
 }
 
+/**
+ * The shift patterns of every gate. `shiftTemplatesQuery` is not sent:
+ * the gate editor asks only while it is open.
+ */
+function getShiftTemplatesApi(shiftTemplatesQuery: ShiftTemplatesQuery) {
+  void shiftTemplatesQuery;
+  if (IS_DESIGN_PREVIEW) {
+    return designPreviewResponse(previewShiftTemplates());
+  }
+  return handleRequest<ShiftTemplate[]>(() =>
+    clientRequest().get("estate/shift-templates"),
+  );
+}
+
+/**
+ * Replaces the whole list of shift patterns: send every pattern of every
+ * gate, the ones that did not change included. A pattern without an `id`
+ * is created; one left out is removed.
+ */
+function replaceShiftTemplatesApi(shiftTemplates: ShiftTemplate[]) {
+  if (IS_DESIGN_PREVIEW) {
+    return designPreviewResponse(previewReplaceShiftTemplates(shiftTemplates));
+  }
+  return handleRequest<ShiftTemplate[]>(() =>
+    clientRequest().put("estate/shift-templates", shiftTemplates),
+  );
+}
+
 export {
+  getShiftTemplatesApi,
+  replaceShiftTemplatesApi,
   getRosterApi,
   getRosterMonthApi,
   getRosterCandidatesApi,

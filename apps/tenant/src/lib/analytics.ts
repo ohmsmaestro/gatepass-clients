@@ -1,5 +1,6 @@
 import { type AnalyticsQueueStorage, createAnalytics } from "@gatepass/core";
 import { useSessionStore } from "@gatepass/mobile-shell";
+import * as Crypto from "expo-crypto";
 import {
   plainDeviceStore,
   useConnectivityStore,
@@ -73,7 +74,8 @@ export interface TenantAnalyticsEvents {
   pass_sheet_opened: { source: string };
   pass_created: {
     type: PassType;
-    source: "home" | "fab" | "empty" | "first_run" | "offline";
+    /** Where the sheet was opened from; the hook knows only "offline". */
+    source?: "home" | "fab" | "empty" | "first_run" | "offline";
     seconds_to_create?: number;
     party_size?: number;
     used_recent?: boolean;
@@ -165,6 +167,33 @@ export interface TenantAnalyticsEvents {
   help_question_opened: { question_id: string };
   support_message_sent: { has_attachment: boolean };
   support_call_tapped: Record<string, never>;
+  signed_out: {
+    source: "sheet" | "lock_screen" | "remote" | "session_expired";
+    queued_passes?: number;
+  };
+  error_shown: { code: string; route: string };
+}
+
+/** The band an amount falls in; amounts never travel as numbers. */
+export function amountBandOf(amountKobo: number): AmountBand {
+  const naira = amountKobo / 100;
+  if (naira < 10_000) {
+    return "UNDER_10K";
+  }
+  if (naira < 50_000) {
+    return "10K_50K";
+  }
+  if (naira < 250_000) {
+    return "50K_250K";
+  }
+  return naira < 1_000_000 ? "250K_1M" : "OVER_1M";
+}
+
+/** The method of a payment as analytics names it. */
+export function analyticsMethodOf(
+  method: "BANK_TRANSFER" | "USSD" | "WALLET" | "CARD",
+): PaymentMethod {
+  return method === "BANK_TRANSFER" ? "TRANSFER" : method;
 }
 
 const QUEUE_STORAGE_KEY = "analyticsQueue";
@@ -194,9 +223,54 @@ export const analytics = createAnalytics<TenantAnalyticsEvents>({
 let isInitialized = false;
 
 /**
+ * Who the events belong to (SYSTEM_DESIGN section 15): the SHA-256 of the
+ * user id and the estate of the active home, never a name or a number.
+ * The platform's `/auth/me` carries the estate's id, not its three-letter
+ * code, so the id stands in for the code (and only for the tenant's own
+ * homes; a household membership does not name the estate).
+ */
+async function identifySignedInUser(): Promise<void> {
+  const session = useSessionStore.getState();
+  if (session.user === null) {
+    return;
+  }
+  const userId = session.user.id;
+  const activeTenancyId = session.activeTenancyId;
+  // A household membership carries no estate id: a member has none.
+  const activeHome = session.memberships?.tenancies.find(
+    (tenancy) => tenancy.tenancyId === activeTenancyId,
+  );
+  const hashedUserId = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    userId,
+  );
+  if (useSessionStore.getState().user?.id === userId) {
+    analytics.identify({
+      hashedUserId,
+      estateCode: activeHome?.estateId ?? null,
+    });
+  }
+}
+
+let signOutSource: TenantAnalyticsEvents["signed_out"] | null = null;
+
+/**
+ * Says how the coming sign-out was asked for ("Sign out" on the sheet,
+ * "Not you? Sign out" on the lock screen), with the passes still waiting
+ * to sync. A sign-out nobody announced is the platform's doing.
+ */
+export function noteSignOutSource(
+  source: "sheet" | "lock_screen",
+  queuedPasses?: number,
+): void {
+  signOutSource = { source, queued_passes: queuedPasses };
+}
+
+/**
  * Connects analytics to the connection state (queue offline, flush on
- * reconnect) and to sign-out (queue and identity dropped). Called once
- * by App.tsx.
+ * reconnect), to sign-in (`identify` with the hashed user id and the
+ * estate) and to sign-out (queue and identity dropped). Called once by
+ * App.tsx.
  */
 export function initializeAnalytics(): void {
   if (isInitialized) {
@@ -213,13 +287,42 @@ export function initializeAnalytics(): void {
       previousSession.status !== "signedOut"
     ) {
       analytics.reset();
+      // After the reset, so the event is not dropped with the queue.
+      analytics.track(
+        "signed_out",
+        signOutSource ?? {
+          source:
+            session.signedOutNotice === "sessionExpired"
+              ? "session_expired"
+              : "remote",
+        },
+      );
+      signOutSource = null;
+      return;
+    }
+    if (
+      session.user !== null &&
+      (session.user.id !== previousSession.user?.id ||
+        session.activeTenancyId !== previousSession.activeTenancyId ||
+        session.memberships !== previousSession.memberships)
+    ) {
+      void identifySignedInUser().catch(() => undefined);
     }
   });
+  void identifySignedInUser().catch(() => undefined);
+}
+
+let currentRouteName = "";
+
+/** The route on screen, for `error_shown`. */
+export function currentAnalyticsRoute(): string {
+  return currentRouteName;
 }
 
 /** Screen views come from the navigation container, by route name only. */
 export function trackScreenView(routeName: string | undefined): void {
-  if (routeName !== undefined) {
+  if (routeName !== undefined && routeName !== currentRouteName) {
+    currentRouteName = routeName;
     analytics.track("screen_viewed", { route: routeName });
   }
 }

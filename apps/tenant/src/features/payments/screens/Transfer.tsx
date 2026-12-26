@@ -17,6 +17,7 @@ import {
 } from "@gatepass/mobile-ui";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -146,6 +147,7 @@ export function Transfer() {
     const nairaText = String(amountKobo / KOBO_PER_NAIRA);
     void copyToClipboard(nairaText).then((wasCopied) => {
       if (wasCopied) {
+        analytics.track("transfer_detail_copied", { field: "amount" });
         showToast(transferCopy.amountCopied);
       }
     });
@@ -156,6 +158,7 @@ export function Transfer() {
       if (!wasCopied) {
         return;
       }
+      analytics.track("transfer_detail_copied", { field: "account" });
       setNumberCopied(true);
       timers.current.push(
         setTimeout(() => setNumberCopied(false), COPIED_MILLISECONDS),
@@ -165,6 +168,7 @@ export function Transfer() {
 
   function checkNow() {
     setCheckState("checking");
+    analytics.track("transfer_check_tapped");
     checkPayment.mutate(params.intentId);
     timers.current.push(
       setTimeout(() => setCheckState("stillWaiting"), CHECKING_MILLISECONDS),

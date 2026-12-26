@@ -3,6 +3,7 @@ import { useToast } from "@gatepass/mobile-ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import { copy } from "../../../copy/en";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import {
@@ -80,6 +81,7 @@ export function useVisitExport() {
       return;
     }
     setPreparing(true);
+    analytics.track("visit_log_exported", { format });
     showToast(copy.gate.visitLog.exportPreparing);
     prepare(format)
       .catch(() => showToast(copy.gate.visitLog.exportFailed))

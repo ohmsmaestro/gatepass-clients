@@ -15,7 +15,7 @@ import {
   useTheme,
   useToast,
 } from "@gatepass/mobile-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Linking,
   RefreshControl,
@@ -40,6 +40,7 @@ import {
   telephoneLink,
   whatsAppLink,
 } from "../model/helpArticles";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /**
  * Support hub: search over the common questions, "Landlord desk" (support
@@ -49,6 +50,9 @@ import {
  * saved, the five designed questions are shown from the app. Back → the
  * previous screen (142 when there is none).
  */
+const MINIMUM_TRACKED_SEARCH_LENGTH = 2;
+const SEARCH_PAUSE_MILLISECONDS = 1_000;
+
 export function HelpScreen() {
   const theme = useTheme();
   const destinations = useLandlordDestinations();
@@ -62,6 +66,18 @@ export function HelpScreen() {
   const contact = helpContactFrom(helpQuery.data);
   const articles = helpArticlesFrom(helpQuery.data);
   const shownArticles = searchHelpArticles(articles, searchText);
+  // One event per search, once the typing has paused.
+  const settledSearchText = searchText.trim();
+  const hasSearchResults = shownArticles.length > 0;
+  useEffect(() => {
+    if (settledSearchText.length < MINIMUM_TRACKED_SEARCH_LENGTH) {
+      return undefined;
+    }
+    const pauseTimer = setTimeout(() => {
+      analytics.track("lnd_help_search", { has_results: hasSearchResults });
+    }, SEARCH_PAUSE_MILLISECONDS);
+    return () => clearTimeout(pauseTimer);
+  }, [settledSearchText, hasSearchResults]);
   const isLoadingFirstCopy =
     helpQuery.data === undefined && helpQuery.isLoading;
   const isShowingBundledHelp =
@@ -73,6 +89,9 @@ export function HelpScreen() {
   }
 
   function openLandlordDesk() {
+    analytics.track("lnd_help_contact_tapped", {
+      channel: supportChannels.isChatEnabled ? "chat" : "whatsapp",
+    });
     if (supportChannels.isChatEnabled) {
       destinations.openSupportChat();
       return;
@@ -83,6 +102,7 @@ export function HelpScreen() {
   }
 
   function callSupport() {
+    analytics.track("lnd_help_contact_tapped", { channel: "call" });
     Linking.openURL(
       telephoneLink(contact.phone ?? supportChannels.fallbackPhone),
     ).catch(() => showToast(copy.s146.callFailed));

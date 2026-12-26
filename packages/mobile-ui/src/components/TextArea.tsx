@@ -7,8 +7,15 @@ import {
   View,
 } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
+import type { TextInputRef } from "./TextField";
 
 interface TextAreaProps extends Omit<TextInputProps, "multiline"> {
+  /**
+   * Reaches the text input, so a form can focus the field: with
+   * react-hook-form pass `field.ref`, and the first invalid field is
+   * focused on submit.
+   */
+  ref?: TextInputRef;
   label: string;
   value: string;
   /** Hard limit; the counter under the field reads "62/300". */
@@ -39,6 +46,7 @@ export function TextArea({
   return (
     <View style={styles.field}>
       <Text
+        maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
         style={{
           color: theme.colors.textLabel,
           fontFamily: theme.fonts.interface.semiBold,
@@ -48,6 +56,7 @@ export function TextArea({
         {label}
       </Text>
       <TextInput
+        maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
         accessibilityLabel={label}
         multiline
         numberOfLines={3}
@@ -87,6 +96,7 @@ export function TextArea({
       />
       <View style={styles.footer}>
         <Text
+          maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
           accessibilityLiveRegion={hasError ? "polite" : "none"}
           style={[
             styles.message,
@@ -104,6 +114,7 @@ export function TextArea({
           {error ?? helperText ?? ""}
         </Text>
         <Text
+          maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
           accessibilityLabel={counterText}
           style={{
             color: theme.colors.textSecondary,

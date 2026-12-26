@@ -7,6 +7,7 @@ import {
   requireLandlordProfileHeader,
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
+import { analytics } from "../../../shared/analytics/analytics";
 
 interface SaveReminderSettingsInput {
   settings: Schema<"LandlordReminderSettings">;
@@ -43,7 +44,16 @@ export function useSaveReminderSettings() {
       }
       return savedSettings;
     },
-    onSuccess(savedSettings) {
+    onSuccess(savedSettings, { settings }) {
+      analytics.track("lnd_reminders_saved", {
+        offsets: [...settings.daysBefore]
+          .sort((first, second) => second - first)
+          .join(","),
+        late: settings.lateEveryDays !== null,
+        summary: settings.landlordSummaryAfterDays !== null,
+        channels: [...settings.channels].sort().join(","),
+        tone: settings.tone,
+      });
       if (landlordProfileId !== null) {
         queryClient.setQueryData(
           queryKeys.reminderSettings(landlordProfileId),

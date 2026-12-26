@@ -11,10 +11,11 @@ const INCIDENTS_PATH = "/incidents";
  * Prefixes the browser-tab title with "(!) " from the moment an emergency
  * alert opens until this user has seen it (EST-017, estate SYSTEM_DESIGN
  * 5.5), so an alert is noticed from another tab. "Seen" is opening the
- * alert's page; the prefix also goes when the alert is closed. The alert
- * tone of the same rule is not played: the console ships no audio file.
+ * alert's page; the prefix also goes when the alert is closed. Answers
+ * whether an alert is open and unseen, for the alert tone of the same
+ * rule (`useEmergencyTone`).
  */
-export function useEmergencyTitle() {
+export function useEmergencyTitle(): boolean {
   const { activeEmergency } = LiveCountsContext.useContainer();
   const { pathname } = useLocation();
   const [seenIncidentId, setSeenIncidentId] = useState<string | null>(null);
@@ -36,4 +37,6 @@ export function useEmergencyTitle() {
     setDocumentTitlePrefix(isUnseen ? EMERGENCY_TITLE_PREFIX : "");
     return () => setDocumentTitlePrefix("");
   }, [isUnseen]);
+
+  return isUnseen;
 }

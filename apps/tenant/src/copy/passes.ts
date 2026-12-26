@@ -43,6 +43,9 @@ export const passesCopy = {
     ended: "Ended",
     checkedIn: "Checked in",
     waiting: "Waiting",
+    // Proposed copy (wording of TEN-219; not designed): an open pass while
+    // the estate has paused access.
+    pausedByEstate: "Paused by estate",
   },
 
   entries: {

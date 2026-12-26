@@ -44,6 +44,8 @@ import {
   isAccessDeniedError,
   isStaleVersionError,
 } from "@/utils/functions/conflict";
+import { changedFieldNames } from "@/utils/functions/analytics-buckets";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "estate-profile-form";
 const GATE_MODAL = "gate";
@@ -136,6 +138,10 @@ const SettingsEstate = () => {
         return;
       }
 
+      track("settings_saved", {
+        tab: "estate",
+        changed: changedFieldNames(formik.initialValues, values),
+      });
       setSavedProfile(updatedProfile);
       estateReference.profile.set(updatedProfile);
       NotifySuccess("Changes saved");

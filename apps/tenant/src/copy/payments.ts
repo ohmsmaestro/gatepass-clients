@@ -305,8 +305,11 @@ export const paymentsCopy = {
     payByTransfer: "Pay by bank transfer",
     chooseAnother: "Choose another way to pay",
     getHelp: "Get help",
-    helpDraft: (reference: string) =>
-      `My payment didn’t go through. Reference: ${reference}`,
+    // Proposed copy: the "Trace" part (TEN-175); the design has no draft.
+    helpDraft: (reference: string, traceId?: string) =>
+      traceId
+        ? `My payment didn’t go through. Reference: ${reference}. Trace: ${traceId}`
+        : `My payment didn’t go through. Reference: ${reference}`,
     // TEN-175: the amount sent was not the amount asked for.
     mismatchHeading: "We received a different amount",
     mismatchBody: (received: string, total: string) =>

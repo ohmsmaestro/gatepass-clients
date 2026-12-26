@@ -186,5 +186,10 @@ export const privacyCopy = {
     loadingLabel: "Loading the document",
     offline: "Connect to read this.",
     loadFailedTitle: "We couldn’t load this document",
+    // Proposed copy: the generated open-source list (TEN-209) is not designed.
+    licencesIntro: (packageCount: number) =>
+      `Gatepass is built with ${packageCount} open-source packages. Each is used under the licence named beside it.`,
+    licenceLine: (version: string, licence: string) =>
+      `${version} · ${licence}`,
   },
 } as const;

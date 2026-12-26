@@ -50,6 +50,7 @@ import {
   withChannelSwitched,
   withEventRowSwitched,
 } from "../model/notificationPreferences";
+import { analytics } from "../../../shared/analytics/analytics";
 
 const SECTION_TITLES: Record<PreferenceSectionKey, string> = {
   money: copy.s143.moneySection,
@@ -113,10 +114,15 @@ export function NotificationSettingsScreen() {
                 kind: "switch",
                 isOn: rowState.isOn,
                 isDisabled: isOffline,
-                onChangeOn: (isOn) =>
+                onChangeOn: (isOn) => {
+                  analytics.track("lnd_notif_pref_changed", {
+                    row: row.key,
+                    on: isOn,
+                  });
                   savePreferences.mutate(
                     withEventRowSwitched(preferences, row, isOn),
-                  ),
+                  );
+                },
               }
         }
       />
@@ -138,10 +144,15 @@ export function NotificationSettingsScreen() {
           kind: "switch",
           isOn: preferences.channels[channel],
           isDisabled: isOffline,
-          onChangeOn: (isOn) =>
+          onChangeOn: (isOn) => {
+            analytics.track("lnd_notif_pref_changed", {
+              row: channel,
+              on: isOn,
+            });
             savePreferences.mutate(
               withChannelSwitched(preferences, channel, isOn),
-            ),
+            );
+          },
         }}
       />
     );

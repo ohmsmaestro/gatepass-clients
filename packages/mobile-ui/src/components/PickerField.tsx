@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useTheme } from "../theme/ThemeProvider";
 import { Icon } from "./Icon";
 

@@ -73,6 +73,7 @@ import {
   weekStartOf,
 } from "@/utils/functions/roster";
 import { RefetchHairline } from "@/components/ui/refetch-hairline";
+import { track } from "@/utils/functions/track";
 
 type RosterView = "WEEK" | "MONTH";
 
@@ -237,6 +238,10 @@ const Roster = () => {
       );
       return;
     }
+    track("roster_published", {
+      changes: publishResponse.changes.length,
+      guardsNotified: publishResponse.guardsNotified,
+    });
     setPublishedChanges(publishResponse);
     NotifySuccessWithAction(
       `Roster published · ${plural(publishResponse.guardsNotified, "guard")} notified by text`,

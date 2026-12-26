@@ -39,6 +39,7 @@ import {
   inboxListItems,
   unreadNotificationIds,
 } from "../model/notificationInbox";
+import { analytics } from "../../../shared/analytics/analytics";
 
 const SKELETON_CARD_HEIGHT = 76;
 const SKELETON_CARD_COUNT = 5;
@@ -110,9 +111,11 @@ export function NotificationsScreen() {
   function open(notification: InboxNotification) {
     const target = targetFromNotification(notification.type, notification.data);
     if (!canOpenTarget(landlordContext, target)) {
+      analytics.track("lnd_gated_action_blocked", { action: target.route });
       showToast(copy.states.landlordOnly);
       return;
     }
+    analytics.track("lnd_notification_opened", { type: notification.type });
     openLandlordTarget(target);
   }
 

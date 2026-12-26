@@ -31,6 +31,7 @@ import type {
   Shift,
   ShiftCreateRequest,
   ShiftState,
+  ShiftTemplate,
   ShiftUpdate,
   ShiftWarning,
 } from "./interfaces/roster";
@@ -183,6 +184,44 @@ interface PreviewWeek {
   pendingChanges: RosterChange[];
   wasPublished: boolean;
   lastPublicationId: string | null;
+}
+
+/**
+ * The shift patterns as `GET /estate/shift-templates` sends them. The
+ * gate editor replaces the list; the preview roster grid keeps drawing
+ * the artboard's patterns.
+ */
+let previewShiftTemplateList: ShiftTemplate[] | null = null;
+
+export function previewShiftTemplates(): ShiftTemplate[] {
+  if (previewShiftTemplateList === null) {
+    previewShiftTemplateList = PREVIEW_TEMPLATES.map(
+      (template, templateIndex) => ({
+        id: `00000000-0000-4000-8000-0000000005${String(templateIndex).padStart(2, "0")}`,
+        gateId: template.gateId,
+        name: template.name,
+        startsAt: template.startsAt,
+        endsAt: template.endsAt,
+        // Monday = 0 here; the contract counts ISO weekdays from 1.
+        daysOfWeek: template.openDays.map((weekdayIndex) => weekdayIndex + 1),
+      }),
+    );
+  }
+  return previewShiftTemplateList;
+}
+
+export function previewReplaceShiftTemplates(
+  shiftTemplates: ShiftTemplate[],
+): ShiftTemplate[] {
+  previewShiftTemplateList = shiftTemplates.map(
+    (shiftTemplate, templateIndex) => ({
+      ...shiftTemplate,
+      id:
+        shiftTemplate.id ??
+        `00000000-0000-4000-8000-0000000006${String(templateIndex).padStart(2, "0")}`,
+    }),
+  );
+  return previewShiftTemplateList;
 }
 
 const previewWeeks = new Map<string, PreviewWeek>();

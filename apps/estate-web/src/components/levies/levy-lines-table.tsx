@@ -3,6 +3,7 @@ import { todayDayKey } from "@gatepass/core";
 import type { LevyLine } from "@/api/interfaces/levies";
 import { Avatar } from "@/components/ui/avatar";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { statusBadge } from "@/utils/functions/status";
 import {
   Table,
   TableBody,
@@ -85,8 +86,7 @@ const LevyLinesTable = ({ levyLines }: LevyLinesTableProps) => (
             <TableCell>
               <StatusBadge
                 status={levyLine.status}
-                tone={isPaid ? "success" : "warning"}
-                label={isPaid ? "Paid" : "Owes"}
+                {...statusBadge("levyLine", isPaid ? "PAID" : "OWES")}
               />
             </TableCell>
             <TableCell>

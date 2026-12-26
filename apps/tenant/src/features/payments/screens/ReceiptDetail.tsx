@@ -22,7 +22,10 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { QrCode } from "@gatepass/mobile-ui/qr";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect } from "react";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -61,6 +64,12 @@ export function ReceiptDetail() {
   const { params } = useTenantRoute<"Receipt">();
   const receiptQuery = useReceipt(params.reference);
   const receipt = receiptQuery.data;
+  const hasReceipt = receipt !== undefined;
+  useEffect(() => {
+    if (hasReceipt) {
+      analytics.track("receipt_viewed", {});
+    }
+  }, [hasReceipt]);
 
   function openReport(shownReceipt: Receipt, paymentId: string) {
     navigation.navigate("Dispute", {
@@ -237,6 +246,7 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
           leadingIcon={
             <Icon name="share" size={18} color={theme.colors.textPrimary} />
           }
+          isLoading={receiptActions.isSharing}
           onPress={receiptActions.share}
         />
         <Button

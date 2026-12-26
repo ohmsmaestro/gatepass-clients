@@ -19,6 +19,7 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { joinWithAnd } from "@/utils/functions/people";
+import { track } from "@/utils/functions/track";
 
 const REPORT_COPY: Record<
   ScheduledReportType,
@@ -104,6 +105,7 @@ const ScheduledReportsCard = () => {
       );
       return;
     }
+    track("scheduled_report_toggled", { type: reportType, enabled: isOn });
     // The answer may hold only the types sent; the others keep their rows.
     setScheduledReports(
       changedReports.map(

@@ -1,12 +1,14 @@
 // 16 · Tenant home (Main.dc.html)
 import {
   firstNameOf,
+  formatDate,
   formatRelativeDayAndTime,
   greetingForTimeOfDay,
 } from "@gatepass/core";
 import { useSessionStore } from "@gatepass/mobile-shell";
 import {
   AppText,
+  Banner,
   EmptyState,
   ErrorState,
   type QuickAction,
@@ -19,15 +21,18 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { useIsFocused } from "@react-navigation/native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { StaleDataBanner } from "../../../components/StaleDataBanner";
 import { copy } from "../../../copy/en";
 import { useCan, useTenantContext } from "../../../lib/access";
+import { useIsGateAccessPaused } from "../../../state/gateAccess";
 import { PushHealthBanner } from "../../notifications";
 import { PendingPaymentBanner } from "../../payments";
+import { useTenancy } from "../../tenancy";
 import { EstateNoticeCard } from "../components/EstateNoticeCard";
 import { ExpectedToday } from "../components/ExpectedToday";
 import { HomeHeader } from "../components/HomeHeader";
@@ -57,6 +62,28 @@ function useHomeCount(): number {
 }
 
 /**
+ * The day an ending tenancy ends, for the amber banner (TEN-218): the
+ * move-out day, or the last day of the period. The tenancy is read only
+ * when the session says the home is `ENDING` (the tenant's own homes;
+ * a household member's membership does not carry it).
+ */
+function useEndingTenancyDate(): string | undefined {
+  const isEnding = useSessionStore(
+    (session) =>
+      session.memberships?.tenancies.some(
+        (tenancy) =>
+          tenancy.tenancyId === session.activeTenancyId &&
+          tenancy.status === "ENDING",
+      ) === true,
+  );
+  const tenancy = useTenancy({ isEnabled: isEnding }).data;
+  if (!isEnding || tenancy?.status !== "ENDING") {
+    return undefined;
+  }
+  return tenancy.end?.moveOutOn ?? tenancy.period.endsOn;
+}
+
+/**
  * Home of the signed-in resident: the walk-in request, rent, quick
  * actions, today's numbers, expected visitors, the estate notice and
  * recent payments. What a household member may not see is not drawn.
@@ -75,8 +102,25 @@ export function Main() {
   const homeQuery = useHome({ isOnScreen: isFocused });
   const [isPullRefreshing, setPullRefreshing] = useState(false);
   const balanceMask = useBalanceMask();
+  // The estate paused gate access (TEN-219): red banner, no new passes.
+  const isAccessPaused = useIsGateAccessPaused(tenantContext?.tenancyId);
+  const endingTenancyEndsOn = useEndingTenancyDate();
 
   const home = homeQuery.data;
+  const hasHome = home !== undefined;
+  const hasWalkIn = home?.activeWalkIn !== undefined;
+  const role = tenantContext?.role;
+  useEffect(() => {
+    if (isFocused && hasHome && role !== undefined) {
+      analytics.track("home_viewed", {
+        role,
+        has_walk_in: hasWalkIn,
+        offline: false,
+      });
+    }
+    // One event per visit to Home; a walk-in arriving later is not a new view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocused, hasHome, role]);
   const heldWalkIn = useHeldWalkInRequest(home?.activeWalkIn);
   const fullName = user ? `${user.firstName} ${user.lastName}` : "";
   const unitLabel = home?.unit.label ?? tenantContext?.unitLabel ?? "";
@@ -166,6 +210,7 @@ export function Main() {
             label: copy.home.quickActions.newPass,
             icon: "ticket",
             tint: "green",
+            isDisabled: isAccessPaused,
             onPress: () => navigation.navigate("NewPass"),
           } satisfies QuickAction,
           {
@@ -173,6 +218,7 @@ export function Main() {
             label: copy.home.quickActions.event,
             icon: "people",
             tint: "purple",
+            isDisabled: isAccessPaused,
             onPress: () => navigation.navigate("EventPass"),
           } satisfies QuickAction,
         ]
@@ -284,6 +330,27 @@ export function Main() {
             )}
           </AppText>
         ) : null}
+        {isAccessPaused ? (
+          <Banner
+            tone="deny"
+            icon="lock"
+            announce="alert"
+            message={
+              unitLabel && estateName
+                ? copy.home.banners.accessPaused(estateName, unitLabel)
+                : copy.home.banners.accessPausedNoHome
+            }
+          />
+        ) : null}
+        {endingTenancyEndsOn ? (
+          <Banner
+            tone="check"
+            icon="clock"
+            message={copy.home.banners.tenancyEnds(
+              formatDate(endingTenancyEndsOn),
+            )}
+          />
+        ) : null}
         <PushHealthBanner />
         {canSeeMoney || canBuyPower ? <PendingPaymentBanner /> : null}
         {canAnswerWalkIn && heldWalkIn ? (
@@ -333,7 +400,9 @@ export function Main() {
             })
           }
           onMakePassPress={
-            canManagePasses ? () => navigation.navigate("NewPass") : undefined
+            canManagePasses && !isAccessPaused
+              ? () => navigation.navigate("NewPass")
+              : undefined
           }
         />
         {home.pinnedAnnouncement ? (

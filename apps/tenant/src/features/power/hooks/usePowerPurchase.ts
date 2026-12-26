@@ -1,7 +1,9 @@
+import type { GatepassApiClient } from "@gatepass/api-client";
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryKeys, staleTimes } from "../../../data/keys";
+import { useMoneyStateStore } from "../../../state/moneyState";
 import { fetchPowerPurchase } from "../api/powerApi";
 import { isSettledPurchase } from "../model/power";
 
@@ -35,5 +37,30 @@ export function usePowerPurchase(purchaseId: string | null) {
         ? FAST_POLL_INTERVAL_MILLISECONDS
         : SLOW_POLL_INTERVAL_MILLISECONDS;
     },
+  });
+}
+
+/**
+ * Step 7 of the reconnect sequence: the electricity purchase whose token
+ * has not arrived is asked for once (`GET /tenant/power/purchases/{id}`),
+ * whatever screen is open. The answer goes into the watched cache entry.
+ */
+export async function pollPendingPowerPurchase(
+  apiClient: GatepassApiClient,
+  queryClient: QueryClient,
+): Promise<void> {
+  const { pendingPowerPurchase } = useMoneyStateStore.getState();
+  const tenancyId = useSessionStore.getState().activeTenancyId;
+  if (
+    pendingPowerPurchase === null ||
+    pendingPowerPurchase.tenancyId !== tenancyId
+  ) {
+    return;
+  }
+  await queryClient.fetchQuery({
+    queryKey: queryKeys.powerPurchase(tenancyId, pendingPowerPurchase.purchaseId),
+    staleTime: 0,
+    queryFn: () =>
+      fetchPowerPurchase(apiClient, pendingPowerPurchase.purchaseId),
   });
 }

@@ -18,7 +18,8 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Image, Modal, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   useTenantNavigation,

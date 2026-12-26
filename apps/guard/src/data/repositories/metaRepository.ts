@@ -39,6 +39,8 @@ interface MetaValues {
   clock_doubt: boolean;
   /** The phone's wall clock when a cycle last finished, epoch milliseconds. */
   last_wall_ms: number;
+  /** The menu switch "Vibrate on result" was turned off (GRD-107). */
+  verdict_haptics_off: boolean;
 }
 
 export type MetaKey = keyof MetaValues;

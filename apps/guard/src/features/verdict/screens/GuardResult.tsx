@@ -15,11 +15,11 @@ import {
   PillAction,
   VerdictButton,
   VerdictHero,
-  VerdictScreen,
   VisitorCard,
   verdictBackground,
   verdictStyles,
 } from "../../../ui/verdict/VerdictLayout";
+import { VerdictScreen } from "../components/VerdictScreen";
 import { WatchlistWarnActions } from "../components/WatchlistWarnActions";
 import { useGateCapture } from "../hooks/useGateCapture";
 import { useCheckIn, useVerdict } from "../hooks/useVerdict";

@@ -7,7 +7,8 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import type { PhotoSource } from "../../../lib/upload";
 import type { StaffPhotoProblem } from "../hooks/useStaffPhoto";

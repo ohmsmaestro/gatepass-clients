@@ -10,7 +10,8 @@ import {
   SkeletonListCard,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import {
   useTenantNavigation,
   useTenantRoute,

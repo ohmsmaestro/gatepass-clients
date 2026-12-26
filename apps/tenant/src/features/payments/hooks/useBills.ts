@@ -51,14 +51,26 @@ export function useBills(options?: { isEnabled?: boolean }) {
  * the payee: `GET /tenant/rent`, always fresh. Owner only. `null` when
  * there is no billing yet.
  */
-export function useRentOptions(options?: { isEnabled?: boolean }) {
+export function useRentOptions(options?: {
+  isEnabled?: boolean;
+  /**
+   * The total about to be paid, before the method's fee: the platform then
+   * judges the ways to pay against it (`?amountKobo=`). Kept under its own
+   * key below the plain answer, so one invalidation refreshes both.
+   */
+  amountKobo?: number;
+}) {
   const apiClient = useApiClient();
   const activeTenancyId = useSessionStore((session) => session.activeTenancyId);
+  const amountKobo = options?.amountKobo;
+  const baseKey = queryKeys.rentOptions(activeTenancyId ?? "");
   return useQuery({
-    queryKey: queryKeys.rentOptions(activeTenancyId ?? ""),
+    queryKey:
+      amountKobo === undefined ? baseKey : [...baseKey, { amountKobo }],
     enabled: activeTenancyId !== null && (options?.isEnabled ?? true),
     staleTime: staleTimes.rentOptions,
-    queryFn: () => nullWhenMissing(() => fetchRentOptions(apiClient)),
+    queryFn: () =>
+      nullWhenMissing(() => fetchRentOptions(apiClient, amountKobo)),
   });
 }
 

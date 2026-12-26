@@ -36,6 +36,7 @@ import {
   isStaleVersionError,
 } from "@/utils/functions/conflict";
 import { ALL_GATES_LABEL } from "@/utils/functions/guards";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "guard-form";
 const NATIONAL_PREFIX = "+234";
@@ -182,6 +183,7 @@ const AddGuardDrawer = ({
 
       formikHelpers.resetForm();
       if ("setupCode" in savedResponse) {
+        track("guard_added", { role: values.role });
         onAdded(savedResponse);
       } else {
         NotifySuccess(`${savedResponse.name} saved`);

@@ -2,6 +2,7 @@ import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryKeys } from "../../../data/keys";
+import { analytics } from "../../../lib/analytics";
 import {
   type StatementExportRequest,
   fetchExportJob,
@@ -24,7 +25,10 @@ export function useStatementExport() {
   const startExport = useMutation({
     mutationFn: (request: StatementExportRequest) =>
       requestStatementExport(apiClient, request),
-    onSuccess: setExportId,
+    onSuccess(startedExportId, request) {
+      setExportId(startedExportId);
+      analytics.track("statement_exported", { format: request.format });
+    },
   });
 
   const jobQuery = useQuery({

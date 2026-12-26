@@ -1,5 +1,6 @@
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import { fetchDataExport, requestDataExport } from "../api/privacyApi";
 
@@ -15,6 +16,7 @@ export function useRequestDataExport() {
   return useMutation({
     mutationFn: () => requestDataExport(apiClient),
     onSuccess(dataExport) {
+      analytics.track("data_export_requested");
       const tenancyId = useSessionStore.getState().activeTenancyId;
       if (tenancyId !== null) {
         queryClient.setQueryData(queryKeys.privacyExport(tenancyId), dataExport);

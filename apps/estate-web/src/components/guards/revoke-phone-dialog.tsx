@@ -10,6 +10,7 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { track } from "@/utils/functions/track";
 
 interface RevokePhoneDialogProps {
   isOpen: boolean;
@@ -50,6 +51,7 @@ const RevokePhoneDialog = ({
       );
       return;
     }
+    track("phone_revoked");
     NotifySuccess(`${gate.name} phone revoked`);
     onRevoked();
   }

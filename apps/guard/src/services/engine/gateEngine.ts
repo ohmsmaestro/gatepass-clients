@@ -70,7 +70,7 @@ export function startGateEngine(onDeviceRevoked: () => void): void {
     void rebuildVisitTimers();
     prefetchStaffPhotos();
     void checkForClosedShift();
-    // Between shifts, or at night on a phone left alone (ADR-13).
+    // Only while no guard is signed in (GRD-178; see updatePolicy.ts).
     void applyUpdateIfAllowed();
   });
   resumeSos();

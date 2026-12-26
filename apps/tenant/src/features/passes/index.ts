@@ -23,7 +23,11 @@ export { noteGateAccess } from "./offline/offlinePassCreation";
 export { usePasses } from "./hooks/usePasses";
 export { useDevicePassKeyRegistration } from "./hooks/useDevicePassKeyRegistration";
 export { RejectedPassRow } from "./components/RejectedPassRow";
-export { useOfflinePassSync } from "./hooks/useOfflinePassSync";
+export {
+  topUpOfflinePassMaterial,
+  uploadOfflinePassQueue,
+  useOfflinePassSync,
+} from "./hooks/useOfflinePassSync";
 export {
   ensureDevicePassKey,
   prepareDevicePassKey,

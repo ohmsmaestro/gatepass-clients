@@ -50,6 +50,8 @@ const credentials: ApiCredentials = { deviceToken: null, guardToken: null };
 
 type DeviceRevokedListener = () => void;
 type GuardSessionEndedListener = () => void;
+/** Resolves the new guard token, or `null` when the platform refuses to renew. */
+type GuardTokenRenewer = () => Promise<string | null>;
 
 /** What the local log keeps of a failed call: never the message or the body. */
 export interface FailedCall {
@@ -66,6 +68,7 @@ type AppUpdateRequiredListener = (
 
 let onDeviceRevoked: DeviceRevokedListener | null = null;
 let onGuardSessionEnded: GuardSessionEndedListener | null = null;
+let renewGuardToken: GuardTokenRenewer | null = null;
 let onFailedCall: FailedCallListener | null = null;
 let onAppUpdateRequired: AppUpdateRequiredListener | null = null;
 let isAppUpdateRequired = false;
@@ -104,6 +107,18 @@ export function setGuardSessionEndedListener(
   listener: GuardSessionEndedListener | null,
 ): void {
   onGuardSessionEnded = listener;
+}
+
+/**
+ * `401 AUTH_TOKEN_EXPIRED` on a `Guard` call (GRD-116, SYSTEM_DESIGN
+ * section 6): the session is renewed and the call sent again with the new
+ * token, instead of ending the session. The renewer throws when the
+ * platform could not be reached (the session is kept and the call fails as
+ * any call without signal) and resolves `null` only when the platform
+ * refuses to renew, which is what ends the session.
+ */
+export function setGuardTokenRenewer(renewer: GuardTokenRenewer | null): void {
+  renewGuardToken = renewer;
 }
 
 /**
@@ -196,6 +211,14 @@ function createClient(
           ? credentials.guardToken
           : null,
     getDefaultHeaders: defaultHeaders,
+    ...(tokenKind === "guard"
+      ? {
+          refreshAccessToken: () =>
+            renewGuardToken === null
+              ? Promise.resolve(null)
+              : renewGuardToken(),
+        }
+      : {}),
     onSessionExpired() {
       if (tokenKind === "guard") {
         onGuardSessionEnded?.();
@@ -222,6 +245,40 @@ export interface SignedBatchUpload {
     "X-Device-Signature": string;
     "X-Device-Signature-Alg": "ed25519";
   };
+}
+
+/**
+ * One queued analytics event as it is uploaded (PRD section 9). The
+ * estate, gate and device come from the device token and the app version
+ * from `X-App-Version`; `guardHash` is the hashed guard id.
+ */
+// Adopt when contract field lands
+export interface GuardAnalyticsEventUpload {
+  name: string;
+  /** ISO-8601, trusted time. */
+  at: string;
+  guardHash: string | null;
+  properties: Record<string, string | number | boolean | null>;
+}
+
+// Adopt when contract field lands
+interface GuardAnalyticsBatchRequest {
+  events: GuardAnalyticsEventUpload[];
+}
+
+/**
+ * `POST /guard/analytics/events` is not in the generated contract yet, so
+ * the call goes through this narrow type instead of the typed paths.
+ */
+// Adopt when contract field lands
+interface AnalyticsUploadClient {
+  POST(
+    path: "/guard/analytics/events",
+    init: {
+      params: { header: { "Idempotency-Key": string } };
+      body: GuardAnalyticsBatchRequest;
+    },
+  ): Promise<{ data?: unknown }>;
 }
 
 /** A body signed with the device key: the exact text and its signature headers. */
@@ -423,6 +480,30 @@ export const guardApi = {
       }
     }
     return request<Schema<"GuardEventBatchResponse">>(send, false);
+  },
+
+  /**
+   * Device. Uploads a batch of queued analytics events (GRD-126). Like the
+   * event upload it is accepted from any build, so its answer says nothing
+   * about whether the build is supported. Throws `AppError`; `404` while
+   * the platform does not serve the endpoint.
+   */
+  // Adopt when contract field lands
+  async uploadAnalyticsEvents(
+    idempotencyKey: string,
+    events: GuardAnalyticsEventUpload[],
+  ): Promise<void> {
+    await request<unknown>(
+      () =>
+        (uploadClient as unknown as AnalyticsUploadClient).POST(
+          "/guard/analytics/events",
+          {
+            params: { header: { "Idempotency-Key": idempotencyKey } },
+            body: { events },
+          },
+        ),
+      false,
+    );
   },
 
   /** Device. Telemetry; the answer carries `serverTime` and a sync hint. */

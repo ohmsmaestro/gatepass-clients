@@ -32,6 +32,7 @@ import {
 } from "@/utils/functions/api-error";
 import { formatTime } from "@/utils/functions/format";
 import { serverNow } from "@/utils/functions/dates";
+import { track } from "@/utils/functions/track";
 
 /** A lock with no end time from the platform; the banner then names no time. */
 interface AccountLock {
@@ -100,6 +101,7 @@ const SignIn = () => {
     async onSubmit(values) {
       setCredentialsError(null);
       setAccountLock(null);
+      track("signin_submitted", { rememberMe: values.rememberMe });
       const credentials = signInSchema.cast(values);
       const [loginResponse, error] = await loginRequest.makeRequest({
         email: credentials.email,
@@ -107,6 +109,10 @@ const SignIn = () => {
         rememberMe: values.rememberMe,
       });
       if (error) {
+        track("signin_failed", {
+          rememberMe: values.rememberMe,
+          code: error.code,
+        });
         showSignInError(error);
         return;
       }
@@ -119,6 +125,10 @@ const SignIn = () => {
           resendAt: loginResponse.resendAt ?? null,
           nextPath,
         };
+        track("signin_second_step_shown", {
+          rememberMe: values.rememberMe,
+          trusted: false,
+        });
         navigate("/sign-in/confirm", { state: confirmDeviceState });
         return;
       }
@@ -127,7 +137,12 @@ const SignIn = () => {
       const hasSession = await login(nextPath ?? undefined);
       if (!hasSession) {
         NotifyError("We couldn’t open your session. Sign in again.");
+        return;
       }
+      track("signin_succeeded", {
+        rememberMe: values.rememberMe,
+        trusted: true,
+      });
     },
   });
 

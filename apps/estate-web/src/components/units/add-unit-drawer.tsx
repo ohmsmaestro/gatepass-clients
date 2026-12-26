@@ -29,6 +29,7 @@ import {
 } from "@/utils/functions/conflict";
 import { joinWithAnd } from "@/utils/functions/people";
 import UnitAttributeFields from "./unit-attribute-fields";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "add-unit-form";
 
@@ -59,9 +60,9 @@ interface AddUnitDrawerProps {
 
 /**
  * `/units?drawer=add`: one house, or a block of flats (one unit per flat;
- * that variant is not designed). A landlord who has already joined can be
- * chosen and gets the new units at once; anyone else is invited after
- * saving. Tenants are always invited by the landlord, so there is no
+ * that variant is not designed and has no landlord field). For a house, a
+ * landlord who has already joined can be chosen and gets the new unit at
+ * once; anyone else is invited after saving. Tenants are always invited by the landlord, so there is no
  * tenant field.
  */
 const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
@@ -146,6 +147,7 @@ const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
         return;
       }
 
+      track("unit_added", { kind: values.kind });
       const firstUnit = createdUnits[0];
       const addedText =
         createdUnits.length === 1 && firstUnit
@@ -202,6 +204,12 @@ const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
   }
 
   const isHouse = formik.values.kind === "HOUSE";
+  // "Save 12 flats": the number typed in "Flats", once it is a whole number.
+  const enteredFlatCount = Number(formik.values.flatCount);
+  const saveFlatsLabel =
+    Number.isInteger(enteredFlatCount) && enteredFlatCount > 0
+      ? `Save ${plural(enteredFlatCount, "flat")}`
+      : "Save flats";
   const isSaving = createUnitsRequest.isLoading || assignUnitsRequest.isLoading;
 
   return (
@@ -235,7 +243,7 @@ const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
             isLoading={isSaving}
             onClick={() => submitWith(false)}
           >
-            {isHouse ? "Save unit" : "Save units"}
+            {isHouse ? "Save unit" : saveFlatsLabel}
           </Button>
         </>
       }
@@ -251,7 +259,12 @@ const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
           isRequired
           variant="row"
           value={formik.values.kind}
-          onChange={(kind) => void formik.setFieldValue("kind", kind)}
+          onChange={(kind) => {
+            void formik.setFieldValue("kind", kind);
+            // A block has no landlord field: nothing chosen for a house
+            // may ride along with the flats.
+            setLandlordId("");
+          }}
           options={UNIT_KIND_OPTIONS}
         />
         <UnitAttributeFields
@@ -313,7 +326,7 @@ const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
               id="add-unit-flat-count"
               type="text"
               inputMode="numeric"
-              label="Number of flats"
+              label="Flats"
               dimension="md"
               isRequired
               autoComplete="off"
@@ -323,21 +336,23 @@ const AddUnitDrawer = ({ isOpen, onClose, onSaved }: AddUnitDrawerProps) => {
             />
           </div>
         )}
-        <Select
-          id="add-unit-landlord"
-          label="Landlord"
-          isOptional
-          helperText="Choose a landlord who has already joined, or invite one now or later. Tenants are always invited by the landlord."
-          value={landlordId}
-          onChange={(event) => setLandlordId(event.target.value)}
-        >
-          <option value="">Invite after saving</option>
-          {joinedLandlords.map((joinedLandlord) => (
-            <option key={joinedLandlord.id} value={joinedLandlord.id}>
-              {joinedLandlord.name}
-            </option>
-          ))}
-        </Select>
+        {isHouse ? (
+          <Select
+            id="add-unit-landlord"
+            label="Landlord"
+            isOptional
+            helperText="Choose a landlord who has already joined, or invite one now or later. Tenants are always invited by the landlord."
+            value={landlordId}
+            onChange={(event) => setLandlordId(event.target.value)}
+          >
+            <option value="">Invite after saving</option>
+            {joinedLandlords.map((joinedLandlord) => (
+              <option key={joinedLandlord.id} value={joinedLandlord.id}>
+                {joinedLandlord.name}
+              </option>
+            ))}
+          </Select>
+        ) : null}
       </form>
     </Drawer>
   );

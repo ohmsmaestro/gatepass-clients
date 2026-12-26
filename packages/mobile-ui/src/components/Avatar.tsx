@@ -24,13 +24,7 @@ interface AvatarProps {
 }
 
 export type AvatarTone =
-  | "lime"
-  | "dark"
-  | "tint"
-  | "amber"
-  | "purple"
-  | "navy"
-  | "pink";
+  "lime" | "dark" | "tint" | "amber" | "purple" | "navy" | "pink";
 
 const COMPACT_EDGE_LENGTH = 40;
 const MINIMUM_EDGE_LENGTH = 36;

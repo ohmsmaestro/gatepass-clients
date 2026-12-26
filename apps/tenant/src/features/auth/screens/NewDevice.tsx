@@ -14,6 +14,7 @@ import {
   useTenantRoute,
 } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
+import { analytics } from "../../../lib/analytics";
 import { CodeEntry } from "../components/CodeEntry";
 import { useSessionEntry } from "../hooks/useSessionEntry";
 
@@ -33,6 +34,7 @@ export function NewDevice() {
         // Starts the session; the root navigator leaves for Home, or for
         // Create PIN when the account has none.
         await enterSession(verifyResult);
+        analytics.track("sign_in_succeeded", { new_device: true });
       }
     },
   });

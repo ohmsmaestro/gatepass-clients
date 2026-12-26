@@ -1,4 +1,4 @@
-import { AppText, Icon, UploadButton, useTheme } from "@gatepass/mobile-ui";
+import { AppText, Icon, useTheme } from "@gatepass/mobile-ui";
 import {
   ActivityIndicator,
   Image,
@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { copy } from "../../../shared/copy/en";
+import { FileUploadZone } from "../../../shared/uploads/FileUploadZone";
 import { uploadFailureMessage } from "../../../shared/uploads/UploadedFileRow";
 import type { FileUploads } from "../../../shared/uploads/useFileUploads";
 
@@ -128,12 +129,12 @@ export function PhotoUploadList({
         </View>
       ) : null}
       {photos.canAddMore ? (
-        <UploadButton
+        <FileUploadZone
+          uploads={photos}
           icon="image"
           title={addTitle}
           detail={addDetail}
           isDisabled={isDisabled}
-          onPress={() => void photos.pickFiles()}
         />
       ) : null}
       {failure ? (

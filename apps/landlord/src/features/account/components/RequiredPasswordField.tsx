@@ -1,4 +1,9 @@
-import { Icon, TextField, useTheme } from "@gatepass/mobile-ui";
+import {
+  type TextInputRef,
+  Icon,
+  TextField,
+  useTheme,
+} from "@gatepass/mobile-ui";
 import { useState } from "react";
 import { Pressable, type TextInputProps } from "react-native";
 
@@ -12,6 +17,8 @@ interface RequiredPasswordFieldProps extends Omit<
   purpose: "current" | "new";
   showPasswordLabel: string;
   hidePasswordLabel: string;
+  /** `field.ref` of the form, so the field is focused when it is invalid. */
+  ref?: TextInputRef;
 }
 
 /**

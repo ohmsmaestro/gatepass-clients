@@ -30,6 +30,7 @@ import {
 import { OVERVIEW_PATH } from "@/utils/functions/setup";
 import { setAnalyticsSession, track } from "@/utils/functions/track";
 import { hasUnsavedChanges } from "@/utils/functions/unsaved-changes";
+import { clearRecentResults } from "@/utils/functions/search";
 
 /**
  * Session states (estate SYSTEM_DESIGN section 3.2): the page boots by
@@ -135,6 +136,7 @@ function useAuthState() {
       );
     }
     clearStoredSession();
+    clearRecentResults();
     setPreferredEstateId(null);
     setSession(null);
     setStatus("signedOut");
@@ -177,6 +179,17 @@ function useAuthState() {
     },
     [],
   );
+
+  /**
+   * Names the estate the console should open in: the estate of an emailed
+   * invite or approval link. Only the id is kept (`gp.estateId`). It takes
+   * effect when the session holds a membership of that estate; otherwise
+   * the first membership is used, as always.
+   */
+  const preferEstate = useCallback((estateId: string) => {
+    localStorage.setItem(ESTATE_ID_STORAGE_KEY, estateId);
+    setPreferredEstateId(estateId);
+  }, []);
 
   /**
    * Re-reads `/auth/me` without ending the session when that fails: used
@@ -350,6 +363,7 @@ function useAuthState() {
     can,
     canAny,
     login,
+    preferEstate,
     refreshSession,
     /** The names of EST-005 for the same calls. */
     refreshMe: refreshSession,

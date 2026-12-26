@@ -7,6 +7,7 @@ import {
   Screen,
   SkeletonBlock,
   SkeletonGroup,
+  useTheme,
 } from "@gatepass/mobile-ui";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
@@ -18,6 +19,7 @@ import { LoadFailedState } from "../../../components/LoadFailedState";
 import { copy } from "../../../copy/en";
 import { useIsOnline } from "../../../lib/connectivity";
 import { toAppError } from "../../../lib/errors";
+import { LicenceList } from "../components/LicenceList";
 import { useLegalDocument } from "../hooks/useLegalDocument";
 import {
   type LegalBlock,
@@ -75,19 +77,25 @@ function LegalBlockView({ block }: { block: LegalBlock }) {
 }
 
 /**
- * The Terms, the Privacy notice or the open-source licences, read inside
- * the app from
- * `GET /auth/legal/{type}`; works before sign-in. Under the title: the
+ * The Terms or the Privacy notice, read inside the app from
+ * `GET /auth/legal/{type}`; works before sign-in. "Licences" is the
+ * open-source list generated from this build's dependencies (TEN-209),
+ * which needs no connection. Under the title: the
  * version and the date it took effect. Offline with nothing read yet:
  * "Connect to read this."
  */
 export function LegalDocument() {
+  const theme = useTheme();
   const navigation = useTenantNavigation();
   const route = useTenantRoute<"LegalDocument">();
   const requestedType = route.params?.type ?? "TERMS";
   const documentType = requestedType;
   const isOnline = useIsOnline();
-  const documentQuery = useLegalDocument(documentType);
+  // "Licences" is the list generated with this build, not a platform document.
+  const isLicenceList = documentType === "LICENCES";
+  const documentQuery = useLegalDocument(
+    isLicenceList ? undefined : documentType,
+  );
   const legalDocument = documentQuery.data;
   const blocks = useMemo(
     () => (legalDocument ? parseLegalMarkdown(legalDocument.bodyMd) : []),
@@ -96,6 +104,26 @@ export function LegalDocument() {
   const isOfflineFailure =
     documentQuery.isError &&
     (!isOnline || toAppError(documentQuery.error).isNetworkError);
+
+  if (isLicenceList) {
+    return (
+      <Screen margin="none" isScrollable={false}>
+        <View
+          style={[
+            styles.licencesHeader,
+            { paddingHorizontal: theme.spacing.screenMargin },
+          ]}
+        >
+          <HeaderBar
+            title={copy.privacy.legal.documents.LICENCES}
+            backAccessibilityLabel={copy.common.back}
+            onBackPress={navigation.goBack}
+          />
+        </View>
+        <LicenceList />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -151,6 +179,7 @@ export function LegalDocument() {
 
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 32 },
+  licencesHeader: { paddingTop: 16 },
   heading: { marginTop: 8 },
   listItem: { flexDirection: "row", gap: 8 },
   marker: { minWidth: 16 },

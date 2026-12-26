@@ -5,7 +5,8 @@ import { writeLog } from "./telemetry";
  * Crash and error reporting (SYSTEM_DESIGN section 21). The app reports
  * through this seam; the reporter behind it is local only until a crash
  * service is chosen ("decision to confirm"), at which point
- * `setCrashReporter` receives its adapter and nothing else changes.
+ * `setCrashReporter` receives its adapter (`crashServiceAdapter.ts` builds
+ * one from a few lines around the vendor's SDK) and nothing else changes.
  *
  * A reporter is given the error's class name and code and where it
  * happened, never its message or stack text from the app's side: messages
@@ -34,7 +35,7 @@ function errorCodeOf(error: unknown): string {
 }
 
 /** The default: one line in the local log, nothing leaves the phone. */
-const localCrashReporter: CrashReporter = {
+export const localCrashReporter: CrashReporter = {
   captureError(error, context) {
     writeLog({
       level: "error",

@@ -30,6 +30,7 @@ import {
   type SignInFormValues,
   signInFormSchema,
 } from "../model/signInForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const NATIONAL_PREFIX_LENGTH = "+234".length;
 
@@ -152,7 +153,7 @@ export function SignInForm({
         setSignInError(error);
       },
     });
-  });
+  }, announceFirstInvalidField);
 
   let passwordMessage: string | undefined;
   let alertMessage: string | undefined;
@@ -201,6 +202,7 @@ export function SignInForm({
               value={field.value}
               onChangeValue={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSubmitting}
               error={
                 fieldState.error && fieldState.isTouched
@@ -234,6 +236,7 @@ export function SignInForm({
               }
             }}
             onBlur={field.onBlur}
+            ref={field.ref}
             editable={!isSubmitting}
             error={passwordMessage}
             returnKeyType="go"

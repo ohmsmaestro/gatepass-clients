@@ -85,7 +85,7 @@ export function useIdleReturnToScanner(isOnShift: boolean): () => void {
   }, []);
   const noteActivity = useCallback(() => {
     restartIdleTimer();
-    // The update rule (ADR-13) also needs to know the phone is in use.
+    // The update rule and the scanner dim (GRD-138) also need to know the phone is in use.
     noteGuardActivity();
   }, [restartIdleTimer]);
 

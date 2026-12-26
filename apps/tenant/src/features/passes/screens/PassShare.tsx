@@ -15,7 +15,9 @@ import {
 } from "@gatepass/mobile-ui";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -277,6 +279,7 @@ function ShareBody({ pass, queuedPass }: ShareBodyProps) {
 
   function preview() {
     // The guest page is the platform's public web page (ADR-08).
+    analytics.track("pass_preview_opened");
     void WebBrowser.openBrowserAsync(pass.publicUrl).catch(() =>
       showToast(copy.passes.share.shareFailed),
     );

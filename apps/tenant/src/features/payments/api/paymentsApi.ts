@@ -37,12 +37,22 @@ export async function fetchBills(apiClient: GatepassApiClient): Promise<Bills> {
   return bills;
 }
 
-/** The checkout (35): plans, service charge, methods and payee: `GET /tenant/rent`. */
+/**
+ * The checkout (35): plans, service charge, methods and payee: `GET
+ * /tenant/rent`. With `amountKobo` (what is about to be paid, before the
+ * method's fee) the platform judges the methods against that amount: a
+ * wallet that does not cover it comes back off with `reasonCode`
+ * `WALLET_INSUFFICIENT`.
+ */
 export async function fetchRentOptions(
   apiClient: GatepassApiClient,
+  amountKobo?: number,
 ): Promise<RentOptions> {
   const { data: rentOptions } = await apiClient.GET("/tenant/rent", {
-    params: { header: tenancyHeader() },
+    params: {
+      header: tenancyHeader(),
+      ...(amountKobo === undefined ? {} : { query: { amountKobo } }),
+    },
   });
   if (!rentOptions) {
     throw new Error("The rent answer was empty.");
@@ -91,12 +101,42 @@ interface PaymentSubmission {
  * `PAYMENT_METHOD_UNAVAILABLE`, `WALLET_INSUFFICIENT` and
  * `STEP_UP_REQUIRED`.
  */
+/** The header the platform answers with its trace id of the request. */
+const TRACE_ID_HEADER = "X-Trace-Id";
+
+/**
+ * The platform's trace id of the latest call about a payment, for the
+ * "Get help" draft (TEN-175): support finds the server trace by it. The
+ * call that started the payment is kept in preference to later reads.
+ * Memory only.
+ */
+const paymentTraceIds = new Map<string, { traceId: string; isOfStart: boolean }>();
+
+function notePaymentTrace(
+  intentId: string,
+  response: Response,
+  isOfStart: boolean,
+): void {
+  const traceId = response.headers.get(TRACE_ID_HEADER);
+  if (
+    traceId !== null &&
+    (isOfStart || paymentTraceIds.get(intentId)?.isOfStart !== true)
+  ) {
+    paymentTraceIds.set(intentId, { traceId, isOfStart });
+  }
+}
+
+/** The trace id to quote to support for a payment, when the phone has one. */
+export function traceIdOfPayment(intentId: string): string | undefined {
+  return paymentTraceIds.get(intentId)?.traceId;
+}
+
 export async function createPayment(
   apiClient: GatepassApiClient,
   request: CreatePaymentRequest,
   { idempotencyKey, stepUpToken }: PaymentSubmission,
 ): Promise<PaymentIntent> {
-  const { data: intent } = await apiClient.POST("/tenant/payments", {
+  const { data: intent, response } = await apiClient.POST("/tenant/payments", {
     params: {
       header: {
         ...tenancyHeader(),
@@ -109,6 +149,7 @@ export async function createPayment(
   if (!intent) {
     throw new Error("The payment answer was empty.");
   }
+  notePaymentTrace(intent.id, response, true);
   return intent;
 }
 
@@ -123,7 +164,7 @@ export async function createPowerPurchase(
   request: CreatePowerPurchaseRequest,
   { idempotencyKey, stepUpToken }: PaymentSubmission,
 ): Promise<PowerPurchaseStarted> {
-  const { data: started } = await apiClient.POST("/tenant/power/purchases", {
+  const { data: started, response } = await apiClient.POST("/tenant/power/purchases", {
     params: {
       header: {
         ...tenancyHeader(),
@@ -136,6 +177,7 @@ export async function createPowerPurchase(
   if (!started) {
     throw new Error("The purchase answer was empty.");
   }
+  notePaymentTrace(started.intent.id, response, true);
   return started;
 }
 
@@ -144,12 +186,14 @@ export async function fetchPayment(
   apiClient: GatepassApiClient,
   intentId: string,
 ): Promise<PaymentIntent> {
-  const { data: intent } = await apiClient.GET("/tenant/payments/{id}", {
-    params: { header: tenancyHeader(), path: { id: intentId } },
-  });
+  const { data: intent, response } = await apiClient.GET(
+    "/tenant/payments/{id}",
+    { params: { header: tenancyHeader(), path: { id: intentId } } },
+  );
   if (!intent) {
     throw new Error("The payment answer was empty.");
   }
+  notePaymentTrace(intent.id, response, false);
   return intent;
 }
 

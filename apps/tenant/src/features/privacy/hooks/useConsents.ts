@@ -1,5 +1,6 @@
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import {
   type Consent,
@@ -60,7 +61,11 @@ export function useSaveConsent() {
         );
       }
     },
-    onSuccess(consents) {
+    onSuccess(consents, { consentType, isGranted }) {
+      analytics.track("consent_changed", {
+        type: consentType,
+        granted: isGranted,
+      });
       queryClient.setQueryData(queryKeys.consents(), consents);
     },
   });

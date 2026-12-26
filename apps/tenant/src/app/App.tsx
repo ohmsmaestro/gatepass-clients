@@ -27,6 +27,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
   SafeAreaProvider,
   useSafeAreaInsets,
@@ -40,6 +41,7 @@ import { AppLock, SplashArt } from "../features/auth";
 import { shouldPersistQueryKey } from "../data/keys";
 import { initializeAnalytics, trackScreenView } from "../lib/analytics";
 import { RUNNING_APP_VERSION } from "../lib/appVersion";
+import { noteCrashRoute } from "../lib/crashReport";
 import { useConnectivityWiring, useIsOnline } from "../lib/connectivity";
 import { noteServerDate, restoreServerClockOffset } from "../lib/serverClock";
 import { tenantRouteRegistry } from "../navigation/route-registry";
@@ -74,37 +76,40 @@ export function TenantApp() {
   }
 
   return (
-    <SafeAreaProvider>
-      <ThemeProvider scheme="light">
-        {/* "Something went wrong" / "Restart" mounts everything below again. */}
-        <RootErrorBoundary>
-          <ApiProvider
-            baseUrl={environment.apiUrl}
-            clientName={CLIENT_NAME}
-            refreshAccessToken={refreshAccessToken}
-            getAdditionalHeaders={requestHeaders}
-            onServerDate={noteServerDate}
-          >
-            <SessionFoundation />
-            <DesignRouteProvider registry={tenantRouteRegistry}>
-              {/* 04 · Unlock is drawn above the navigator, so the screen
+    // The root of every gesture (TEN-101): swipe-back, sheets, the QR pan.
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <ThemeProvider scheme="light">
+          {/* "Something went wrong" / "Restart" mounts everything below again. */}
+          <RootErrorBoundary>
+            <ApiProvider
+              baseUrl={environment.apiUrl}
+              clientName={CLIENT_NAME}
+              refreshAccessToken={refreshAccessToken}
+              getAdditionalHeaders={requestHeaders}
+              onServerDate={noteServerDate}
+            >
+              <SessionFoundation />
+              <DesignRouteProvider registry={tenantRouteRegistry}>
+                {/* 04 · Unlock is drawn above the navigator, so the screen
                 underneath is kept while the app is locked. */}
-              <AppLockGate
-                renderLockScreen={() => <AppLock />}
-                renderPrivacyCover={() => <SplashArt />}
-              >
-                <ToastProvider>
-                  <AppToastBridge />
-                  <ThemedNavigation />
-                  {/* The one PIN sheet: any hook asks for it (lib/stepUp.ts). */}
-                  <StepUpPinSheet />
-                </ToastProvider>
-              </AppLockGate>
-            </DesignRouteProvider>
-          </ApiProvider>
-        </RootErrorBoundary>
-      </ThemeProvider>
-    </SafeAreaProvider>
+                <AppLockGate
+                  renderLockScreen={() => <AppLock />}
+                  renderPrivacyCover={() => <SplashArt />}
+                >
+                  <ToastProvider>
+                    <AppToastBridge />
+                    <ThemedNavigation />
+                    {/* The one PIN sheet: any hook asks for it (lib/stepUp.ts). */}
+                    <StepUpPinSheet />
+                  </ToastProvider>
+                </AppLockGate>
+              </DesignRouteProvider>
+            </ApiProvider>
+          </RootErrorBoundary>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -193,9 +198,11 @@ function ThemedNavigation() {
   );
 }
 
-/** A screen view per route change (route name only, no parameters). */
+/** A screen view per route change (route name only, no parameters); the crash context follows. */
 function reportCurrentRoute(): void {
-  trackScreenView(navigationRef.getCurrentRoute()?.name);
+  const routeName = navigationRef.getCurrentRoute()?.name;
+  trackScreenView(routeName);
+  noteCrashRoute(routeName);
 }
 
 /** Development only: opens the list of every route from any screen. */
@@ -222,5 +229,6 @@ function DesignRoutesButton() {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   routesButton: { position: "absolute", alignSelf: "center" },
 });

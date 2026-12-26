@@ -1,6 +1,7 @@
 import { AppError } from "@gatepass/api-client";
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { afterHouseholdChanged } from "../../../data/invalidate";
 import { queryKeys } from "../../../data/keys";
 import {
@@ -42,7 +43,11 @@ export function useInviteHouseholdMember() {
       request: InviteHouseholdMemberRequest;
       idempotencyKey: string;
     }) => inviteHouseholdMember(apiClient, request, idempotencyKey),
-    onSuccess(inviteAnswer) {
+    onSuccess(inviteAnswer, { request }) {
+      analytics.track("household_member_invited", {
+        permissions: [...request.permissions].sort().join("+"),
+        relationship: request.relationship,
+      });
       queryClient.setQueryData<HouseholdMember[]>(
         householdKey(),
         (cachedMembers) =>
@@ -135,6 +140,7 @@ export function useUpdateHouseholdMember() {
       refreshHousehold(queryClient);
     },
     onSuccess(savedMember, _variables, context) {
+      analytics.track("household_member_changed", { change: "permissions" });
       queryClient.setQueryData<HouseholdMember[]>(
         context.membersKey,
         (cachedMembers) =>
@@ -156,6 +162,7 @@ export function useRemoveHouseholdMember() {
   return useMutation({
     mutationFn: (memberId: string) => removeHouseholdMember(apiClient, memberId),
     onSuccess(_unused, memberId) {
+      analytics.track("household_member_changed", { change: "removed" });
       queryClient.setQueryData<HouseholdMember[]>(
         householdKey(),
         (cachedMembers) =>

@@ -1,6 +1,7 @@
 import { formatMeterNumber } from "@gatepass/core";
 import { AppText, HeroCard, Icon, StatusPill, useTheme } from "@gatepass/mobile-ui";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import type { Meter } from "../api/powerApi";
 import { discoName } from "../model/power";

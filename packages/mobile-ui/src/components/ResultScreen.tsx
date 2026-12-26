@@ -49,11 +49,18 @@ interface ResultScreenProps {
 }
 
 const BADGE_ICON_RATIO = 0.42;
+/** The heading, the body, the summary card and any other content. */
+const STAGGERED_BLOCK_COUNT = 4;
+/** How far a block rises while it fades in. */
+const FADE_UP_DISTANCE = 12;
+const FADE_UP_DURATION_MILLISECONDS = 320;
 
 /**
  * Full-screen result template the design repeats after every completed
  * flow: concentric circles, icon circle that pops in, 28 pt heading, body,
- * summary card, primary button and an optional text button.
+ * summary card, primary button and an optional text button. The heading,
+ * the body and the summary fade up one after the other behind the badge.
+ * With reduced motion on, everything is simply there.
  */
 export function ResultScreen({
   scheme = "success",
@@ -90,6 +97,9 @@ function ResultContent({
               : theme.colors.status[tone].solid,
         };
   const badgeScale = useRef(new Animated.Value(0.6)).current;
+  const blockEntrances = useRef(
+    Array.from({ length: STAGGERED_BLOCK_COUNT }, () => new Animated.Value(0)),
+  ).current;
 
   useEffect(() => {
     let isCancelled = false;
@@ -100,22 +110,61 @@ function ResultContent({
         }
         if (isReduceMotionEnabled) {
           badgeScale.setValue(1);
+          for (const blockEntrance of blockEntrances) {
+            blockEntrance.setValue(1);
+          }
           return;
         }
         const [controlX1, controlY1, controlX2, controlY2] =
           theme.motion.easing;
+        const easing = Easing.bezier(
+          controlX1,
+          controlY1,
+          controlX2,
+          controlY2,
+        );
         Animated.timing(badgeScale, {
           toValue: 1,
           duration: theme.motion.resultPopDurationMilliseconds,
-          easing: Easing.bezier(controlX1, controlY1, controlX2, controlY2),
+          easing,
           useNativeDriver: true,
         }).start();
+        Animated.stagger(
+          theme.motion.staggerStepMilliseconds,
+          blockEntrances.map((blockEntrance) =>
+            Animated.timing(blockEntrance, {
+              toValue: 1,
+              duration: FADE_UP_DURATION_MILLISECONDS,
+              easing,
+              useNativeDriver: true,
+            }),
+          ),
+        ).start();
       },
     );
     return () => {
       isCancelled = true;
     };
-  }, [badgeScale, theme.motion]);
+  }, [badgeScale, blockEntrances, theme.motion]);
+
+  /** Opacity and rise of the block at `blockPosition` (0 is the heading). */
+  function fadeUpStyle(blockPosition: number) {
+    const blockEntrance = blockEntrances[blockPosition];
+    if (blockEntrance === undefined) {
+      return null;
+    }
+    return {
+      opacity: blockEntrance,
+      transform: [
+        {
+          translateY: blockEntrance.interpolate({
+            inputRange: [0, 1],
+            outputRange: [FADE_UP_DISTANCE, 0],
+          }),
+        },
+      ],
+    };
+  }
 
   return (
     <View style={styles.content}>
@@ -144,22 +193,30 @@ function ResultContent({
           />
         </Animated.View>
       </View>
-      <AppText variant="flowHeading" align="center">
-        {heading}
-      </AppText>
-      {body ? (
-        <AppText tone="secondary" align="center">
-          {body}
+      <Animated.View style={fadeUpStyle(0)}>
+        <AppText variant="flowHeading" align="center">
+          {heading}
         </AppText>
+      </Animated.View>
+      {body ? (
+        <Animated.View style={fadeUpStyle(1)}>
+          <AppText tone="secondary" align="center">
+            {body}
+          </AppText>
+        </Animated.View>
       ) : null}
       {summaryRows && summaryRows.length > 0 ? (
-        <View style={styles.summary}>
+        <Animated.View style={[styles.summary, fadeUpStyle(2)]}>
           <ThemeProvider scheme="light">
             <KeyValueCard rows={summaryRows} />
           </ThemeProvider>
-        </View>
+        </Animated.View>
       ) : null}
-      {children ? <View style={styles.summary}>{children}</View> : null}
+      {children ? (
+        <Animated.View style={[styles.summary, fadeUpStyle(3)]}>
+          {children}
+        </Animated.View>
+      ) : null}
     </View>
   );
 }

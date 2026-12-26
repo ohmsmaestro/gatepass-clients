@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useEmergencyTitle } from "@/components/hooks/use-emergency-title";
+import { useEmergencyTone } from "@/components/hooks/use-emergency-tone";
 import GlobalSearch from "@/components/shell/global-search";
 import NotificationsPanel from "@/components/shell/notifications-panel";
 import SessionExpiredDialog from "@/components/shell/session-expired-dialog";
@@ -15,7 +16,8 @@ import OfflineBanner from "./offline-banner";
 import Sidebar from "./sidebar";
 
 /**
- * Signed-in shell: 240 px sidebar, 52 px top bar and the scrolling
+ * Signed-in shell: 240 px sidebar (a 56 px icon rail between 1024 and
+ * 1279 px), 52 px top bar and the scrolling
  * content area (22 px top, 28 px sides, 40 px bottom). The shell is one
  * viewport high; only the content scrolls. "Skip to content" is the first
  * thing Tab reaches; the offline strip sits under the top bar; below
@@ -32,7 +34,8 @@ const Root = () => {
 
   const mainReference = useRef<HTMLElement>(null);
 
-  useEmergencyTitle();
+  const isEmergencyUnseen = useEmergencyTitle();
+  useEmergencyTone(isEmergencyUnseen);
 
   // `page_viewed` on every route change and overlay change (`?panel=`,
   // `?modal=`, `?drawer=`); only the overlay's name is sent, never an id.

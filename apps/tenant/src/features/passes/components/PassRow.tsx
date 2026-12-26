@@ -12,6 +12,7 @@ import {
   type Pass,
   type PassStatusChip,
   avatarToneForPassType,
+  isPausedByEstate,
   passDisplayName,
   passGateCode,
   passMetaLine,
@@ -39,7 +40,11 @@ export function PassRow({
   const theme = useTheme();
   const displayName = passDisplayName(pass);
   const metaLine = passMetaLine(pass, now);
-  const statusChip = givenStatusChip ?? passStatusChip(pass);
+  const statusChip =
+    givenStatusChip ??
+    (isPausedByEstate(pass)
+      ? { label: copy.passes.status.pausedByEstate, tone: "deny" as const }
+      : passStatusChip(pass));
   const gateCode = passGateCode(pass);
   return (
     <ListRow

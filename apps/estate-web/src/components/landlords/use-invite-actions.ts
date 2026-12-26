@@ -7,11 +7,13 @@ import {
   inviteResendErrorMessage,
   inviteResentMessage,
 } from "@/utils/functions/people";
+import { track } from "@/utils/functions/track";
 
 /** Copies an invite link; the toast says whether it worked. */
 export async function copyInviteLink(inviteUrl: string) {
   try {
     await navigator.clipboard.writeText(inviteUrl);
+    track("invite_link_copied");
     NotifySuccess("Link copied");
   } catch {
     NotifyError("We couldn’t copy the link. Copy it from the invite message.");
@@ -37,6 +39,7 @@ export function useResendInvite(onResent: (invite: LandlordInvite) => void) {
       NotifyError(inviteResendErrorMessage(error));
       return;
     }
+    track("landlord_invite_resent");
     NotifySuccess(inviteResentMessage(invite.expiresAt));
     onResent(invite);
   }

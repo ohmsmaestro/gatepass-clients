@@ -8,7 +8,8 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { coreColors, onDarkColors, textColors } from "@gatepass/tokens";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import { type Home, rentPeriodProgress } from "../model/homeView";
 

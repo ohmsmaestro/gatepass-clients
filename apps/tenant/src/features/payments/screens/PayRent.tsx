@@ -22,6 +22,7 @@ import {
 } from "@gatepass/mobile-ui";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -76,6 +77,13 @@ export function PayRent() {
     isEnabled: canPay && requestedChargeIds !== undefined,
   });
   const rentOptions = rentOptionsQuery.data;
+  const hasRentOptions = rentOptions !== undefined;
+  const requestedBillCount = requestedChargeIds?.length;
+  useEffect(() => {
+    if (hasRentOptions) {
+      analytics.track("checkout_viewed", { bill_count: requestedBillCount });
+    }
+  }, [hasRentOptions, requestedBillCount]);
   const isWaitingForBills =
     requestedChargeIds !== undefined && billsQuery.data === undefined;
 
@@ -272,9 +280,19 @@ function Checkout({
     (totalKobo, line) => totalKobo + line.amountKobo,
     0,
   );
+  // The ways to pay, judged by the platform against what this checkout
+  // adds up to (rent with or without the service charge, or other bills).
+  // Until that answer is in, the plain one is used with the balance check.
+  const judgedOptionsQuery = useRentOptions({
+    amountKobo: subtotalKobo,
+    isEnabled: subtotalKobo > 0,
+  });
+  const judgedOptions = judgedOptionsQuery.data ?? undefined;
   const methodCards = methodCardsOf({
-    methods: rentOptions.methods,
-    walletBalanceKobo: rentOptions.walletBalanceKobo,
+    methods: judgedOptions?.methods ?? rentOptions.methods,
+    walletBalanceKobo:
+      judgedOptions?.walletBalanceKobo ?? rentOptions.walletBalanceKobo,
+    isJudgedForSubtotal: judgedOptions !== undefined,
     subtotalKobo,
     lastUsedMethod,
     refusedMethods,

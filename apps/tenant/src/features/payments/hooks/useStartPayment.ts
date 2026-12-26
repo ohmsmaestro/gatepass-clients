@@ -2,6 +2,11 @@ import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../../../data/keys";
 import {
+  amountBandOf,
+  analytics,
+  analyticsMethodOf,
+} from "../../../lib/analytics";
+import {
   type PaymentMethod,
   useMoneyStateStore,
 } from "../../../state/moneyState";
@@ -90,6 +95,21 @@ export function useStartPayment() {
         ...(input.power === undefined ? {} : { power: input.power }),
       });
       const isPower = input.power !== undefined;
+      if (isPower) {
+        analytics.track("power_purchase_started", {
+          amount_band: amountBandOf(intent.totalKobo),
+          method: analyticsMethodOf(input.method),
+        });
+      } else {
+        analytics.track("payment_started", {
+          method: analyticsMethodOf(input.method),
+          amount_band: amountBandOf(intent.totalKobo),
+          bill_count: input.chargeIds?.length,
+          includes_service_charge: intent.charges?.some(
+            (charge) => charge.kind === "SERVICE_CHARGE",
+          ),
+        });
+      }
       if (
         // A wallet payment settles in the same call: nothing to resume.
         input.method !== "WALLET" &&

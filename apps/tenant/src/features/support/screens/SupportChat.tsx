@@ -10,7 +10,14 @@ import {
 } from "@gatepass/mobile-ui";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -18,6 +25,7 @@ import {
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { copy } from "../../../copy/en";
 import { watchSupportConversation } from "../../../data/realtime";
+import { analytics } from "../../../lib/analytics";
 import { useIsOnline } from "../../../lib/connectivity";
 import {
   type PhotoSource,
@@ -45,6 +53,9 @@ import {
  * could not be sent stays as "Not sent. Tap to retry" and goes again with
  * the same `Idempotency-Key`.
  */
+/** Within this distance of the end, the thread counts as "at the bottom". */
+const NEAR_BOTTOM_DISTANCE = 80;
+
 export function SupportChat() {
   const navigation = useTenantNavigation();
   const route = useTenantRoute<"SupportChat">();
@@ -73,12 +84,33 @@ export function SupportChat() {
     return watchSupportConversation(conversationId);
   }, [conversationId, isFocused]);
 
-  // A new message, sent or received, brings the end of the thread into view.
+  // The thread follows new messages only while its end is on screen: a
+  // reply that arrives while the user reads further up leaves the scroll
+  // position alone (TEN-211). A message the user sends always shows.
+  const isNearBottom = useRef(true);
+  const outgoingCount = outgoingMessages.length;
+  const previousOutgoingCount = useRef(outgoingCount);
+
+  function noteScrollPosition(
+    scrollEvent: NativeSyntheticEvent<NativeScrollEvent>,
+  ) {
+    const { contentOffset, contentSize, layoutMeasurement } =
+      scrollEvent.nativeEvent;
+    isNearBottom.current =
+      contentSize.height - contentOffset.y - layoutMeasurement.height <
+      NEAR_BOTTOM_DISTANCE;
+  }
+
   useEffect(() => {
-    if (rowCount > 0) {
+    const hasSentMessage = outgoingCount > previousOutgoingCount.current;
+    previousOutgoingCount.current = outgoingCount;
+    if (hasSentMessage) {
+      isNearBottom.current = true;
+    }
+    if (rowCount > 0 && isNearBottom.current) {
       listReference.current?.scrollToEnd({ animated: true });
     }
-  }, [rowCount]);
+  }, [rowCount, outgoingCount]);
 
   function sendMessage() {
     const body = text.trim();
@@ -86,6 +118,7 @@ export function SupportChat() {
       return;
     }
     send(body, photo);
+    analytics.track("support_message_sent", { has_attachment: photo !== null });
     setText("");
     setPhoto(null);
   }
@@ -229,9 +262,13 @@ export function SupportChat() {
           data={rows}
           keyExtractor={(row) => row.key}
           renderItem={({ item: row }) => renderRow(row)}
-          onContentSizeChange={() =>
-            listReference.current?.scrollToEnd({ animated: false })
-          }
+          onScroll={noteScrollPosition}
+          scrollEventThrottle={100}
+          onContentSizeChange={() => {
+            if (isNearBottom.current) {
+              listReference.current?.scrollToEnd({ animated: false });
+            }
+          }}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.thread,

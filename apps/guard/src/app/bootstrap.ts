@@ -5,16 +5,20 @@ import {
   setFailedCallListener,
   setGuardSessionEndedListener,
   setGuardToken,
+  setGuardTokenRenewer,
 } from "../data/api/guardApi";
 import { openGateDatabaseWithKey } from "../data/db/gateDatabaseHandle";
+import { GateMigrationError } from "../data/db/migrationError";
 import { metaRepository } from "../data/repositories/metaRepository";
 import { sessionRepository } from "../data/repositories/sessionRepository";
 import { isClockInDoubt, restoreClock } from "../services/clock/trustedClock";
 import { deviceKeyStore } from "../services/crypto/deviceKeys";
+import { restoreVerdictHaptics } from "../services/display/verdictHaptics";
 import { wipeRevokedDevice } from "../services/enrolment/wipeDevice";
 import {
   clearGuardSessionLocally,
   ensureGuardToken,
+  renewExpiredGuardToken,
 } from "../services/session/guardSession";
 import { refreshLockout } from "../services/session/lockoutService";
 import { startGateEngine } from "../services/engine/gateEngine";
@@ -24,6 +28,7 @@ import {
   reportError,
 } from "../services/telemetry/crashReporter";
 import { logFailedCall } from "../services/telemetry/telemetry";
+import { rollBackUpdateAfterFailedMigration } from "../services/updates/migrationRollback";
 import { useAppUpdateStore } from "../state/appUpdateStore";
 import { useDeviceStore } from "../state/deviceStore";
 import { useGuardSessionStore } from "../state/guardSessionStore";
@@ -33,7 +38,8 @@ import { useGuardSessionStore } from "../state/guardSessionStore";
  * The app state (`appState.ts`) is derived from the stores afterwards.
  *
  * Rejects when an enrolled phone cannot open its database; the app then
- * shows an error instead of a half-opened gate. The gate engine (sync,
+ * shows an error instead of a half-opened gate. A migration that fails on
+ * a downloaded update rolls the update back instead (`migrationRollback`). The gate engine (sync,
  * realtime with its push fallback, visit timers, battery watch) starts
  * here; the native foreground service joins it once it exists (GRD-122).
  */
@@ -55,6 +61,8 @@ export async function bootstrap(): Promise<void> {
   setGuardSessionEndedListener(() => {
     void clearGuardSessionLocally();
   });
+  // An expired guard token is renewed, not treated as a sign-out (GRD-116).
+  setGuardTokenRenewer(renewExpiredGuardToken);
   setGuardTokenProvider(ensureGuardToken);
 
   const deviceSecrets = await deviceKeyStore.readDeviceSecrets();
@@ -70,6 +78,14 @@ export async function bootstrap(): Promise<void> {
     // A database that cannot be opened or migrated: reported, then the
     // error screen (guard ARCHITECTURE section 7).
     reportError(thrownValue, "bootstrap");
+    if (
+      thrownValue instanceof GateMigrationError &&
+      (await rollBackUpdateAfterFailedMigration(thrownValue))
+    ) {
+      // The update that brought the failing migration is being rolled back
+      // (GRD-187): nothing is drawn while the older bundle is relaunched.
+      return new Promise<void>(() => undefined);
+    }
     throw thrownValue;
   }
   restoreClock({
@@ -78,6 +94,7 @@ export async function bootstrap(): Promise<void> {
     lastWallMilliseconds: metaRepository.get("last_wall_ms"),
   });
   await refreshLockout();
+  restoreVerdictHaptics();
 
   const session = sessionRepository.current();
   if (session !== null) {

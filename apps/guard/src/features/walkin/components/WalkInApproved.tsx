@@ -6,11 +6,11 @@ import {
   PillAction,
   VerdictButton,
   VerdictHero,
-  VerdictScreen,
   VisitorCard,
   verdictBackground,
   verdictStyles,
 } from "../../../ui/verdict/VerdictLayout";
+import { VerdictScreen } from "../../verdict/components/VerdictScreen";
 
 interface WalkInApprovedProps {
   approverFirstName: string;

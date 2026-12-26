@@ -1,7 +1,14 @@
 // 01 · Splash (Splash.dc.html)
-import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
+import {
+  useApiClient,
+  useAppLockStore,
+  useSessionStore,
+} from "@gatepass/mobile-shell";
 import { useEffect, useRef } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
+import { useConnectivityStore } from "../../../lib/connectivity";
 import { bootstrap } from "../../../app/bootstrap";
 import { tenantNeedsOnboarding } from "../../../app/onboardingProgress";
 import { copy } from "../../../copy/en";
@@ -28,6 +35,12 @@ export function Splash() {
       return;
     }
     hasStarted.current = true;
+    analytics.track("app_opened", {
+      cold: true,
+      // A stored session opens behind the lock screen (04).
+      locked: useAppLockStore.getState().status === "locked",
+      offline: !useConnectivityStore.getState().isOnline,
+    });
     const continueRequested = new Promise<void>((resolve) => {
       continueNow.current = resolve;
     });

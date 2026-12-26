@@ -3,8 +3,11 @@ import {
   BellIcon,
   MagnifyingGlassIcon,
   QuestionMarkCircleIcon,
+  SpeakerWaveIcon,
+  SpeakerXMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useNavigate } from "react-router-dom";
+import { useAlertToneMute } from "@/components/hooks/use-emergency-tone";
 import { useOverlay } from "@/components/hooks/use-overlay";
 import IconButton from "@/components/ui/icon-button";
 import LiveCountsContext from "@/context/live-counts-context";
@@ -20,12 +23,15 @@ const IS_APPLE_PLATFORM =
 
 /**
  * Top bar, 52 px: breadcrumb on the left; search trigger, Help and the
- * notifications bell on the right.
+ * notifications bell on the right. While an emergency alert is open a
+ * mute control for its tone sits before Help.
  */
 const Header = ({ onOpenMobileNavigation }: HeaderProps) => {
   const navigate = useNavigate();
   const panel = useOverlay("panel");
-  const { unreadNotifications } = LiveCountsContext.useContainer();
+  const { unreadNotifications, activeEmergency } =
+    LiveCountsContext.useContainer();
+  const alertTone = useAlertToneMute();
 
   const notificationsLabel =
     unreadNotifications > 0
@@ -67,6 +73,33 @@ const Header = ({ onOpenMobileNavigation }: HeaderProps) => {
             aria-hidden="true"
           />
         </IconButton>
+        {activeEmergency ? (
+          // not designed: the mute control of the emergency alert tone
+          // (EST-017). It shows only while an emergency alert is open.
+          <IconButton
+            aria-label={
+              alertTone.isMuted
+                ? // Proposed copy
+                  "Turn the alert sound on"
+                : // Proposed copy
+                  "Mute the alert sound"
+            }
+            aria-pressed={alertTone.isMuted}
+            onClick={() => alertTone.setIsMuted(!alertTone.isMuted)}
+          >
+            {alertTone.isMuted ? (
+              <SpeakerXMarkIcon
+                className="h-[18px] w-[18px]"
+                aria-hidden="true"
+              />
+            ) : (
+              <SpeakerWaveIcon
+                className="h-[18px] w-[18px]"
+                aria-hidden="true"
+              />
+            )}
+          </IconButton>
+        ) : null}
         <IconButton aria-label="Help" onClick={() => navigate("/help")}>
           <QuestionMarkCircleIcon
             className="h-[18px] w-[18px]"

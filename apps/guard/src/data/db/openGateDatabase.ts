@@ -9,6 +9,7 @@ import type {
   SqlRow,
   SqlValue,
 } from "./database";
+import { GateMigrationError } from "./migrationError";
 
 const DATABASE_FILE_NAME = "gate.db";
 
@@ -34,6 +35,18 @@ async function applyMigrations(
   }
   // All pending migrations commit together, or none does: a half-migrated
   // database is never opened.
+  try {
+    await runMigrations(connection, pendingMigrations, currentVersion);
+  } catch (thrownValue) {
+    throw new GateMigrationError(currentVersion, thrownValue);
+  }
+}
+
+async function runMigrations(
+  connection: DB,
+  pendingMigrations: readonly DatabaseMigration[],
+  currentVersion: number,
+): Promise<void> {
   await connection.transaction(async (nativeTransaction) => {
     const transaction: DatabaseTransaction = {
       async execute(statement, parameters) {

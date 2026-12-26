@@ -11,10 +11,10 @@ import {
   NoteStrip,
   VerdictButton,
   VerdictHero,
-  VerdictScreen,
   VisitorCard,
   verdictStyles,
 } from "../../../ui/verdict/VerdictLayout";
+import { VerdictScreen } from "../components/VerdictScreen";
 import { StaleStrip } from "../components/StaleStrip";
 import { WatchlistWarnActions } from "../components/WatchlistWarnActions";
 import { useGateCapture } from "../hooks/useGateCapture";

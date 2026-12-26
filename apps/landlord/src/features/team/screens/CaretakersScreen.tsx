@@ -57,6 +57,7 @@ import {
   listedCaretakers,
   propertyNamesOf,
 } from "../model/caretakers";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 /**
  * The landlord's caretakers and the form that invites another one for
@@ -173,7 +174,7 @@ export function CaretakersScreen() {
         }
       },
     });
-  });
+  }, announceFirstInvalidField);
 
   const header = (
     <HeaderBar
@@ -303,6 +304,7 @@ export function CaretakersScreen() {
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   autoCapitalize="words"
                   autoComplete="off"
@@ -322,6 +324,7 @@ export function CaretakersScreen() {
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   autoCapitalize="words"
                   autoComplete="off"
@@ -341,6 +344,7 @@ export function CaretakersScreen() {
               value={field.value}
               onChangeValue={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSending}
               helperText={copy.s138.phoneHint}
               error={errors.phone?.message}

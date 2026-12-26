@@ -55,6 +55,32 @@ export const GATE_WEEKDAYS = [
   { isoDay: 7, label: "Sun" },
 ];
 
+/** Longest name of a shift pattern ("Day", "Night", "Early morning"). */
+const SHIFT_NAME_MAX_LENGTH = 30;
+
+/**
+ * not designed: one row of the gate editor's "Shifts" list (EST-116). A
+ * shift that ends at or before its start runs into the next morning
+ * ("Night" 7 pm – 7 am), so only equal times are refused.
+ */
+const gateShiftSchema = yup.object({
+  name: yup
+    .string()
+    .trim()
+    // Proposed copy
+    .required("Enter a name for the shift")
+    // Proposed copy
+    .max(SHIFT_NAME_MAX_LENGTH, "Keep the shift name to 30 characters"),
+  // Proposed copy
+  startsAt: yup.string().required("Choose when the shift starts"),
+  endsAt: yup
+    .string()
+    // Proposed copy
+    .required("Choose when the shift ends")
+    // Proposed copy
+    .notOneOf([yup.ref("startsAt")], "End time must differ from start time"),
+});
+
 /** not designed: the gate editor of 199 · Settings — Estate & gates (estate PRD 6.13). */
 export const gateSchema = yup.object({
   name: yup
@@ -95,6 +121,20 @@ export const gateSchema = yup.object({
       is: "SET_HOURS",
       then: (daysRule) => daysRule.min(1, "Choose at least one day"),
     }),
+  shifts: yup
+    .array()
+    .of(gateShiftSchema)
+    .test(
+      "unique-shift-names",
+      // Proposed copy
+      "Give each shift its own name",
+      (shifts) => {
+        const shiftNames = (shifts ?? []).map((shift) =>
+          (shift.name ?? "").trim().toLowerCase(),
+        );
+        return new Set(shiftNames).size === shiftNames.length;
+      },
+    ),
 });
 
 export const ACCOUNT_NUMBER_LENGTH = 10;

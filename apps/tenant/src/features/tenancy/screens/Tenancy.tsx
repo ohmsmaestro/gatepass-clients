@@ -20,8 +20,10 @@ import {
   useTheme,
   useToast,
 } from "@gatepass/mobile-ui";
-import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { StaleDataBanner } from "../../../components/StaleDataBanner";
@@ -156,6 +158,9 @@ function TenancyBody({ tenancy }: { tenancy: TenancyRecord }) {
   const tenantContext = useTenantContext();
   const signAgreement = useSignAgreement();
   const [section, setSection] = useState<Section>("details");
+  useEffect(() => {
+    analytics.track("tenancy_viewed", { tab: section });
+  }, [section]);
   const [isContactSheetOpen, setContactSheetOpen] = useState(false);
   const [signError, setSignError] = useState<string | null>(null);
 

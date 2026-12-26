@@ -14,7 +14,6 @@ import {
   SegmentedControl,
   SkeletonBlock,
   SkeletonGroup,
-  UploadButton,
   useToast,
 } from "@gatepass/mobile-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -39,6 +38,7 @@ import {
   useWritesDisabledOffline,
 } from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
+import { FileUploadZone } from "../../../shared/uploads/FileUploadZone";
 import {
   UploadedFileRow,
   uploadFailureMessage,
@@ -76,6 +76,7 @@ import {
   waitingRecordFromPayment,
   waitingRecordFromSnapshot,
 } from "../model/recordPaymentForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const PROOF_KINDS = ["image", "pdf"] as const;
 
@@ -397,7 +398,7 @@ function RecordPaymentForm({
     if (offAppPayment !== null) {
       send(offAppPayment, charge.balanceKobo, false);
     }
-  });
+  }, announceFirstInvalidField);
 
   return (
     <RecordPaymentFrame
@@ -506,12 +507,12 @@ function RecordPaymentForm({
                   }}
                 />
               ) : (
-                <UploadButton
+                <FileUploadZone
+                  uploads={proof}
                   icon="image"
                   title={copy.s130.proofPrompt}
                   detail={copy.uploads.acceptedTypesAndSize}
                   isDisabled={isSubmitting}
-                  onPress={() => void proof.pickFiles()}
                 />
               )}
               {proof.pickFailure ? (

@@ -11,6 +11,7 @@ import {
 import { useCallback } from "react";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import { copy } from "../copy/en";
+import { analytics, currentAnalyticsRoute } from "./analytics";
 import { APP_UPDATE_REQUIRED_CODE, useAppVersionStore } from "./appVersion";
 import { showAppToast } from "./appToast";
 import { generalErrorMessage, toAppError } from "./errors";
@@ -178,6 +179,10 @@ export async function reportUnhandledError(
       appError.code === "SERVICE_UNAVAILABLE" ||
       appError.status === 502 ||
       appError.status === 503);
+  analytics.track("error_shown", {
+    code: appError.code,
+    route: currentAnalyticsRoute(),
+  });
   showAppToast(
     globalErrorMessage(appError),
     canRetry

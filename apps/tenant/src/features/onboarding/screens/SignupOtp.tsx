@@ -12,6 +12,7 @@ import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
+import { analytics } from "../../../lib/analytics";
 import { useSignupFlowStore } from "../../../state/signupFlow";
 import { CodeEntry } from "../../auth";
 
@@ -26,6 +27,7 @@ export function SignupOtp() {
       if (isSignupTokenResult(verifyResult)) {
         // The token stays in memory; it is never put in route parameters.
         useSignupFlowStore.getState().setSignupToken(verifyResult.signupToken);
+        analytics.track("signup_step_completed", { step: "otp" });
         navigation.replace("CreatePassword");
       }
     },

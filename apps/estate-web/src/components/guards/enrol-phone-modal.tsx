@@ -23,6 +23,7 @@ import {
 } from "@/utils/functions/conflict";
 import { formatDayAndMonth } from "@/utils/functions/format";
 import { serverNow } from "@/utils/functions/dates";
+import { track } from "@/utils/functions/track";
 
 interface EnrolPhoneModalProps {
   isOpen: boolean;
@@ -87,6 +88,14 @@ const EnrolPhoneModal = ({
     (gate) => gate.status === "ACTIVE",
   );
   const chosenGate = activeGates.find((gate) => gate.id === gateId);
+  /** Whether the chosen gate has a phone now, for the events below. */
+  const hasEnrolledPhone = useRef(false);
+  hasEnrolledPhone.current = Boolean(chosenGate?.device);
+  /** The enrolment being timed: from the gate's first code to its phone. */
+  const trackedEnrolment = useRef<{
+    startedAt: number;
+    isReplacement: boolean;
+  } | null>(null);
 
   const issueCode = useCallback(async (chosenGateId: string) => {
     issueNumber.current += 1;
@@ -99,6 +108,15 @@ const EnrolPhoneModal = ({
     const [enrolmentCode, error] = await createEnrolmentCodeApi(chosenGateId);
     if (thisIssue !== issueNumber.current) {
       return;
+    }
+    if (!error && trackedEnrolment.current === null) {
+      trackedEnrolment.current = {
+        startedAt: Date.now(),
+        isReplacement: hasEnrolledPhone.current,
+      };
+      track("phone_enrol_started", {
+        replaced: trackedEnrolment.current.isReplacement,
+      });
     }
     setPhase(
       error
@@ -118,6 +136,7 @@ const EnrolPhoneModal = ({
     if (!isOpen) {
       // Any answer still on its way belongs to a closed modal.
       issueNumber.current += 1;
+      trackedEnrolment.current = null;
       setPhase({ kind: "choosing" });
       setGateId("");
       return;
@@ -148,6 +167,15 @@ const EnrolPhoneModal = ({
       return;
     }
     if (codeStatus.status === "ENROLLED") {
+      if (trackedEnrolment.current !== null) {
+        track("phone_enrol_completed", {
+          seconds: Math.round(
+            (Date.now() - trackedEnrolment.current.startedAt) / 1000,
+          ),
+          replaced: trackedEnrolment.current.isReplacement,
+        });
+        trackedEnrolment.current = null;
+      }
       setPhase({
         kind: "enrolled",
         deviceModel: codeStatus.device?.model ?? "The phone",
@@ -186,6 +214,7 @@ const EnrolPhoneModal = ({
   }, [waitingCode, secondsLeft]);
 
   function chooseGate(chosenGateId: string) {
+    trackedEnrolment.current = null;
     setGateId(chosenGateId);
     void issueCode(chosenGateId);
   }

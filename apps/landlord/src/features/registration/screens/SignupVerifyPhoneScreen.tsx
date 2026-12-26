@@ -17,6 +17,7 @@ import {
 } from "../../../shared/states/OfflineWriteNotice";
 import { CodeEntry } from "../../auth";
 import { RegistrationProgress } from "../components/RegistrationProgress";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /**
  * Step 2 of 4. The code went to the invite's number; the app only knows it
@@ -34,6 +35,8 @@ export function SignupVerifyPhoneScreen() {
     challenge,
     onVerified(verifyResult) {
       if (isSignupTokenResult(verifyResult)) {
+        // The code of an invite goes out by text message.
+        analytics.track("lnd_signup_phone_verified", { channel: "SMS" });
         useRegistrationDraftStore
           .getState()
           .setSignupToken(verifyResult.signupToken);

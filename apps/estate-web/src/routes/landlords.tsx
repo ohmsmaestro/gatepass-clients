@@ -8,12 +8,14 @@ import type {
   LandlordSort,
 } from "@/api/interfaces/landlords";
 import { LANDLORDS_PAGE_SIZE, getLandlordsApi } from "@/api/landlords";
+import type { LiveFeedEventType } from "@/api/live-feed";
 import { useFetcher } from "@/components/hooks/use-fetcher";
 import {
   useListState,
   usePageWithinTotal,
 } from "@/components/hooks/use-list-state";
 import { useOverlay } from "@/components/hooks/use-overlay";
+import { useResync, useTopic } from "@/components/hooks/use-topic";
 import CancelInviteDialog from "@/components/landlords/cancel-invite-dialog";
 import InviteLandlordModal, {
   type SentLandlordInvite,
@@ -62,7 +64,15 @@ const INVITE_SENT_MODAL = "invite-sent";
 const CANCEL_INVITE_MODAL = "cancel-invite";
 
 const LANDLORD_TABS: readonly LandlordListTab[] = ["ALL", "ACTIVE", "INVITES"];
-const LANDLORD_SORTS: readonly LandlordSort[] = ["-invitedAt", "name"];
+const LANDLORD_SORTS: readonly LandlordSort[] = [
+  "-invitedAt",
+  "name",
+  "-units",
+];
+/** A landlord who joins moves from "Invites" to "Active": the list is read again. */
+const LANDLORD_JOINED_EVENTS: readonly LiveFeedEventType[] = [
+  "landlord.joined",
+];
 const LIST_DEFAULTS = {
   tab: "ALL" as LandlordListTab,
   sort: "-invitedAt" as LandlordSort,
@@ -72,6 +82,7 @@ const LIST_DEFAULTS = {
 const SORT_OPTIONS: FilterChipOption<LandlordSort>[] = [
   { value: "-invitedAt", label: "Sort: newest" },
   { value: "name", label: "Sort: name A–Z" },
+  { value: "-units", label: "Sort: most units" },
 ];
 
 /**
@@ -119,6 +130,15 @@ const Landlords = () => {
     void landlordsRequest.makeRequest();
     refreshLiveCounts();
   }
+
+  // `landlord.joined` from the live feed: the row, the tab counts and the
+  // stat cards change. The sidebar badge follows through LiveCountsContext.
+  useTopic(LANDLORD_JOINED_EVENTS, () => {
+    void landlordsRequest.makeRequest();
+  });
+  useResync(() => {
+    void landlordsRequest.makeRequest();
+  });
 
   const { resendingInviteId, resendInvite } = useResendInvite(refreshLandlords);
 

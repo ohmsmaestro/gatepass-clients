@@ -1,3 +1,4 @@
+import { analytics } from "../lib/analytics";
 import {
   useAppLockStore,
   useDevicePreferencesStore,
@@ -20,8 +21,14 @@ export function useSecurityPreferences() {
   return {
     lockOnLeave,
     hideBalances,
-    setLockOnLeave: (isOn: boolean) => void update({ lockOnLeave: isOn }),
-    setHideBalances: (isOn: boolean) => void update({ hideBalances: isOn }),
+    setLockOnLeave: (isOn: boolean) => {
+      analytics.track("security_pref_changed", { pref: "lock_on_leave" });
+      void update({ lockOnLeave: isOn });
+    },
+    setHideBalances: (isOn: boolean) => {
+      analytics.track("security_pref_changed", { pref: "hide_balances" });
+      void update({ hideBalances: isOn });
+    },
   };
 }
 

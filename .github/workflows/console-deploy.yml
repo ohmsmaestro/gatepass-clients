@@ -1,0 +1,148 @@
+# Deploy stages of the estate console (apps/estate-web), EST-022.
+#
+# CONFIGURATION ONLY: nothing here has run against a host yet. Each stage
+# builds the console for its environment, checks the bundle-size budget
+# and keeps the build as an artifact. The last step of a stage publishes
+# the build with the command in the repository variable
+# CONSOLE_DEPLOY_COMMAND; while that variable is empty the step only says
+# so, and nothing is published.
+#
+# Stages (estate ARCHITECTURE section 11):
+#   push to main          → dev
+#   tag console-v*        → staging
+#   manual run, "production" chosen → production, after the approval set on
+#                           the GitHub environment "console-production"
+#
+# Set up before turning it on:
+#   - GitHub environments console-dev, console-staging, console-production,
+#     each with the variable CONSOLE_API_URL (the API origin with /api/v1).
+#     Give console-production required reviewers: that is the approval.
+#   - Repository variable CONSOLE_DEPLOY_COMMAND: the host's publish
+#     command, run from the repository root with CONSOLE_DIST_DIRECTORY,
+#     CONSOLE_ENVIRONMENT and CONSOLE_VERSION in its environment. Its
+#     credentials are secrets of the environment, read by that command.
+#   - The host must serve apps/estate-web/vercel.json's headers (CSP and
+#     security headers), the SPA fallback and the cache rules.
+#
+# Rollback: publish the earlier build again (run this workflow by hand on
+# the earlier tag), or repoint the host to the earlier build. See
+# docs/04-estate-admin-web/RELEASE.md.
+#
+# The project is build-only: there are no end-to-end, visual or
+# accessibility test steps before a stage.
+name: Console deploy
+
+on:
+  push:
+    branches: [main]
+    tags: ["console-v*"]
+    paths:
+      - "apps/estate-web/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/console-deploy.yml"
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Environment to publish to
+        type: choice
+        required: true
+        default: staging
+        options: [dev, staging, production]
+
+concurrency:
+  group: console-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22.18"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  stage:
+    name: Choose the stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.choose.outputs.name }}
+    steps:
+      - name: Choose
+        id: choose
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "name=$CHOSEN_STAGE" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "name=staging" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=dev" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          CHOSEN_STAGE: ${{ inputs.stage }}
+
+  deploy:
+    name: Build and publish to ${{ needs.stage.outputs.name }}
+    needs: stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The production environment's required reviewers are the approval.
+    environment: console-${{ needs.stage.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm --filter estate-web typecheck
+
+      - name: The API origin of this environment is set
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error title=CONSOLE_API_URL is not set::Set the variable CONSOLE_API_URL on the GitHub environment console-$CONSOLE_ENVIRONMENT."
+            exit 1
+          fi
+        env:
+          VITE_API_URL: ${{ vars.CONSOLE_API_URL }}
+          CONSOLE_ENVIRONMENT: ${{ needs.stage.outputs.name }}
+
+      # Public build settings only; every VITE_ value ships to the browser.
+      # The design preview is never built into a deployed console.
+      - name: Build
+        run: pnpm --filter estate-web build
+        env:
+          VITE_API_URL: ${{ vars.CONSOLE_API_URL }}
+          VITE_APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+          VITE_APP_ENV: ${{ needs.stage.outputs.name }}
+          VITE_DESIGN_PREVIEW: "false"
+
+      - name: Bundle-size budget
+        run: pnpm --filter estate-web check:bundle
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: estate-web-${{ needs.stage.outputs.name }}-${{ github.sha }}
+          path: apps/estate-web/dist
+          # Kept for a rollback (estate ARCHITECTURE section 11: 30 days).
+          retention-days: 30
+
+      - name: Publish
+        if: ${{ vars.CONSOLE_DEPLOY_COMMAND != '' }}
+        run: bash -c "$CONSOLE_DEPLOY_COMMAND"
+        env:
+          CONSOLE_DEPLOY_COMMAND: ${{ vars.CONSOLE_DEPLOY_COMMAND }}
+          CONSOLE_DIST_DIRECTORY: apps/estate-web/dist
+          CONSOLE_ENVIRONMENT: ${{ needs.stage.outputs.name }}
+          CONSOLE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+
+      - name: Publishing is not configured
+        if: ${{ vars.CONSOLE_DEPLOY_COMMAND == '' }}
+        run: |
+          echo "::warning title=Nothing was published::Set the repository variable CONSOLE_DEPLOY_COMMAND to the host's publish command to turn the deploy on. The build is kept as an artifact."

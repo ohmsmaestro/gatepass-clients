@@ -43,6 +43,7 @@ import {
   emailForUpdate,
   profileFormSchema,
 } from "../model/profileForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const PROFILE_AVATAR_EDGE_LENGTH = 64;
 
@@ -158,7 +159,7 @@ export function ProfileScreen() {
         },
       },
     );
-  });
+  }, announceFirstInvalidField);
 
   return (
     <Screen
@@ -273,6 +274,7 @@ export function ProfileScreen() {
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSaving}
               keyboardType="email-address"
               autoCapitalize="none"

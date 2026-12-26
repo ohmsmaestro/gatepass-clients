@@ -51,6 +51,7 @@ import { createUuidVersion7, loadDeviceCrypto } from "../crypto/ed25519";
 import { base64ToBytes } from "../crypto/encoding";
 import { uploadPendingMedia } from "../media/mediaService";
 import { readPushToken } from "../notifications/pushToken";
+import { uploadQueuedAnalytics } from "../telemetry/analyticsUpload";
 import { readBattery } from "../telemetry/deviceTelemetry";
 import { recordMetric, trackEvent, writeLog } from "../telemetry/telemetry";
 import {
@@ -578,6 +579,8 @@ async function runCycle(): Promise<SyncCycleResult> {
     });
     // Photos and voice notes go after the events they belong to.
     await uploadPendingMedia().catch(() => undefined);
+    // Analytics last: best effort, never part of a cycle's outcome.
+    void uploadQueuedAnalytics(createIdempotencyKey);
     for (const listener of afterSyncListeners) {
       listener();
     }

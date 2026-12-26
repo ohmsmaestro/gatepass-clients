@@ -1,5 +1,6 @@
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { afterTenancyTermsChanged } from "../../../data/invalidate";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import {
@@ -53,6 +54,7 @@ export function useAcceptProposal() {
   return useMutation({
     mutationFn: (proposalId: string) => acceptProposal(apiClient, proposalId),
     onSuccess(answer) {
+      analytics.track("terms_proposal_answered", { answer: "accepted" });
       const tenancyId = useSessionStore.getState().activeTenancyId;
       if (tenancyId !== null) {
         queryClient.setQueryData<Tenancy>(
@@ -83,6 +85,14 @@ export function useCreateProposal() {
       request: CreateProposalRequest;
       tenancyId?: string;
     }) => createProposal(apiClient, request, tenancyId),
+    onSuccess(_proposal, { request }) {
+      if (request.parentProposalId === undefined) {
+        // "Suggest a change" on a tenancy invite (13).
+        analytics.track("tenancy_change_suggested");
+      } else {
+        analytics.track("terms_proposal_answered", { answer: "countered" });
+      }
+    },
     onSettled(_proposal, _error, { request }) {
       refreshTerms(request.parentProposalId);
     },

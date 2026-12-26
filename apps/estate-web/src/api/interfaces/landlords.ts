@@ -10,8 +10,11 @@ export type LandlordListStats = LandlordListResponse["stats"];
 export type LandlordStatus = Schema<"EstateLandlordStatus">;
 export type LandlordInviteReference = Schema<"EstateLandlordInviteRef">;
 export type LandlordListTab = "ALL" | "ACTIVE" | "INVITES";
-/** The orders the platform offers: newest invite first, or by name. */
-export type LandlordSort = "-invitedAt" | "name";
+/**
+ * The orders of the list (185 · Landlords): newest invite first, by name,
+ * or the landlord with the most units first.
+ */
+export type LandlordSort = "-invitedAt" | "name" | "-units";
 
 /** Query of the list; empty text means "not filtered". */
 export interface LandlordListQuery {

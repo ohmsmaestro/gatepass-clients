@@ -135,6 +135,21 @@ export const copy = {
     // Proposed: a file kind the row cannot name.
     fileTypeOther: "File",
     acceptedTypesAndSize: "PDF, JPG or PNG · up to 10 MB",
+    // Proposed copy: the upload in progress, with how much has been sent.
+    uploadingPercent: (percent: number) => `Uploading… ${percent}%`,
+    // Proposed copy: stops an upload that is still running.
+    cancelUpload: "Cancel",
+    // The sources of the upload zone. "Take photo" is the wording of the
+    // profile photo sheet; the other two are proposed.
+    takePhoto: "Take photo",
+    // Proposed copy.
+    photoLibrary: "Photo library",
+    // Proposed copy.
+    chooseFile: "Choose file",
+    // Proposed copy (the wording of the profile photo sheet).
+    cameraAccessNeeded: "Allow camera access in your phone’s settings.",
+    // Proposed copy (the wording of the profile photo sheet).
+    libraryAccessNeeded: "Allow photo access in your phone’s settings.",
   },
 
   /** Bottom tab bar (design notes, Shared patterns). */
@@ -249,6 +264,10 @@ export const copy = {
     // Proposed: two binaries, and the tenant app is not on this phone.
     residentAppMissing:
       "Residents sign in with the Gatepass app. It isn’t on this phone yet.",
+    // Proposed copy: "Resident" was the role chosen on this phone last time.
+    lastUsedAsResident: "You last used Gatepass as a resident on this phone.",
+    // Proposed copy.
+    openResidentApp: "Open the Gatepass app",
     // Proposed: a sign-in started from an invite.
     signInToAcceptInvite: "Sign in to accept your invite.",
     /** Unlock mode: the password prompt opened from the lock screen (proposed). */

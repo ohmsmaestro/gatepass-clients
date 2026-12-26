@@ -16,7 +16,6 @@ import {
   SkeletonKeyValueCard,
   StatusPill,
   TextArea,
-  UploadButton,
   useTheme,
   useToast,
 } from "@gatepass/mobile-ui";
@@ -42,6 +41,7 @@ import {
 } from "../../../shared/states/OfflineWriteNotice";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
+import { FileUploadZone } from "../../../shared/uploads/FileUploadZone";
 import {
   UploadedFileRow,
   uploadFailureMessage,
@@ -71,6 +71,9 @@ import {
   disputeOutcome,
   isAwaitingLandlord,
 } from "../model/disputeView";
+import { analytics } from "../../../shared/analytics/analytics";
+import { useTrackWhen } from "../../../shared/analytics/analytics";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const EVIDENCE_KINDS = ["image", "pdf"] as const;
 const LANDLORD_EVIDENCE = ["LANDLORD"] as const;
@@ -92,6 +95,11 @@ export function DisputeScreen() {
   const disputeId = route.params?.disputeId ?? null;
   const disputeQuery = useDispute(disputeId);
   const dispute = disputeQuery.data;
+  useTrackWhen(dispute !== undefined, () =>
+    analytics.track("lnd_dispute_viewed", {
+      days_left: Math.max(0, dispute?.daysLeft ?? 0),
+    }),
+  );
 
   if (dispute !== undefined) {
     const stateProps = {
@@ -332,7 +340,7 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
         },
       },
     );
-  });
+  }, announceFirstInvalidField);
 
   return (
     <DisputeFrame
@@ -382,6 +390,7 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
               value={field.value}
               onChangeValue={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSending}
               error={fieldState.error?.message}
             />
@@ -397,6 +406,7 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            ref={field.ref}
             editable={!isSending}
             maximumLength={DISPUTE_NOTE_MAXIMUM_LENGTH}
             error={fieldState.error?.message}
@@ -416,12 +426,12 @@ function DisputeResponseForm(stateProps: DisputeStateProps) {
           />
         ))}
         {evidence.canAddMore ? (
-          <UploadButton
+          <FileUploadZone
+            uploads={evidence}
             icon="receipt"
             title={copy.s131.addEvidence}
             detail={copy.s131.addEvidenceDetail}
             isDisabled={isSending}
-            onPress={() => void evidence.pickFiles()}
           />
         ) : null}
         {evidence.pickFailure ? (

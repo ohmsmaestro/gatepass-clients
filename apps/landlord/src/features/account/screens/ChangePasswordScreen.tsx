@@ -36,6 +36,7 @@ import {
   changePasswordFormSchema,
   isNewPasswordRefusal,
 } from "../model/changePasswordForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const RULE_STATE_LABELS = {
   met: copy.common.ruleMet,
@@ -137,7 +138,7 @@ export function ChangePasswordScreen() {
       return;
     }
     save(formValues, stepUpToken, true);
-  });
+  }, announceFirstInvalidField);
 
   function signOutToReset() {
     allowLeaving();
@@ -183,6 +184,7 @@ export function ChangePasswordScreen() {
                   }
                 }}
                 onBlur={field.onBlur}
+                ref={field.ref}
                 editable={!isSaving}
                 error={
                   isCurrentPasswordWrong
@@ -216,6 +218,7 @@ export function ChangePasswordScreen() {
                 }
               }}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSaving}
               error={
                 isNewPasswordRefused && changeError
@@ -239,6 +242,7 @@ export function ChangePasswordScreen() {
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSaving}
             />
           )}

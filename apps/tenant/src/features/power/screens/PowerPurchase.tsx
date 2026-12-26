@@ -15,6 +15,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { amountBandOf, analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -33,9 +34,11 @@ import { TokenReadyView } from "../components/TokenReadyView";
 import { useMeters, usePowerPurchases } from "../hooks/useMeters";
 import { usePowerPurchase } from "../hooks/usePowerPurchase";
 import {
+  deliveredInSeconds,
   maximumAttemptsOf,
   discoNameOfMeter,
   isSettledPurchase,
+  shownAttemptOf,
   totalKoboOf,
 } from "../model/power";
 
@@ -109,6 +112,19 @@ export function PowerPurchase() {
       return;
     }
     handledPurchaseId.current = livePurchase.id;
+    if (hasWatchedItWait.current) {
+      // Only a purchase this screen saw settle; an old one is just read.
+      analytics.track(
+        livePurchase.status === "DELIVERED"
+          ? "power_token_delivered"
+          : "power_refunded",
+        {
+          amount_band: amountBandOf(totalKoboOf(livePurchase)),
+          seconds_to_token: deliveredInSeconds(livePurchase) ?? undefined,
+          attempts: shownAttemptOf(livePurchase),
+        },
+      );
+    }
     if (livePurchase.status === "DELIVERED" && livePurchase.token !== null) {
       useSavedMoneyRecordsStore
         .getState()

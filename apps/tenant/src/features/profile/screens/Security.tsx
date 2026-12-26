@@ -17,7 +17,8 @@ import {
   useToast,
 } from "@gatepass/mobile-ui";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import {
   useTenantNavigation,
   useTenantRoute,

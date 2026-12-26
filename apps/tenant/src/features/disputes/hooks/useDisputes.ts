@@ -4,6 +4,7 @@ import {
   afterDisputeChanged,
   afterOffAppAnswered,
 } from "../../../data/invalidate";
+import { analytics } from "../../../lib/analytics";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import { toAppError } from "../../../lib/errors";
 import {
@@ -59,6 +60,11 @@ export function useReportPayment() {
           request,
           idempotencyKey,
         );
+        analytics.track("dispute_submitted", {
+          reason: request.reason,
+          has_evidence: request.evidenceFileIds.length > 0,
+          subject: request.subjectType === "PAYMENT" ? "payment" : "off_app",
+        });
         return { disputeId: disputeCreated.id, isNew: true };
       } catch (thrownValue) {
         const appError = toAppError(thrownValue);
@@ -99,7 +105,13 @@ export function useRejectOffAppPayment() {
       offAppPaymentId: string;
       request: RejectOffAppPaymentRequest;
     }) => rejectOffAppPayment(apiClient, offAppPaymentId, request),
-    onSuccess() {
+    onSuccess(_answer, { request }) {
+      analytics.track("offapp_payment_answered", { answer: "rejected" });
+      analytics.track("dispute_submitted", {
+        reason: request.reason,
+        has_evidence: (request.evidenceFileIds?.length ?? 0) > 0,
+        subject: "off_app",
+      });
       const tenancyId = useSessionStore.getState().activeTenancyId;
       if (tenancyId !== null) {
         void afterOffAppAnswered(queryClient, tenancyId);

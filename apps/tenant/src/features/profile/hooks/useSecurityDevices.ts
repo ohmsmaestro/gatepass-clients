@@ -1,5 +1,6 @@
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import {
   type SignedInDevice,
@@ -27,6 +28,7 @@ export function useSignOutDevice() {
   return useMutation({
     mutationFn: (device: SignedInDevice) => signOutDevice(apiClient, device.id),
     onSuccess(_unused, device) {
+      analytics.track("device_signed_out");
       queryClient.setQueryData<SignedInDevice[]>(
         queryKeys.devices(),
         (devices) =>

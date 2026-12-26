@@ -38,6 +38,7 @@ import type { StatusTone } from "@/utils/functions/status";
 import { SUPPORT_HOURS_LABEL } from "@/utils/functions/support";
 import { summarizeSystemStatus } from "@/utils/functions/system-status";
 import { RefetchHairline } from "@/components/ui/refetch-hairline";
+import { track } from "@/utils/functions/track";
 
 const SEARCH_DEBOUNCE_MILLISECONDS = 300;
 const SEARCH_FIELD_ID = "help-guide-search";
@@ -146,6 +147,7 @@ const Help = () => {
       NotifyError(error.message);
       return;
     }
+    track("help_contact_opened", { channel: "TRAINING" });
     NotifySuccess("We’ll call you to book on-site training.");
   }
 

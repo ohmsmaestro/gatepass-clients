@@ -14,6 +14,7 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { track } from "@/utils/functions/track";
 
 interface ResetPinModalProps {
   isOpen: boolean;
@@ -72,6 +73,7 @@ const ResetPinModal = ({
       );
       return;
     }
+    track("guard_pin_reset", { role: guard.role });
     setPinReset(resetResponse);
     onReset();
   }

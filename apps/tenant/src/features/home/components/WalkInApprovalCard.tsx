@@ -7,7 +7,8 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import {
   type WalkInOutcome,
@@ -74,7 +75,7 @@ export function WalkInApprovalCard({
   hasLeftHome = false,
 }: WalkInApprovalCardProps) {
   const theme = useTheme();
-  const walkInAnswer = useWalkInAnswer(walkInRequest);
+  const walkInAnswer = useWalkInAnswer(walkInRequest, "home_card");
   const { phase, secondsUntilCall, pendingDecision, failedDecision } =
     walkInAnswer;
   const outcome: WalkInOutcome | null =

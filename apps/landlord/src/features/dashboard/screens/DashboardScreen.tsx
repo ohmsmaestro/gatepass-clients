@@ -47,6 +47,8 @@ import {
   needsYouPresentation,
   reportUnknownNeedsYouKinds,
 } from "../model/needsYou";
+import { analytics } from "../../../shared/analytics/analytics";
+import { useTrackWhen } from "../../../shared/analytics/analytics";
 
 const DUE_FILTER_OPTIONS: readonly { value: DueFilter; label: string }[] = [
   { value: "ALL", label: copy.s111.filterAll },
@@ -127,6 +129,14 @@ export function DashboardScreen() {
     }
   }, [receivedNeedsYouItems]);
 
+  // Which dashboard the person met: the caretaker task home, the empty
+  // one before the first property, or the one with units.
+  useTrackWhen(properties !== undefined, () =>
+    analytics.track("lnd_dashboard_viewed", {
+      state: !showsMoney ? "caretaker" : unitCount === 0 ? "empty" : "units",
+    }),
+  );
+
   const setupSteps = useMemo((): SetupStep[] | null => {
     const onboarding = onboardingQuery.data;
     if (!onboarding) {
@@ -196,6 +206,7 @@ export function DashboardScreen() {
   }
 
   const openNeedsYouItem = (item: NeedsYouItem) => {
+    analytics.track("lnd_needs_you_tapped", { type: item.type });
     switch (item.type) {
       case "DISPUTE":
         destinations.openDispute(item.id);
@@ -291,7 +302,15 @@ export function DashboardScreen() {
     quickActions.length > 0 ? (
       <QuickActionGrid
         accessibilityLabel={copy.s111.quickActions}
-        actions={quickActions}
+        actions={quickActions.map((quickAction) => ({
+          ...quickAction,
+          onPress: () => {
+            analytics.track("lnd_quick_action_tapped", {
+              action: quickAction.key,
+            });
+            quickAction.onPress();
+          },
+        }))}
       />
     ) : null;
 
@@ -421,7 +440,12 @@ export function DashboardScreen() {
                       accessibilityLabel={copy.s111.filterUnits}
                       options={DUE_FILTER_OPTIONS}
                       value={dueFilter}
-                      onChangeValue={setDueFilter}
+                      onChangeValue={(nextFilter) => {
+                        analytics.track("lnd_dashboard_filter_changed", {
+                          filter: nextFilter,
+                        });
+                        setDueFilter(nextFilter);
+                      }}
                     />
                   </View>
                 ) : undefined

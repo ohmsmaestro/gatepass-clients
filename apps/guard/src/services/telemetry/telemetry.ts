@@ -19,9 +19,11 @@ import { trustedNow } from "../clock/trustedClock";
  * `services/telemetry`; SYSTEM_DESIGN section 21; GRD-126): the ring-buffer
  * log, the metrics table and the analytics queue of PRD section 9.
  *
- * Local only. Nothing here talks to a vendor or to the platform: the
- * platform has no endpoint for the summary yet, and crash reporting goes
- * through the `CrashReporter` seam (`crashReporter.ts`). Every value is
+ * Nothing here talks to a vendor. The analytics queue goes to the
+ * platform with the sync cycle (`analyticsUpload.ts`); the log and the
+ * metrics stay on the phone (the platform has no endpoint for the metric
+ * summary yet), and crash reporting goes through the `CrashReporter` seam
+ * (`crashReporter.ts`, `crashServiceAdapter.ts`). Every value is
  * scrubbed by shape before it is kept (`domain/telemetry/scrub`), so a PIN,
  * a token, a name, a plate or a gate code cannot reach the tables.
  *

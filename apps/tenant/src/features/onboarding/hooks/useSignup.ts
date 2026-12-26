@@ -2,7 +2,9 @@ import { useApiClient } from "@gatepass/mobile-shell";
 import { readDeviceInfo } from "@gatepass/mobile-shell/native";
 import { AppError } from "@gatepass/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { useSessionEntry } from "../../auth";
+import { prepareDevicePassKey } from "../../passes";
 import {
   forgetSignupDocuments,
   readSignupDocumentVersions,
@@ -39,6 +41,7 @@ export function useStartSignup() {
       if (!challenge) {
         throw new Error("The sign-up answer was empty.");
       }
+      analytics.track("signup_step_completed", { step: "phone" });
       return challenge;
     },
   });
@@ -108,6 +111,11 @@ export function useCompleteSignup() {
         throw new Error("The sign-up answer was empty.");
       }
       await enterSession(authSession, { pinSet: false });
+      analytics.track("signup_step_completed", { step: "password" });
+      // The phone's pass-signing key is made as soon as the account exists
+      // (TEN-132). It is registered once the account has a home; making it
+      // never fails the sign-up, and Create PIN makes it if this did not.
+      await prepareDevicePassKey().catch(() => undefined);
     },
   });
 }

@@ -59,6 +59,7 @@ export function StatusPill({
       ]}
     >
       <Text
+        maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
         style={{
           color: variant === "solid" ? solidTextColor : toneColors.text,
           fontFamily: theme.fonts.interface.semiBold,

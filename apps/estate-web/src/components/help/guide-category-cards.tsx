@@ -9,6 +9,7 @@ import {
 import type { ComponentType, SVGProps } from "react";
 import type { HelpCategory } from "@/api/interfaces/help";
 import { articleCountLabel } from "@/utils/functions/help";
+import { track } from "@/utils/functions/track";
 
 type CategoryIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -63,6 +64,9 @@ const GuideCategoryCards = ({ categories }: GuideCategoryCardsProps) => (
               target="_blank"
               rel="noreferrer"
               className={`${cardClasses} hover:border-line-dashed focus:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
+              onClick={() =>
+                track("help_guide_opened", { category: category.title })
+              }
             >
               {cardContent}
               <span className="sr-only"> (opens in a new tab)</span>

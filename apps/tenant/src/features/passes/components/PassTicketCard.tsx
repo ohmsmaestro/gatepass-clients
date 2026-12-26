@@ -7,7 +7,8 @@ import {
 } from "@gatepass/mobile-ui";
 import { QrCode } from "@gatepass/mobile-ui/qr";
 import { coreColors, lineColors } from "@gatepass/tokens";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import {
   type Pass,

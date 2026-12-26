@@ -13,6 +13,7 @@ import {
   useToast,
 } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { copy } from "../../../copy/en";
@@ -84,7 +85,13 @@ export function NotificationSettings() {
         isOn={isRowOn(loaded, row)}
         isLocked={isLocked}
         onLockedPress={() => showToast(settingsCopy.footnote)}
-        onChangeOn={(isOn) => save(withRowSwitched(loaded, row, isOn))}
+        onChangeOn={(isOn) => {
+          analytics.track("notification_pref_changed", {
+            event_type: row.key,
+            enabled: isOn,
+          });
+          save(withRowSwitched(loaded, row, isOn));
+        }}
       />
     );
   }
@@ -102,7 +109,13 @@ export function NotificationSettings() {
         detail={detail}
         isOn={!isDisabled && loaded.channels[channel]}
         isDisabled={isDisabled}
-        onChangeOn={(isOn) => save(withChannelSwitched(loaded, channel, isOn))}
+        onChangeOn={(isOn) => {
+          analytics.track("notification_pref_changed", {
+            channel,
+            enabled: isOn,
+          });
+          save(withChannelSwitched(loaded, channel, isOn));
+        }}
       />
     );
   }

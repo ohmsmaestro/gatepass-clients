@@ -16,12 +16,13 @@ import { useState } from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import { openDeepLink } from "../../../app/navigation/deepLinks";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { LoadFailedState } from "../../../components/LoadFailedState";
@@ -104,6 +105,10 @@ export function Notifications() {
   }
 
   function openNotification(notification: Notification) {
+    analytics.track("notification_opened", {
+      type: notification.type,
+      surface: "inbox",
+    });
     if (notification.readAt === null) {
       markRead.mutate(notification.id);
     }

@@ -9,6 +9,7 @@ import {
 import { useCountdown } from "@gatepass/mobile-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { analytics } from "../../../lib/analytics";
 import { afterAccountChanged } from "../../../data/invalidate";
 import { toAppError } from "../../../lib/errors";
 import { sendWithStepUp } from "../../../lib/stepUp";
@@ -87,6 +88,7 @@ export function usePhoneChange(onChanged: (newPhone: string) => void) {
       setCodeValue("");
     },
     onSuccess(newPhone) {
+      analytics.track("phone_changed");
       void afterAccountChanged(queryClient);
       onChanged(newPhone);
     },

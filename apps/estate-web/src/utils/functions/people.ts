@@ -14,18 +14,14 @@ import type {
 } from "@/api/interfaces/units";
 import { readErrorNumber } from "./api-error";
 import { formatAmount, formatDate, formatDayAndMonth } from "./format";
-import type { StatusTone } from "./status";
+import { type StatusBadgeContent, statusBadge } from "./status";
 
 /**
  * The words and badge tones of People & property (181–188): units,
  * landlords and their invites. Rent is a status only; nothing here formats
  * a rent amount, because the estate never receives one.
  */
-export interface BadgeContent {
-  label: string;
-  tone: StatusTone;
-  hasDot?: boolean;
-}
+export type BadgeContent = StatusBadgeContent;
 
 /** "Palm Avenue · 4-bed" under a unit's name. */
 export function unitSummary(street: string, bedrooms: number): string {
@@ -65,10 +61,17 @@ export function householdSummary(people: number, staff: number): string {
   return staff > 0 ? `${peopleText} · ${staff} staff` : peopleText;
 }
 
+/** "Owes ₦75,000": what the estate is owed, never rent. */
+function owesBadge(owedKobo: number): BadgeContent {
+  const owesStatusBadge = statusBadge("serviceCharge", "OWES");
+  return {
+    ...owesStatusBadge,
+    label: `${owesStatusBadge.label} ${formatAmount(owedKobo)}`,
+  };
+}
+
 export function occupancyBadge(occupancy: "OCCUPIED" | "VACANT"): BadgeContent {
-  return occupancy === "OCCUPIED"
-    ? { label: "Occupied", tone: "success" }
-    : { label: "Vacant", tone: "neutral" };
+  return statusBadge("occupancy", occupancy);
 }
 
 /** "Paid", "Owes ₦75,000" or "Owner billed" (a vacant unit; the landlord pays). */
@@ -76,36 +79,34 @@ export function serviceChargeBadge(
   serviceCharge: ServiceChargeState,
 ): BadgeContent {
   if (serviceCharge.status === "PAID") {
-    return { label: "Paid", tone: "success" };
+    return statusBadge("serviceCharge", "PAID");
   }
   if (serviceCharge.status === "OWES") {
-    return {
-      label: `Owes ${formatAmount(serviceCharge.owesKobo)}`,
-      tone: "warning",
-    };
+    return owesBadge(serviceCharge.owesKobo);
   }
-  return { label: "Owner billed", tone: "neutral" };
+  return statusBadge("serviceCharge", "OWNER_BILLED");
 }
 
 /** One estate bill of a unit: "Paid 16 Dec", "Owes ₦75,000", "Owner billed". */
 export function estateBillBadge(estateBill: UnitEstateBill): BadgeContent {
   if (estateBill.status === "PAID") {
+    const paidBadge = statusBadge("serviceCharge", "PAID");
     return {
+      ...paidBadge,
       label: estateBill.paidOn
-        ? `Paid ${formatDayAndMonth(estateBill.paidOn)}`
-        : "Paid",
-      tone: "success",
+        ? `${paidBadge.label} ${formatDayAndMonth(estateBill.paidOn)}`
+        : paidBadge.label,
     };
   }
   if (estateBill.status === "CANCELLED") {
-    return { label: "Cancelled", tone: "neutral" };
+    return statusBadge("serviceCharge", "CANCELLED");
   }
   if (estateBill.billedTo !== "TENANT") {
-    return { label: "Owner billed", tone: "neutral" };
+    return statusBadge("serviceCharge", "OWNER_BILLED");
   }
   return estateBill.status === "PART_PAID"
-    ? { label: "Part paid", tone: "warning" }
-    : { label: `Owes ${formatAmount(estateBill.amountKobo)}`, tone: "warning" };
+    ? statusBadge("serviceCharge", "PART_PAID")
+    : owesBadge(estateBill.amountKobo);
 }
 
 /**
@@ -120,27 +121,30 @@ export function rentBadge(
     return null;
   }
   if (rentStatus === "UP_TO_DATE") {
-    return { label: "Up to date", tone: "success" };
+    return statusBadge("rent", "UP_TO_DATE");
   }
+  const overdueBadge = statusBadge("rent", "OVERDUE");
   return {
-    label: overdueDays ? `Overdue ${plural(overdueDays, "day")}` : "Overdue",
-    tone: "danger",
+    ...overdueBadge,
+    label: overdueDays
+      ? `${overdueBadge.label} ${plural(overdueDays, "day")}`
+      : overdueBadge.label,
   };
 }
 
 /** "Verified", "Verified · BVN" (estate managers), "Pending"; `null` before joining. */
 export function identityBadge(identity: LandlordIdentity): BadgeContent | null {
   if (identity.status === "VERIFIED") {
+    const verifiedBadge = statusBadge("identity", "VERIFIED");
     return {
-      label: identity.method ? `Verified · ${identity.method}` : "Verified",
-      tone: "success",
+      ...verifiedBadge,
+      label: identity.method
+        ? `${verifiedBadge.label} · ${identity.method}`
+        : verifiedBadge.label,
     };
   }
-  if (identity.status === "PENDING") {
-    return { label: "Pending", tone: "warning" };
-  }
-  if (identity.status === "FAILED") {
-    return { label: "Not verified", tone: "danger" };
+  if (identity.status === "PENDING" || identity.status === "FAILED") {
+    return statusBadge("identity", identity.status);
   }
   return null;
 }
@@ -148,7 +152,7 @@ export function identityBadge(identity: LandlordIdentity): BadgeContent | null {
 /** "Invited today", "Invited 1 day ago", "Invited 2 days ago". */
 function invitedAgoLabel(invitedDaysAgo: number | null): string {
   if (invitedDaysAgo === null) {
-    return "Invited";
+    return statusBadge("landlord", "INVITED").label;
   }
   return invitedDaysAgo <= 0
     ? "Invited today"
@@ -164,18 +168,15 @@ export function landlordStatusBadge(
   invitedDaysAgo: number | null,
   inviteStatus: LandlordInviteReference["status"] | undefined,
 ): BadgeContent {
-  if (status === "ACTIVE") {
-    return { label: "Active", tone: "success", hasDot: true };
-  }
-  if (status === "JOINED") {
-    return { label: "Joined", tone: "info", hasDot: true };
-  }
-  if (status === "CLOSED") {
-    return { label: "Closed", tone: "neutral" };
+  if (status === "ACTIVE" || status === "JOINED" || status === "CLOSED") {
+    return statusBadge("landlord", status);
   }
   return inviteStatus === "EXPIRED"
-    ? { label: "Invite expired", tone: "danger" }
-    : { label: invitedAgoLabel(invitedDaysAgo), tone: "info" };
+    ? statusBadge("landlord", "INVITE_EXPIRED")
+    : {
+        ...statusBadge("landlord", "INVITED"),
+        label: invitedAgoLabel(invitedDaysAgo),
+      };
 }
 
 /** "Standard · ₦75,000 a quarter" */

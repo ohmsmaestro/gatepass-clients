@@ -9,7 +9,8 @@ import {
   TextLink,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import { type RecentPayment, paymentIconName } from "../model/homeView";
 

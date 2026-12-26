@@ -6,6 +6,8 @@ import {
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
 import { afterTenantInviteChanged } from "../../../shared/api/invalidate";
+import { analytics } from "../../../shared/analytics/analytics";
+import { currentLandlordRole } from "../../../shared/analytics/analytics";
 
 interface CreateTenantInviteInput {
   invite: Schema<"LandlordCreateTenantInviteRequest">;
@@ -43,7 +45,14 @@ export function useCreateTenantInvite() {
       }
       return createdInvite;
     },
-    onSuccess() {
+    onSuccess(_createdInvite, { invite }) {
+      analytics.track("lnd_tenant_invite_sent", {
+        plan: invite.paymentPlan ?? "FULL",
+        has_agreement: invite.agreementFileId !== undefined,
+        share_rules: invite.shareEstateRules === true,
+        already_paid: invite.alreadyPaidCurrentPeriod === true,
+        by_role: currentLandlordRole(),
+      });
       if (landlordProfileId !== null) {
         void afterTenantInviteChanged(queryClient, landlordProfileId);
       }
@@ -74,6 +83,7 @@ export function useResendTenantInvite() {
       return invite;
     },
     onSuccess() {
+      analytics.track("lnd_tenant_invite_resent");
       if (landlordProfileId !== null) {
         void afterTenantInviteChanged(queryClient, landlordProfileId);
       }
@@ -104,6 +114,7 @@ export function useCancelTenantInvite() {
       return invite;
     },
     onSuccess() {
+      analytics.track("lnd_tenant_invite_cancelled");
       if (landlordProfileId !== null) {
         void afterTenantInviteChanged(queryClient, landlordProfileId);
       }

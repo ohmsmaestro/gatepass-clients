@@ -17,7 +17,8 @@ import {
   SkeletonKeyValueCard,
 } from "@gatepass/mobile-ui";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import {
   useTenantNavigation,
   useTenantRoute,

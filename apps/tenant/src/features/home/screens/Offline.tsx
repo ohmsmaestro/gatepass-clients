@@ -13,9 +13,10 @@ import {
   useTheme,
   useToast,
 } from "@gatepass/mobile-ui";
-import { powerColors } from "@gatepass/tokens";
-import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 import { useCan, useTenantContext } from "../../../lib/access";
@@ -65,31 +66,21 @@ export function Offline() {
       .finally(() => setChecking(false));
   }
 
+  const role = tenantContext?.role;
+  useEffect(() => {
+    if (role !== undefined) {
+      analytics.track("home_viewed", {
+        role,
+        has_walk_in: false,
+        offline: true,
+      });
+    }
+  }, [role]);
+
   return (
     <Screen edges={TAB_SCREEN_EDGES} margin="none" contentStyle={styles.screen}>
-      <View
-        accessibilityRole="alert"
-        style={[
-          styles.banner,
-          {
-            backgroundColor: powerColors.offlineBannerBackground,
-            paddingHorizontal: theme.spacing.screenMargin,
-          },
-        ]}
-      >
-        <Icon
-          name="warning"
-          size={18}
-          color={powerColors.offlineBannerText}
-        />
-        <AppText
-          variant="bodySmall"
-          weight="semiBold"
-          style={[styles.bannerText, { color: powerColors.offlineBannerText }]}
-        >
-          {copy.home.offline.banner}
-        </AppText>
-      </View>
+      {/* The "No internet" strip is drawn by the signed-in shell above
+        every screen (app/navigation/AppStack.tsx, TEN-115). */}
       <View
         style={[
           styles.content,
@@ -240,13 +231,6 @@ const TAB_SCREEN_EDGES = ["top", "left", "right"] as const;
 
 const styles = StyleSheet.create({
   screen: { paddingVertical: 0 },
-  banner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 12,
-  },
-  bannerText: { flex: 1 },
   content: { gap: 20, paddingTop: 16, paddingBottom: 32 },
   card: { gap: 12 },
   worksRow: { flexDirection: "row", alignItems: "center", gap: 10 },

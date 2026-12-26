@@ -9,14 +9,18 @@ import {
   ListRow,
   Screen,
   SearchField,
+  SkeletonGroup,
+  SkeletonListCard,
   TextLink,
   useTheme,
   useToast,
 } from "@gatepass/mobile-ui";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
+import { analytics } from "../../../lib/analytics";
 import { useIsOnline } from "../../../lib/connectivity";
 import { openInstalledApp } from "../../../lib/externalLinks";
 import { useHelp } from "../hooks/useHelp";
@@ -87,6 +91,10 @@ export function Help() {
 
   const helpCopy = copy.support.help;
   const contact = helpQuery.data?.contact;
+  // First load with a connection: a skeleton, not the stand-in questions.
+  // Offline or after a failure the design's five questions are the fallback.
+  const isLoadingQuestions =
+    helpQuery.data === undefined && helpQuery.isLoading && isOnline;
   const matchingQuestions = filterQuestions(
     helpQuestions(helpQuery.data),
     searchText,
@@ -96,6 +104,7 @@ export function Help() {
     if (!contact?.phone) {
       return;
     }
+    analytics.track("support_call_tapped");
     void openInstalledApp(`tel:${contact.phone}`).then((isOpened) => {
       if (!isOpened) {
         showToast(helpCopy.callFailed);
@@ -142,7 +151,11 @@ export function Help() {
           <AppText variant="eyebrow" tone="secondary">
             {helpCopy.questionsHeading}
           </AppText>
-          {matchingQuestions.length > 0 ? (
+          {isLoadingQuestions ? (
+            <SkeletonGroup accessibilityLabel={helpCopy.loadingLabel}>
+              <SkeletonListCard rowCount={5} />
+            </SkeletonGroup>
+          ) : matchingQuestions.length > 0 ? (
             <ListCard accessibilityLabel={helpCopy.questionsLabel}>
               {matchingQuestions.map((question) => (
                 <ListRow
@@ -155,9 +168,15 @@ export function Help() {
                       color={theme.colors.textPlaceholder}
                     />
                   }
-                  onPress={() =>
-                    navigation.navigate("SupportChat", { draft: question })
-                  }
+                  onPress={() => {
+                    // The questions carry no id: the place in the list names one.
+                    analytics.track("help_question_opened", {
+                      question_id: String(
+                        helpQuestions(helpQuery.data).indexOf(question),
+                      ),
+                    });
+                    navigation.navigate("SupportChat", { draft: question });
+                  }}
                 />
               ))}
             </ListCard>

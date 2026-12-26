@@ -29,6 +29,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -114,6 +115,9 @@ function HistoryList({ isOwnerView, unitLabel }: HistoryListProps) {
   }, [requestedKind]);
   const filter: HistoryFilter = isOwnerView ? chosenFilter : "ELECTRICITY";
   const historyQuery = usePaymentHistory(kindOfFilter(filter));
+  useEffect(() => {
+    analytics.track("history_filtered", { kind: filter });
+  }, [filter]);
   const [isExportOpen, setExportOpen] = useState(false);
   const [isPullRefreshing, setPullRefreshing] = useState(false);
 

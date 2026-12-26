@@ -2,12 +2,18 @@ import { formatNairaInput } from "@gatepass/core";
 import { Text, type TextInputProps } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { Icon } from "./Icon";
-import { TextField } from "./TextField";
+import { TextField, type TextInputRef } from "./TextField";
 
 interface MoneyFieldProps extends Omit<
   TextInputProps,
   "value" | "onChangeText" | "keyboardType"
 > {
+  /**
+   * Reaches the text input, so a form can focus the field: with
+   * react-hook-form pass `field.ref`, and the first invalid field is
+   * focused on submit.
+   */
+  ref?: TextInputRef;
   label: string;
   /** Whole naira as shown, with separators: `1,800,000`. */
   value: string;

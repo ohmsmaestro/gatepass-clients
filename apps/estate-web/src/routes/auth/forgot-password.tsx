@@ -15,6 +15,7 @@ import { Callout } from "@/components/ui/callout";
 import Input from "@/components/ui/input";
 import { forgotPasswordSchema } from "@/schema/auth";
 import { fieldErrorsOf, rateLimitMessage } from "@/utils/functions/api-error";
+import { track } from "@/utils/functions/track";
 
 const ForgotPassword = () => {
   useDocumentTitle("Reset password");
@@ -45,6 +46,7 @@ const ForgotPassword = () => {
         );
         return;
       }
+      track("password_reset_requested");
       // The answer is the same whether or not the email has an account.
       const sentState: ForgotPasswordSentLocationState = { email };
       navigate("/forgot-password/sent", { state: sentState });

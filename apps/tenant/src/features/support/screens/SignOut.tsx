@@ -40,7 +40,7 @@ export function SignOut() {
   const unsyncedPassCount = useOfflinePassQueue().filter(
     (queuedPass) => queuedPass.state !== "REJECTED",
   ).length;
-  const { signOut, isSigningOut } = useSignOutSheet();
+  const { signOut, isSigningOut } = useSignOutSheet(unsyncedPassCount);
 
   const sheetCopy = copy.profile.signOut;
   const fullName = user ? `${user.firstName} ${user.lastName}`.trim() : "";

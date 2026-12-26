@@ -46,6 +46,8 @@ import { formatCount } from "@/utils/functions/reports";
 import AudienceChips, { type AudienceKind } from "./audience-chips";
 import HousePicker, { type PickedHouse } from "./house-picker";
 import SchedulePopover from "./schedule-popover";
+import { bucketOfCount } from "@/utils/functions/analytics-buckets";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "announcement-form";
 /** A new announcement starts pinned for this many days ahead. */
@@ -155,6 +157,21 @@ const Composer = ({
         return;
       }
       idempotencyKey.current = crypto.randomUUID();
+      const { recipientCounts } = sentResult;
+      track("announcement_sent", {
+        audiences:
+          values.audienceKind === "roles"
+            ? values.audienceRoles
+            : [values.audienceKind.toUpperCase()],
+        sms: values.alsoSms,
+        pinned: values.isPinned,
+        scheduled: Boolean(scheduledMoment),
+        recipients: bucketOfCount(
+          recipientCounts.residents +
+            recipientCounts.landlords +
+            recipientCounts.guards,
+        ),
+      });
       if (scheduledMoment) {
         NotifySuccess(
           `Scheduled for ${formatDayAndDate(scheduledMoment)}, ${formatTime(scheduledMoment)}`,

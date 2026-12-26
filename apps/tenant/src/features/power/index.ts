@@ -10,6 +10,7 @@ import { Power } from "./screens/Power";
 import { PowerPurchase } from "./screens/PowerPurchase";
 
 export { useMeters, usePowerPurchases } from "./hooks/useMeters";
+export { pollPendingPowerPurchase } from "./hooks/usePowerPurchase";
 export type { Meter, PowerPurchase } from "./api/powerApi";
 
 /** Route name → screen, for the routes this feature has built. */

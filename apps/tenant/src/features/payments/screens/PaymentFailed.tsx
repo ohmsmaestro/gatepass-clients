@@ -21,6 +21,7 @@ import { LoadFailedState } from "../../../components/LoadFailedState";
 import { copy } from "../../../copy/en";
 import { useIsOnline } from "../../../lib/connectivity";
 import { useMoneyStateStore } from "../../../state/moneyState";
+import { traceIdOfPayment } from "../api/paymentsApi";
 import { usePaymentIntent } from "../hooks/usePaymentIntent";
 import { usePaymentRouting } from "../hooks/usePaymentRouting";
 import { useStartPayment } from "../hooks/useStartPayment";
@@ -97,7 +98,7 @@ export function PaymentFailed() {
 
   function getHelp() {
     navigation.navigate("SupportChat", {
-      draft: failedCopy.helpDraft(reference),
+      draft: failedCopy.helpDraft(reference, traceIdOfPayment(params.intentId)),
     });
   }
 

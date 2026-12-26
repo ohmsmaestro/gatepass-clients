@@ -1,5 +1,6 @@
 import { AppText, Avatar, initialsOf, useTheme } from "@gatepass/mobile-ui";
-import { Pressable, ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 
 interface RecentGuestChipsProps {

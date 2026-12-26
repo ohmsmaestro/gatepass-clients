@@ -9,7 +9,7 @@ import {
   ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 import { todayDayKey } from "@gatepass/core";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MonthlyReport, ReportWeekMetric } from "@/api/interfaces/reports";
 import { getMonthlyReportApi } from "@/api/reports";
 import { useCan } from "@/components/hooks/use-can";
@@ -49,6 +49,7 @@ import {
   sharePercent,
   shiftMonthKey,
 } from "@/utils/functions/reports";
+import { track } from "@/utils/functions/track";
 
 type ExportFormat = "PDF" | "CSV";
 
@@ -193,6 +194,9 @@ const Reports = () => {
   const { month, metric } = listState.filters;
 
   const reportRequest = useFetcher(getMonthlyReportApi, { month });
+  useEffect(() => {
+    track("report_viewed", { month });
+  }, [month]);
   const { error } = reportRequest;
   // After a failed request the figures on screen belong to another month.
   const report =

@@ -18,6 +18,7 @@ import {
   copySkippedText,
   shortWeekRangeLabel,
 } from "@/utils/functions/roster";
+import { track } from "@/utils/functions/track";
 
 interface CopyWeekDialogProps {
   isOpen: boolean;
@@ -79,6 +80,7 @@ const CopyWeekDialog = ({
     }
     onCopied();
     const skippedShifts = copyResponse.skipped ?? [];
+    track("roster_copied", { changes: copyResponse.created });
     if (skippedShifts.length > 0) {
       setCopyOutcome(copyResponse);
       return;

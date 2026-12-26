@@ -19,22 +19,16 @@ import {
   formatPhone,
 } from "./format";
 import type { BadgeContent } from "./people";
+import { statusBadge } from "./status";
 
 /**
  * The words and badge tones of the residents pages (189–191). Residents
  * are read-only for the estate; rent is a status only.
  */
 
-const RESIDENT_STATUS_BADGES: Record<ResidentStatus, BadgeContent> = {
-  ACTIVE: { label: "Active", tone: "success", hasDot: true },
-  PAUSED: { label: "Access paused", tone: "danger", hasDot: true },
-  ENDED: { label: "Tenancy ended", tone: "neutral" },
-  INVITE_WAITING: { label: "Invite waiting", tone: "info" },
-};
-
 /** "● Active", "● Access paused", "Tenancy ended", "Invite waiting". */
 export function residentStatusBadge(status: ResidentStatus): BadgeContent {
-  return RESIDENT_STATUS_BADGES[status];
+  return statusBadge("resident", status);
 }
 
 const TENANT_ROLE = "tenant";
@@ -145,21 +139,17 @@ export function householdMemberDescription(
 export function householdMemberBadge(
   status: HouseholdMember["status"],
 ): BadgeContent {
-  if (status === "ACTIVE") {
-    return { label: "Active", tone: "success" };
-  }
-  return status === "PENDING"
-    ? { label: "Pending", tone: "warning" }
-    : { label: "Removed", tone: "neutral" };
+  return statusBadge(
+    "householdMember",
+    status === "ACTIVE" || status === "PENDING" ? status : "REMOVED",
+  );
 }
 
 /** "● Inside" or "Out". */
 export function staffPresenceBadge(
   presence: HouseholdStaff["presence"],
 ): BadgeContent {
-  return presence === "INSIDE"
-    ? { label: "Inside", tone: "success", hasDot: true }
-    : { label: "Out", tone: "neutral" };
+  return statusBadge("staffPresence", presence === "INSIDE" ? "INSIDE" : "OUT");
 }
 
 /** "Event · 25 guests", "Events · 60 guests"; "Events" when there was none. */

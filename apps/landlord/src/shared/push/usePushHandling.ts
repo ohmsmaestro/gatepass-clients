@@ -13,6 +13,7 @@ import {
 import { afterPushReceived } from "../api/invalidate";
 import { resolveLandlordContext } from "../bootstrap/landlordContext";
 import { copy } from "../copy/en";
+import { analytics } from "../analytics/analytics";
 
 /**
  * `data.type` and the ids of a push (platform §8.3). The platform builds
@@ -103,6 +104,7 @@ function deliverPushTap(response: Notifications.NotificationResponse): void {
   ) {
     return;
   }
+  analytics.track("lnd_push_opened", { type: notificationType });
   const typedTarget = targetFromNotification(notificationType, data);
   const linkedTarget =
     typedTarget.route === "Notifications" && typeof data.deepLink === "string"

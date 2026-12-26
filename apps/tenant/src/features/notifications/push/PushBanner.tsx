@@ -1,6 +1,7 @@
 import { AppText, Icon, useTheme } from "@gatepass/mobile-ui";
 import { useEffect } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openDeepLink } from "../../../app/navigation/deepLinks";
 import { copy } from "../../../copy/en";

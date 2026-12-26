@@ -14,6 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { RadioCardGroup } from "@/components/ui/radio-card";
 import { INVITE_ROLE_OPTIONS, inviteTeamMemberSchema } from "@/schema/team";
 import { fieldErrorsOf } from "@/utils/functions/api-error";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "invite-team-member-form";
 
@@ -90,6 +91,7 @@ const InviteTeamModal = ({
         return;
       }
 
+      track("team_member_invited", { role: values.role });
       NotifySuccess(`Invite sent to ${invitedMember.email}`);
       formikHelpers.resetForm();
       onInvited(invitedMember);

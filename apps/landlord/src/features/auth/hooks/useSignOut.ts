@@ -2,6 +2,7 @@ import { signOut, useApiClient } from "@gatepass/mobile-shell";
 import { unregisterDevicePush } from "@gatepass/mobile-shell/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useActiveLandlordProfileStore } from "../../../shared/bootstrap/activeLandlordProfile";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /**
  * Signs out and erases the session, whatever the network answers. Pushes
@@ -16,6 +17,10 @@ export function useSignOut() {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
+    onMutate() {
+      // Before the sign-out, which drops what analytics has not sent.
+      analytics.track("lnd_sign_out_confirmed");
+    },
     mutationFn: async (options?: { forgetAccount?: boolean }) => {
       await unregisterDevicePush();
       await signOut({

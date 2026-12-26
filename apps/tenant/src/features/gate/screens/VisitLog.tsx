@@ -19,12 +19,13 @@ import { useEffect, useState } from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { StaleDataBanner } from "../../../components/StaleDataBanner";
@@ -64,6 +65,11 @@ export function VisitLog() {
   const [isPullRefreshing, setPullRefreshing] = useState(false);
   const visitsQuery = useVisits(filter);
   const visitExport = useVisitExport();
+  useEffect(() => {
+    if (filter !== "ALL") {
+      analytics.track("visit_log_filtered", { category: filter });
+    }
+  }, [filter]);
   const logCopy = copy.gate.visitLog;
 
   const canDownload =

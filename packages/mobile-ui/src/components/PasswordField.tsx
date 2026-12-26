@@ -2,9 +2,15 @@ import { useState } from "react";
 import { Pressable, type TextInputProps } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 import { Icon } from "./Icon";
-import { TextField } from "./TextField";
+import { TextField, type TextInputRef } from "./TextField";
 
 interface PasswordFieldProps extends Omit<TextInputProps, "secureTextEntry"> {
+  /**
+   * Reaches the text input, so a form can focus the field: with
+   * react-hook-form pass `field.ref`, and the first invalid field is
+   * focused on submit.
+   */
+  ref?: TextInputRef;
   label: string;
   error?: string;
   /** Red border without a message under the field. */

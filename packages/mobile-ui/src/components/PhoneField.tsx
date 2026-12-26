@@ -1,11 +1,17 @@
 import { formatNationalPhoneInput } from "@gatepass/core";
 import type { TextInputProps } from "react-native";
-import { TextField } from "./TextField";
+import { TextField, type TextInputRef } from "./TextField";
 
 interface PhoneFieldProps extends Omit<
   TextInputProps,
   "value" | "onChangeText" | "keyboardType"
 > {
+  /**
+   * Reaches the text input, so a form can focus the field: with
+   * react-hook-form pass `field.ref`, and the first invalid field is
+   * focused on submit.
+   */
+  ref?: TextInputRef;
   label: string;
   /** National number as shown: `803 412 7781`. */
   value: string;

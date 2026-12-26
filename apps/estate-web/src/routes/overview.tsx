@@ -33,6 +33,7 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { formatLongDay, formatLongWeekday } from "@/utils/functions/format";
+import { track } from "@/utils/functions/track";
 
 /** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
 const LIST_CACHE_TAGS: readonly string[] = ["overview"];
@@ -215,9 +216,10 @@ const OverviewPage = () => {
               <EntriesByHourCard
                 overview={overview}
                 range={range}
-                onRangeChange={(chosenRange) =>
-                  listState.setFilter("range", chosenRange)
-                }
+                onRangeChange={(chosenRange) => {
+                  track("overview_range_changed", { range: chosenRange });
+                  listState.setFilter("range", chosenRange);
+                }}
                 isRefreshing={overviewRequest.isLoading}
               />
             ) : null}

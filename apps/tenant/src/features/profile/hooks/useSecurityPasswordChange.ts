@@ -1,5 +1,6 @@
 import { reloadAccount, useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { afterDevicesChanged } from "../../../data/invalidate";
 import { queryKeys } from "../../../data/keys";
 import { sendWithStepUp } from "../../../lib/stepUp";
@@ -70,7 +71,10 @@ export function useChangePassword() {
         signedOutCount: otherPhoneCount,
       };
     },
-    onSuccess() {
+    onSuccess(passwordChange) {
+      analytics.track("password_changed", {
+        signed_out_others: passwordChange.signedOutOthers,
+      });
       void afterDevicesChanged(queryClient);
       // "Last changed" on 52 reads the account's `passwordChangedAt`.
       void reloadAccount(apiClient).catch(() => undefined);

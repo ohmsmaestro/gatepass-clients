@@ -1,12 +1,14 @@
 import type { Schema } from "@gatepass/api-client";
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Linking } from "react-native";
 import { afterOffAppPaymentChanged } from "../../../shared/api/invalidate";
 import {
   requireLandlordProfileHeader,
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
+import { shareDownloadedFile } from "../../../shared/exports/shareFile";
+import { analytics } from "../../../shared/analytics/analytics";
+import { currentLandlordRole } from "../../../shared/analytics/analytics";
 
 interface RecordOffAppPaymentInput {
   offAppPayment: Schema<"LandlordRecordOffAppPaymentRequest">;
@@ -46,7 +48,12 @@ export function useRecordOffAppPayment() {
       }
       return recordedPayment;
     },
-    onSuccess() {
+    onSuccess(_recordedPayment, { offAppPayment }) {
+      analytics.track("lnd_offapp_recorded", {
+        method: offAppPayment.method,
+        has_proof: offAppPayment.proofFileId !== undefined,
+        by_role: currentLandlordRole(),
+      });
       if (landlordProfileId !== null) {
         void afterOffAppPaymentChanged(queryClient, landlordProfileId);
       }
@@ -83,12 +90,18 @@ export function useWithdrawOffAppPayment() {
 }
 
 /** A stored file by its id, or the short-lived link the platform already sent. */
-export type StoredFileSource = { fileId: string } | { url: string };
+export type StoredFileSource = ({ fileId: string } | { url: string }) & {
+  /** File name without extension, used when the platform sent none. */
+  fallbackName: string;
+  /** A text summary to send with the file ("Share" on 129). */
+  message?: string;
+  title?: string;
+};
 
 /**
- * Opens a stored file (the receipt PDF of 129) in the system viewer: at
- * the link the receipt carries (`pdfUrl`), otherwise at the one
- * `GET /landlord/files/{id}` gives. A link is never kept.
+ * Downloads a stored PDF (the receipt of 129) and opens the share sheet
+ * with it: from the link the receipt carries (`pdfUrl`), otherwise from
+ * the one `GET /landlord/files/{id}` gives. A link is never kept.
  */
 export function useOpenStoredFile() {
   const apiClient = useApiClient();
@@ -96,8 +109,16 @@ export function useOpenStoredFile() {
   return useMutation({
     retry: false,
     mutationFn: async (storedFile: StoredFileSource) => {
+      const share = (url: string) =>
+        shareDownloadedFile({
+          url,
+          format: "PDF",
+          fallbackName: storedFile.fallbackName,
+          message: storedFile.message,
+          title: storedFile.title,
+        });
       if ("url" in storedFile) {
-        await Linking.openURL(storedFile.url);
+        await share(storedFile.url);
         return;
       }
       const { data: fileDownload } = await apiClient.GET(
@@ -112,7 +133,7 @@ export function useOpenStoredFile() {
       if (!fileDownload) {
         throw new Error("The file answer was empty.");
       }
-      await Linking.openURL(fileDownload.url);
+      await share(fileDownload.url);
     },
   });
 }

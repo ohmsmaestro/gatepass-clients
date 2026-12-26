@@ -1,3 +1,4 @@
+import * as Device from "expo-device";
 import { Platform } from "react-native";
 import { environment } from "../../app/env";
 import { guardApi, setDeviceToken } from "../../data/api/guardApi";
@@ -15,6 +16,13 @@ const SYMMETRIC_KEY_BYTE_COUNT = 32;
 const UNKNOWN_MODEL = "Unknown";
 /** Android 10: the oldest system a gate phone may run (ARCHITECTURE section 15). */
 const MINIMUM_ANDROID_API_LEVEL = 29;
+/**
+ * A gate phone needs 3 GB of memory (GRD-NFR-007; ARCHITECTURE section 15
+ * blocks the 1–2 GB Android Go phones). The system reports what the kernel
+ * can use, which on a phone sold as 3 GB is about 2.7–2.9 GB and on one
+ * sold as 2 GB under 2 GB, so the line is drawn between them.
+ */
+const MINIMUM_TOTAL_MEMORY_BYTES = 2.5 * 1024 * 1024 * 1024;
 
 interface PhoneDescription {
   model: string;
@@ -36,14 +44,20 @@ function describePhone(): PhoneDescription {
 }
 
 /**
- * Whether this phone may be a gate phone. Only the Android version is
- * checked; the memory check of GRD-128 needs a device-information module the
- * app does not have yet.
+ * Whether this phone may be a gate phone (GRD-128): Android 10 or later
+ * and at least 3 GB of memory. A phone that does not report its memory is
+ * let through: the check must never refuse a phone it knows nothing about.
  */
 export function isPhoneSupported(): boolean {
+  if (Platform.OS !== "android") {
+    return true;
+  }
+  if (Number(Platform.Version) < MINIMUM_ANDROID_API_LEVEL) {
+    return false;
+  }
+  const totalMemoryBytes = Device.totalMemory;
   return (
-    Platform.OS !== "android" ||
-    Number(Platform.Version) >= MINIMUM_ANDROID_API_LEVEL
+    totalMemoryBytes === null || totalMemoryBytes >= MINIMUM_TOTAL_MEMORY_BYTES
   );
 }
 

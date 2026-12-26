@@ -15,7 +15,7 @@ import {
   formatDayAndMonth,
   formatFullMonthAndYear,
 } from "./format";
-import type { StatusTone } from "./status";
+import { type StatusTone, statusBadge } from "./status";
 
 /** A calendar day of the contract (`YYYY-MM-DD`) at noon in estate time. */
 function noonOf(dayKey: string): string {
@@ -49,13 +49,11 @@ interface BadgeText {
 
 /** "● Collecting" (amber) / "Complete" (green). */
 export function levyStatusBadge(status: LevyStatus): BadgeText {
-  if (status === "COMPLETE") {
-    return { label: "Complete", tone: "success", hasDot: false };
-  }
-  if (status === "CANCELLED") {
-    return { label: "Cancelled", tone: "neutral", hasDot: false };
-  }
-  return { label: "Collecting", tone: "warning", hasDot: true };
+  const badge =
+    status === "COMPLETE" || status === "CANCELLED"
+      ? statusBadge("levy", status)
+      : statusBadge("levy", "COLLECTING");
+  return { ...badge, hasDot: badge.hasDot ?? false };
 }
 
 const PAY_CHANNEL_LABELS: Record<PayChannel, string> = {
@@ -69,15 +67,6 @@ export function payChannelLabel(channel: PayChannel): string {
   return PAY_CHANNEL_LABELS[channel];
 }
 
-const SETTLEMENT_BADGES: Record<SettlementStatus, BadgeText> = {
-  PENDING: { label: "Scheduled", tone: "info", hasDot: false },
-  ON_HOLD: { label: "On hold", tone: "warning", hasDot: false },
-  PROCESSING: { label: "On its way", tone: "info", hasDot: true },
-  PAID_OUT: { label: "Paid", tone: "success", hasDot: false },
-  FAILED: { label: "Failed", tone: "danger", hasDot: false },
-  REVERSED: { label: "Reversed", tone: "danger", hasDot: false },
-};
-
 const PAY_CHANNEL_WORDS: Record<PayChannel, string> = {
   TRANSFER: "transfer",
   USSD: "USSD",
@@ -90,7 +79,8 @@ export function payChannelWords(channel: PayChannel): string {
 }
 
 export function settlementStatusBadge(status: SettlementStatus): BadgeText {
-  return SETTLEMENT_BADGES[status];
+  const badge = statusBadge("settlement", status);
+  return { ...badge, hasDot: badge.hasDot ?? false };
 }
 
 /** Whole percent of the billed units that have paid; 0 for an empty bill. */

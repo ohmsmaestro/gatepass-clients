@@ -10,6 +10,7 @@ import {
   afterReminderSent,
   afterTenancyEndChanged,
 } from "../../../shared/api/invalidate";
+import { analytics } from "../../../shared/analytics/analytics";
 
 interface CreateProposalInput {
   tenancyId: string;
@@ -98,6 +99,10 @@ export function useAnswerProposal() {
       }
       return proposal;
     },
+    onSuccess(_proposal, { answer }) {
+      // The landlord's answer to a counter-proposal, or its own withdrawal.
+      analytics.track("lnd_terms_counter_answered", { answer });
+    },
     onSettled(_proposal, _error, { tenancyId }) {
       // Also after a failure: `PROPOSAL_NOT_OPEN` means the card is out of date.
       if (landlordProfileId !== null) {
@@ -139,7 +144,13 @@ export function useEndTenancy() {
       }
       return endResult;
     },
-    onSuccess(_endResult, { tenancyId }) {
+    onSuccess(_endResult, { tenancyId, ending }) {
+      analytics.track("lnd_tenancy_end_submitted", {
+        reason: ending.reason,
+        deductions_count: ending.deductions.length,
+        stop_access: ending.stopAccessOnMoveOut === true,
+        mark_vacant: ending.markVacantAfter === true,
+      });
       if (landlordProfileId !== null) {
         void afterTenancyEndChanged(queryClient, landlordProfileId, tenancyId);
       }
@@ -174,6 +185,7 @@ export function useWithdrawTenancyEnd() {
       return tenancy;
     },
     onSuccess(_tenancy, tenancyId) {
+      analytics.track("lnd_tenancy_end_withdrawn");
       if (landlordProfileId !== null) {
         void afterTenancyEndChanged(queryClient, landlordProfileId, tenancyId);
       }
@@ -269,6 +281,7 @@ export function useSendUnitReminder() {
       return reminder;
     },
     onSuccess(_reminder, { unitId }) {
+      analytics.track("lnd_manual_reminder_sent");
       if (landlordProfileId !== null) {
         void afterReminderSent(queryClient, landlordProfileId, unitId);
       }

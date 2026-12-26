@@ -1,5 +1,6 @@
 import { AppText, CodeText, Icon, useTheme, useToast } from "@gatepass/mobile-ui";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import { copyToClipboard } from "../../../lib/externalLinks";
 import type { TokenCard } from "../model/chatView";

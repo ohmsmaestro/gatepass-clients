@@ -1,5 +1,6 @@
 /** 159 · Let's set up Palm Estate (WebSetupWelcome.dc.html) */
 import { PhoneIcon } from "@heroicons/react/24/outline";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { getSetupChecklistApi } from "@/api/overview";
 import { createSetupCallRequestApi } from "@/api/settings";
@@ -18,6 +19,7 @@ import {
   isSetupComplete,
   markSetupSkipped,
 } from "@/utils/functions/setup";
+import { track } from "@/utils/functions/track";
 
 /**
  * First-run page: the set-up checklist, how people join, and a setup call.
@@ -39,7 +41,17 @@ const Setup = () => {
   const isComplete =
     setupChecklist !== undefined && isSetupComplete(setupChecklist);
 
+  const stepsDone = setupChecklist?.done;
+  useEffect(() => {
+    if (stepsDone !== undefined) {
+      track("setup_checklist_viewed", { done: stepsDone });
+    }
+  }, [stepsDone]);
+
   function skipToOverview() {
+    if (!isComplete) {
+      track("setup_skipped");
+    }
     if (membership) {
       markSetupSkipped(membership.estateId);
     }
@@ -52,6 +64,7 @@ const Setup = () => {
       NotifyError(error.message);
       return;
     }
+    track("setup_call_requested");
     NotifySuccess("We’ll call you to book a setup visit.");
   }
 

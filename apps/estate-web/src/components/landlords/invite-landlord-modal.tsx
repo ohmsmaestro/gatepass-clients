@@ -24,6 +24,7 @@ import {
 import { joinWithAnd } from "@/utils/functions/people";
 import MessagePreview from "./message-preview";
 import UnitPicker, { type PickedUnit } from "./unit-picker";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "invite-landlord-form";
 
@@ -138,6 +139,7 @@ const InviteLandlordModal = ({
         return;
       }
 
+      track("landlord_invited", { units: values.unitIds.length });
       const sentUnits = pickedUnits;
       idempotencyKey.current = crypto.randomUUID();
       formikHelpers.resetForm();

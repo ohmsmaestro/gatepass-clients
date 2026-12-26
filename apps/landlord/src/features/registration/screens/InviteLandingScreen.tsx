@@ -17,7 +17,7 @@ import {
   useToast,
 } from "@gatepass/mobile-ui";
 import { coreColors, onDarkColors } from "@gatepass/tokens";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { navigationRef } from "../../../navigation/navigationRef";
 import {
@@ -39,6 +39,8 @@ import {
 import { useResidentApp } from "../../auth";
 import { useAcceptInviteOnAccount } from "../hooks/useAcceptInvite";
 import { type InviteLookup, useInvitePreview } from "../hooks/useInvitePreview";
+import { analytics } from "../../../shared/analytics/analytics";
+import { invitePropertyName } from "../../../shared/api/pendingContractFields";
 
 const BADGE_EDGE_LENGTH = 72;
 
@@ -89,6 +91,19 @@ export function InviteLandingScreen() {
   const isSignedIn =
     sessionStatus === "signedIn" || sessionStatus === "onboarding";
 
+  // One event per invite and state shown ("ready", "expired", "notFound", …).
+  const shownLookupKind =
+    lookup.kind === "loading" ||
+    lookup.kind === "noCode" ||
+    lookup.kind === "failed"
+      ? null
+      : lookup.kind;
+  useEffect(() => {
+    if (shownLookupKind !== null) {
+      analytics.track("lnd_invite_opened", { status: shownLookupKind });
+    }
+  }, [shownLookupKind, inviteCode]);
+
   /** "Sign in": the invite is accepted on the account that signs in. */
   function goToSignIn() {
     if (inviteCode !== null && lookup.kind === "ready") {
@@ -101,6 +116,7 @@ export function InviteLandingScreen() {
     if (inviteCode === null) {
       return;
     }
+    analytics.track("lnd_invite_accept_tapped");
     useRegistrationDraftStore.getState().acceptInvite(inviteCode, invite);
     navigation.navigate("SignupDetails");
   }
@@ -124,6 +140,7 @@ export function InviteLandingScreen() {
       return;
     }
     setAcceptError(null);
+    analytics.track("lnd_invite_accept_tapped");
     acceptOnAccount.mutate(inviteCode, {
       onSuccess({ needsOnboarding }) {
         showToast(copy.signedInInvite.accepted);
@@ -272,7 +289,11 @@ function InviteSummary({
       <View style={styles.heading}>
         <AppText variant="eyebrow" tone="action">
           {isCaretakerInvite
-            ? copy.s103.caretakerEyebrow(invite.estateName)
+            ? // Adopt when contract field lands (LND-138): the property's
+              // name; the estate's while the preview carries none.
+              copy.s103.caretakerEyebrow(
+                invitePropertyName(invite) ?? invite.estateName,
+              )
             : copy.s103.eyebrow(invite.estateName)}
         </AppText>
         <AppText variant="largeTitle">

@@ -8,6 +8,7 @@ export type IconName =
   | "bolt"
   | "building"
   | "calendar"
+  | "camera"
   | "call"
   | "card"
   | "cash"
@@ -91,6 +92,13 @@ function iconShapes(name: IconName): ReactNode {
         <>
           <Path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
           <Path d="M10 20a2 2 0 0 0 4 0" />
+        </>
+      );
+    case "camera":
+      return (
+        <>
+          <Path d="M4.5 8h3l1.5-2.5h6L16.5 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+          <Circle cx={12} cy={13.5} r={3.5} />
         </>
       );
     case "chat":

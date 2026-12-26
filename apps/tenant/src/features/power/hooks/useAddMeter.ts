@@ -1,6 +1,8 @@
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { analytics } from "../../../lib/analytics";
+import { toAppError } from "../../../lib/errors";
 import { afterMetersChanged } from "../../../data/invalidate";
 import { queryKeys } from "../../../data/keys";
 import {
@@ -53,7 +55,24 @@ export function useMeterValidation(request: ValidateMeterRequest | null) {
       if (request === null) {
         throw new Error("There is no meter to check.");
       }
-      return validateMeter(apiClient, request);
+      return validateMeter(apiClient, request).then(
+        (validation) => {
+          analytics.track("meter_validated", {
+            disco: request.disco,
+            type: request.type,
+            result: "found",
+          });
+          return validation;
+        },
+        (thrownValue: unknown) => {
+          analytics.track("meter_validated", {
+            disco: request.disco,
+            type: request.type,
+            result: toAppError(thrownValue).code,
+          });
+          throw thrownValue;
+        },
+      );
     },
   });
 }
@@ -70,7 +89,11 @@ export function useCreateMeter() {
       request: CreateMeterRequest;
       idempotencyKey: string;
     }) => createMeter(apiClient, submission.request, submission.idempotencyKey),
-    onSuccess() {
+    onSuccess(_meter, { request }) {
+      analytics.track("meter_saved", {
+        disco: request.disco,
+        type: request.type,
+      });
       const tenancyId = useSessionStore.getState().activeTenancyId;
       if (tenancyId !== null) {
         void afterMetersChanged(queryClient, tenancyId);

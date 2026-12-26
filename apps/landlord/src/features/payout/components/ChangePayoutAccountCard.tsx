@@ -35,6 +35,7 @@ import type { PayoutSchedule } from "../model/payoutForm";
 import { AccountNameStatus } from "./AccountNameStatus";
 import { BankPickerSheet } from "./BankPickerSheet";
 import { ScreenCaptureBlock } from "./ScreenCaptureBlock";
+import { analytics } from "../../../shared/analytics/analytics";
 
 const ACCOUNT_NUMBER_DISPLAY_LENGTH = "0123 4548 21".length;
 
@@ -135,6 +136,7 @@ export function ChangePayoutAccountCard({
       },
       {
         onSuccess(saveResult) {
+          analytics.track("lnd_payout_changed");
           allowLeaving();
           onChanged(saveResult);
         },
@@ -168,7 +170,11 @@ export function ChangePayoutAccountCard({
   }
 
   async function confirmWithPin() {
+    analytics.track("lnd_payout_change_started");
     const stepUpToken = await askForPin();
+    analytics.track("lnd_payout_change_pin_result", {
+      ok: stepUpToken !== null,
+    });
     if (stepUpToken !== null) {
       save(stepUpToken, true);
     }
@@ -219,6 +225,7 @@ export function ChangePayoutAccountCard({
               field.onChange(formatNubanInput(enteredText))
             }
             onBlur={field.onBlur}
+            ref={field.ref}
             editable={!isBusy}
             keyboardType="number-pad"
             maxLength={ACCOUNT_NUMBER_DISPLAY_LENGTH}

@@ -1,6 +1,7 @@
 import { AppText, Icon, type IconName, useTheme } from "@gatepass/mobile-ui";
 import { accentColors, coreColors } from "@gatepass/tokens";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 
 export type ShareChannelKey = "WHATSAPP" | "SMS" | "COPY_LINK" | "OTHER";

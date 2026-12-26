@@ -13,6 +13,7 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import { useOnboardingProgress } from "../../../app/onboardingProgress";
 import { findRentedHome } from "../../../app/onboardingSteps";
 import { copy } from "../../../copy/en";
@@ -39,6 +40,9 @@ export function FirstRun() {
     if (user) {
       await useDevicePreferencesStore.getState().markFirstRunSeen(user.id);
     }
+    analytics.track("first_run_action", {
+      action: shouldOpenNewPass ? "make_pass" : "skip",
+    });
     if (shouldOpenNewPass) {
       usePendingNavigationStore.getState().requestNewPass();
     }

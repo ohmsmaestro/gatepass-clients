@@ -3,6 +3,7 @@ import { reloadAccount, useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { afterProfileSaved } from "../../../shared/api/invalidate";
 import { useLandlordProfileId } from "../../../shared/api/landlordProfile";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /** What 140 may change: the email and the photo. Leave out what stays. */
 type ProfileChanges = Pick<
@@ -34,7 +35,16 @@ export function useProfileUpdate() {
       await reloadAccount(apiClient).catch(() => null);
       return updatedUser;
     },
-    onSuccess() {
+    onSuccess(_updatedUser, profileChanges) {
+      analytics.track("lnd_profile_saved", {
+        // Which fields were sent: "email", "photo" or "email,photo".
+        changed: [
+          profileChanges.email === undefined ? null : "email",
+          profileChanges.photoFileId === undefined ? null : "photo",
+        ]
+          .filter((changedField) => changedField !== null)
+          .join(","),
+      });
       if (landlordProfileId !== null) {
         void afterProfileSaved(queryClient, landlordProfileId);
       }

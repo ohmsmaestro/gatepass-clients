@@ -33,6 +33,7 @@ import {
 } from "@/utils/functions/api-error";
 import { serverNow } from "@/utils/functions/dates";
 import { SIGN_IN_PATH } from "@/utils/functions/navigation";
+import { track } from "@/utils/functions/track";
 
 /**
  * The countdown runs to the platform's `resendAt`: the one of the sign-in
@@ -88,6 +89,8 @@ const ConfirmDeviceForm = ({ challenge }: ConfirmDeviceFormProps) => {
   const resendSecondsLeft = useCountdown(resendAt);
   const callingSecondsLeft = useCountdown(callingUntil);
   const lastSubmittedCode = useRef("");
+  /** The channel of the latest resend; unknown for the first code. */
+  const lastResendChannel = useRef<OtpResendChannel>();
 
   function showVerifyError(error: ApiError) {
     switch (error.code) {
@@ -121,12 +124,21 @@ const ConfirmDeviceForm = ({ challenge }: ConfirmDeviceFormProps) => {
     validationSchema: confirmDeviceSchema,
     async onSubmit(values) {
       setCodeError(null);
+      track("signin_submitted", {
+        trusted: values.trustDevice,
+        channel: lastResendChannel.current,
+      });
       const [, error] = await verifyRequest.makeRequest({
         challengeId: challenge.challengeId,
         code: values.code,
         trustDevice: values.trustDevice,
       });
       if (error) {
+        track("signin_failed", {
+          trusted: values.trustDevice,
+          channel: lastResendChannel.current,
+          code: error.code,
+        });
         showVerifyError(error);
         return;
       }
@@ -134,7 +146,12 @@ const ConfirmDeviceForm = ({ challenge }: ConfirmDeviceFormProps) => {
       if (!hasSession) {
         NotifyError("We couldn’t open your session. Sign in again.");
         navigate(SIGN_IN_PATH, { replace: true });
+        return;
       }
+      track("signin_succeeded", {
+        trusted: values.trustDevice,
+        channel: lastResendChannel.current,
+      });
     },
   });
 
@@ -166,6 +183,7 @@ const ConfirmDeviceForm = ({ challenge }: ConfirmDeviceFormProps) => {
       );
       return;
     }
+    lastResendChannel.current = channel;
     setResendAt(resendTimeFrom(resendResponse.resendAt));
     setCodeError(null);
     if (channel === "VOICE") {

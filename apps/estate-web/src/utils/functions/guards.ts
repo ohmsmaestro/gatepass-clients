@@ -1,5 +1,6 @@
 import { formatTime } from "./format";
 import type { BadgeContent } from "./people";
+import { statusBadge } from "./status";
 import type {
   Guard,
   GuardRole,
@@ -32,18 +33,14 @@ export function guardStatusBadge(
   status: GuardStatus,
   isOnShift: boolean,
 ): BadgeContent {
-  if (status === "SETUP_PENDING") {
-    return { label: "PIN not set", tone: "warning" };
+  if (
+    status === "SETUP_PENDING" ||
+    status === "PIN_RESET" ||
+    status === "REMOVED"
+  ) {
+    return statusBadge("guard", status);
   }
-  if (status === "PIN_RESET") {
-    return { label: "PIN reset", tone: "warning" };
-  }
-  if (status === "REMOVED") {
-    return { label: "Removed", tone: "neutral" };
-  }
-  return isOnShift
-    ? { label: "On shift", tone: "success", hasDot: true }
-    : { label: "Off", tone: "neutral" };
+  return statusBadge("guard", isOnShift ? "ON_SHIFT" : "OFF");
 }
 
 /** "Musa Abubakar" → "Musa A.": how a guard is named on a gate card. */
@@ -87,15 +84,6 @@ export function isWorkedShift(shift: GuardShiftRow): boolean {
   return !CANCELLED_SHIFT_STATES.includes(shift.state);
 }
 
-const SHIFT_STATE_BADGES: Record<GuardShiftRow["state"], BadgeContent> = {
-  DRAFT: { label: "Draft", tone: "neutral" },
-  PUBLISHED: { label: "Coming up", tone: "info" },
-  SIGNED_IN: { label: "On shift", tone: "success", hasDot: true },
-  COMPLETED: { label: "Worked", tone: "neutral" },
-  MISSED: { label: "Missed", tone: "danger" },
-  CANCELLED: { label: "Cancelled", tone: "neutral" },
-};
-
 export function shiftStateBadge(state: GuardShiftRow["state"]): BadgeContent {
-  return SHIFT_STATE_BADGES[state];
+  return statusBadge("shift", state);
 }

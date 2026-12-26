@@ -31,6 +31,7 @@ import {
   resultSectionsOf,
 } from "@/utils/functions/search";
 import SearchResultRow from "./search-result-row";
+import { track } from "@/utils/functions/track";
 
 const PANEL_VALUE = "search";
 const SEARCH_DEBOUNCE_MILLISECONDS = 200;
@@ -72,6 +73,8 @@ const GlobalSearch = () => {
   const [activeRowNumber, setActiveRowNumber] = useState(0);
   const [recentRows, setRecentRows] = useState<SearchRow[]>([]);
   const listReference = useRef<HTMLDivElement>(null);
+  /** Set by ⌘K or "/": tells `search_opened` how the palette was opened. */
+  const wasOpenedByShortcut = useRef(false);
 
   const isSearching = search.length >= SEARCH_MINIMUM_LENGTH;
   const searchRequest = useFetcher(
@@ -98,7 +101,11 @@ const GlobalSearch = () => {
       setSearch("");
       setActiveRowNumber(0);
       setRecentRows(readRecentRows(userId));
+      track("search_opened", {
+        via: wasOpenedByShortcut.current ? "shortcut" : "button",
+      });
     }
+    wasOpenedByShortcut.current = false;
   }, [isOpen, userId, applySearch]);
 
   useEffect(() => {
@@ -115,6 +122,7 @@ const GlobalSearch = () => {
         document.querySelector('[role="dialog"]') === null;
       if (isCommandK || isSlash) {
         event.preventDefault();
+        wasOpenedByShortcut.current = true;
         openPanel(PANEL_VALUE);
       }
     }
@@ -206,6 +214,14 @@ const GlobalSearch = () => {
     resultSectionsOf(searchResponse).length === 0 &&
     !allRows.some((searchRow) => searchRow.key.startsWith("page-"));
 
+  // Only the length of what was typed is sent, never the words.
+  const searchLength = search.length;
+  useEffect(() => {
+    if (hasNoMatch) {
+      track("search_no_results", { queryLength: searchLength });
+    }
+  }, [hasNoMatch, searchLength]);
+
   // The keyboard's row stays in view as it moves.
   useEffect(() => {
     listReference.current
@@ -221,6 +237,13 @@ const GlobalSearch = () => {
     ) {
       rememberRecentResult(userId, searchRow);
     }
+    const openedSection = sections.find((searchSection) =>
+      searchSection.rows.includes(searchRow),
+    );
+    track("search_result_opened", {
+      group: openedSection?.key,
+      queryLength: search.length,
+    });
     // Leaving for the row's page also drops `?panel=search`.
     navigate(searchRow.path);
   }

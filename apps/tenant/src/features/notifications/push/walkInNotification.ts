@@ -7,6 +7,7 @@ import { environment } from "../../../app/env";
 import { CLIENT_NAME, refreshAccessToken } from "../../../app/session";
 import { copy } from "../../../copy/en";
 import { resolveTenantContext } from "../../../lib/access";
+import { analytics } from "../../../lib/analytics";
 import {
   PUSH_CHANNELS,
   WALK_IN_ACTIONS,
@@ -356,6 +357,18 @@ export async function answerWalkInFromNotification(
   } catch {
     outcome = { kind: "failed" };
   }
+  analytics.track("walkin_answered", {
+    surface: "lock_screen",
+    decision: decision === "ALLOW" ? "approved" : "denied",
+    result:
+      outcome.kind === "sent"
+        ? "ok"
+        : outcome.kind === "alreadyAnswered"
+          ? "already_decided"
+          : outcome.kind === "ended"
+            ? "expired"
+            : "failed",
+  });
   const { title, body } = resultWords(outcome, decision, pushData.values);
   try {
     await Notifications.dismissNotificationAsync(originalIdentifier);

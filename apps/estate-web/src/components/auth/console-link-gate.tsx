@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import { checkConsoleLinkApi } from "@/api/auth";
 import type { ApiError } from "@/api/client/request";
@@ -7,6 +7,7 @@ import { useFetcher } from "@/components/hooks/use-fetcher";
 import Button from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PageLoader } from "@/components/ui/page-loader";
+import AuthContext from "@/context/auth-context";
 import AuthColumn from "./auth-column";
 import type { LinkExpiredLocationState } from "./auth-navigation-state";
 
@@ -45,13 +46,28 @@ interface ConsoleLinkGateProps {
  * Checks an emailed link before its password form is shown
  * (`GET /auth/console/links/{token}`). An expired or used link goes to the
  * link-expired page; any other failure offers "Try again".
+ *
+ * An invite or approval link names its estate (`estateId`). It is kept as
+ * the estate to open, so a person who already belongs to another estate
+ * lands in the one the link is for once the password is set.
  */
 const ConsoleLinkGate = ({
   token,
   linkKind,
   children,
 }: ConsoleLinkGateProps) => {
+  const { preferEstate } = AuthContext.useContainer();
   const linkRequest = useFetcher(checkConsoleLinkApi, { token }, ["token"]);
+
+  const linkEstateId =
+    linkRequest.response?.valid === true
+      ? (linkRequest.response.estateId ?? null)
+      : null;
+  useEffect(() => {
+    if (linkEstateId) {
+      preferEstate(linkEstateId);
+    }
+  }, [linkEstateId, preferEstate]);
 
   if (linkRequest.error) {
     if (isLinkEndedError(linkRequest.error)) {

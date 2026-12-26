@@ -7,7 +7,8 @@ import {
   todayDayKey,
 } from "@gatepass/core";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { BottomSheet } from "./BottomSheet";

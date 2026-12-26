@@ -46,8 +46,13 @@ type CoreRouteParameters = {
   ResetPassword: { phone?: string } | undefined;
   ResetPasswordDone:
     | {
-        /** Device time of the successful reset, ISO 8601. */
+        /**
+         * When the password changed, ISO 8601: from the reset answer, or
+         * the device time of that answer.
+         */
         changedAt?: string;
+        /** When payouts resume, ISO 8601, when the reset answer said so. */
+        payoutsResumeAt?: string;
       }
     | undefined;
   InviteLanding: { code?: string } | undefined;

@@ -38,6 +38,7 @@ import {
   normalizePlate,
   watchlistLastsLabel,
 } from "@/utils/functions/watchlist";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "add-watchlist-form";
 const NO_INCIDENT = "";
@@ -172,6 +173,13 @@ const AddWatchlistModal = ({
         setSubmitError(addErrorMessage(error));
         return;
       }
+      track("watchlist_added", {
+        action: values.action,
+        lasts: values.lasts,
+        source: incidentId ? "INCIDENT" : visitId ? "VISIT" : "DIRECT",
+        hasPhone: values.phone.trim() !== "",
+        hasPlate: plate !== "",
+      });
       NotifySuccess(
         "Added to the watchlist · gate phones updated within a minute",
       );

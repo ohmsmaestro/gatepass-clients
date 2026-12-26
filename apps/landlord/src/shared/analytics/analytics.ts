@@ -9,6 +9,8 @@ import {
   useConnectivityStore,
 } from "@gatepass/mobile-shell/native";
 import Constants from "expo-constants";
+import { useEffect, useRef } from "react";
+import { resolveLandlordContext } from "../bootstrap/landlordContext";
 
 type NoProperties = Record<string, never>;
 
@@ -150,6 +152,17 @@ export const analytics = createAnalytics<LandlordAnalyticsEvents>({
 export const crashReporter = createCrashReporter();
 crashReporter.setContext({ release: Constants.expoConfig?.version });
 
+/**
+ * Who acts in the app, for the `by_role` property: "LANDLORD" or
+ * "CARETAKER" ("UNKNOWN" without a landlord context).
+ */
+export function currentLandlordRole(): string {
+  return (
+    resolveLandlordContext(useSessionStore.getState().memberships)?.role ??
+    "UNKNOWN"
+  );
+}
+
 let isInitialized = false;
 
 /**
@@ -163,8 +176,13 @@ export function initializeAnalytics(): void {
   }
   isInitialized = true;
   analytics.setOnline(useConnectivityStore.getState().isOnline);
-  useConnectivityStore.subscribe((connectivity) => {
+  useConnectivityStore.subscribe((connectivity, previousConnectivity) => {
     analytics.setOnline(connectivity.isOnline);
+    // The offline notices appear when the connection goes; the event
+    // waits in the queue and leaves with the next connection.
+    if (!connectivity.isOnline && previousConnectivity.isOnline) {
+      analytics.track("lnd_offline_banner_shown");
+    }
   });
   useSessionStore.subscribe((session, previousSession) => {
     if (
@@ -172,6 +190,26 @@ export function initializeAnalytics(): void {
       previousSession.status !== "signedOut"
     ) {
       analytics.reset();
+    }
+  });
+}
+
+/**
+ * Tracks once per mounted screen, as soon as `isReady` is true: the
+ * "viewed" events, which wait for the data they describe.
+ *
+ * ```ts
+ * useTrackWhen(dispute !== undefined, () =>
+ *   analytics.track("lnd_dispute_viewed", { days_left: dispute.daysLeft }),
+ * );
+ * ```
+ */
+export function useTrackWhen(isReady: boolean, trackEvent: () => void): void {
+  const hasTracked = useRef(false);
+  useEffect(() => {
+    if (isReady && !hasTracked.current) {
+      hasTracked.current = true;
+      trackEvent();
     }
   });
 }

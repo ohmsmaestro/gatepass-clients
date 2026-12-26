@@ -50,6 +50,7 @@ import {
 } from "@/utils/functions/conflict";
 import { formatLongWeekday } from "@/utils/functions/format";
 import { RefetchHairline } from "@/components/ui/refetch-hairline";
+import { track } from "@/utils/functions/track";
 
 /** Cache tags of this list (estate SYSTEM_DESIGN section 11). */
 const LIST_CACHE_TAGS: readonly string[] = ["gate"];
@@ -216,6 +217,25 @@ const GateActivity = () => {
     listState.page,
   ].join("|");
   useEffect(() => setNewEntryCount(0), [listKey]);
+
+  // One event per applied change of the filters, none for the first view.
+  const hasQuery = listState.search !== "";
+  const dateRangeKey =
+    dateFilter === TODAY ? "TODAY" : isRange ? LAST_7_DAYS : "DAY";
+  const filterKey = [tab, gateId, dateFilter, hasQuery].join("|");
+  const trackedFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (trackedFilterKey.current === filterKey) {
+      return;
+    }
+    trackedFilterKey.current = filterKey;
+    track("gate_activity_filtered", {
+      tab,
+      hasQuery,
+      gateFiltered: gateId !== ALL_GATES,
+      date: dateRangeKey,
+    });
+  }, [filterKey, tab, hasQuery, gateId, dateRangeKey]);
 
   function showNewEntries() {
     setNewEntryCount(0);

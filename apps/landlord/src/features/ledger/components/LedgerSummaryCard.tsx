@@ -4,7 +4,7 @@ import {
   MoneyText,
   SegmentedProgressBar,
 } from "@gatepass/mobile-ui";
-import { statusColors } from "@gatepass/tokens";
+import { radii, statusColors } from "@gatepass/tokens";
 import { StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
 import { HeroAmount } from "../../portfolio";
@@ -64,5 +64,5 @@ const styles = StyleSheet.create({
   totals: { flexDirection: "row", gap: 16 },
   total: { flex: 1, gap: 2 },
   awaitingLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { width: 8, height: 8, borderRadius: radii.pill },
 });

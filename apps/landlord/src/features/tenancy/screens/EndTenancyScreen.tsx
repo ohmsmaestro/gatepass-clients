@@ -18,7 +18,6 @@ import {
   SkeletonGroup,
   SkeletonKeyValueCard,
   ToggleRow,
-  UploadButton,
   useTheme,
 } from "@gatepass/mobile-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,6 +40,7 @@ import {
   useWritesDisabledOffline,
 } from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
+import { FileUploadZone } from "../../../shared/uploads/FileUploadZone";
 import {
   UploadedFileRow,
   uploadFailureMessage,
@@ -62,6 +62,7 @@ import {
   refundLeftForDeduction,
   refusedEndTenancyFields,
 } from "../model/endTenancyForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const NOTICE_LETTER_KINDS = ["pdf"] as const;
 const MOVE_OUT_PHOTO_KINDS = ["image"] as const;
@@ -221,7 +222,7 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
     }
     setBlockingNotice(null);
     setIsConfirmOpen(true);
-  });
+  }, announceFirstInvalidField);
 
   function submit() {
     const formValues = getValues();
@@ -435,12 +436,12 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
                   }
                 />
               ) : (
-                <UploadButton
+                <FileUploadZone
+                  uploads={noticeLetter}
                   icon="document"
                   title={copy.s124.addNoticeLetter}
                   detail={copy.s124.addNoticeLetterDetail}
                   isDisabled={isSubmitting}
-                  onPress={() => void noticeLetter.pickFiles()}
                 />
               )}
               {noticeLetter.pickFailure ? (
@@ -485,12 +486,12 @@ function EndTenancyForm({ tenancy, onTenancyChanged }: EndTenancyFormProps) {
                 />
               ))}
               {moveOutPhotos.canAddMore ? (
-                <UploadButton
+                <FileUploadZone
+                  uploads={moveOutPhotos}
                   icon="image"
                   title={copy.s124.addPhotos}
                   detail={copy.s124.addPhotosDetail}
                   isDisabled={isSubmitting}
-                  onPress={() => void moveOutPhotos.pickFiles()}
                 />
               ) : null}
               {moveOutPhotos.pickFailure ? (

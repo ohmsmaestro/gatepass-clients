@@ -1,6 +1,7 @@
 import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { createAppPin } from "@gatepass/mobile-shell/native";
 import { useMutation } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { ensureDevicePassKey, prepareDevicePassKey } from "../../passes";
 
 /**
@@ -16,6 +17,7 @@ export function useCreatePin() {
   return useMutation({
     mutationFn: async (pin: string) => {
       const answer = await createAppPin({ apiClient, pin });
+      analytics.track("signup_step_completed", { step: "pin" });
       try {
         await prepareDevicePassKey();
         if (useSessionStore.getState().activeTenancyId !== null) {

@@ -65,7 +65,8 @@ interface EditUnitDrawerProps {
 /**
  * `/units/:unitId?drawer=edit`: the number, street, bedrooms, parking and
  * service charge band of one unit, saved with `If-Match`. The kind, the
- * block and the people of the unit are not edited here.
+ * block and the people of the unit are not edited here, and the number is
+ * read-only once a landlord is linked.
  */
 const EditUnitDrawer = ({
   isOpen,
@@ -77,6 +78,9 @@ const EditUnitDrawer = ({
   const { streets, serviceChargeBands } = EstateContext.useContainer();
   const updateUnitRequest = useRequest(updateUnitApi);
   const isHouse = unit.kind === "HOUSE";
+  // The landlord's listing and the tenant's passes carry the label: once
+  // a landlord is linked the number is read-only (EST-084).
+  const isNumberLocked = Boolean(unit.landlordProfileId);
 
   const ensureStreets = streets.ensure;
   const ensureBands = serviceChargeBands.ensure;
@@ -96,7 +100,11 @@ const EditUnitDrawer = ({
       const [unitDetail, error] = await updateUnitRequest.makeRequest({
         unitId: unit.id,
         version: unit.version,
-        ...(isHouse ? { houseNumber: unitNumber } : { flatNumber: unitNumber }),
+        ...(isNumberLocked
+          ? {}
+          : isHouse
+            ? { houseNumber: unitNumber }
+            : { flatNumber: unitNumber }),
         streetId: values.streetId,
         bedrooms: Number(values.bedrooms),
         parkingSpaces:
@@ -186,8 +194,21 @@ const EditUnitDrawer = ({
             type="text"
             label={isHouse ? "House number" : "Flat number"}
             dimension="md"
-            isRequired
+            isRequired={!isNumberLocked}
+            readOnly={isNumberLocked}
+            aria-readonly={isNumberLocked}
             autoComplete="off"
+            helperText={
+              isNumberLocked
+                ? // Proposed copy
+                  "Can’t be changed once a landlord is linked"
+                : undefined
+            }
+            className={
+              isNumberLocked
+                ? "[&_input]:cursor-not-allowed [&_input]:bg-paper [&_input]:text-content-muted"
+                : undefined
+            }
             {...formik.getFieldProps("houseNumber")}
             error={
               formik.touched.houseNumber || formik.submitCount > 0

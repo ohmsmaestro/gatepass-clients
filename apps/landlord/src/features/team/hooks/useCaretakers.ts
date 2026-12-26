@@ -7,6 +7,7 @@ import {
   requireLandlordProfileHeader,
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
+import { analytics } from "../../../shared/analytics/analytics";
 
 /** `GET /landlord/caretakers`: every caretaker with properties and permissions (138). */
 export function useCaretakers() {
@@ -59,7 +60,13 @@ export function useInviteCaretaker() {
       }
       return invitedCaretaker;
     },
-    onSuccess: refreshAfterChange,
+    onSuccess(_createdCaretaker, caretaker) {
+      analytics.track("lnd_caretaker_invited", {
+        permissions: [...caretaker.permissions].sort().join(","),
+        properties: caretaker.propertyIds.length,
+      });
+      refreshAfterChange();
+    },
   });
 }
 
@@ -103,7 +110,10 @@ export function useUpdateCaretaker() {
       }
       return caretaker;
     },
-    onSuccess: refreshAfterChange,
+    onSuccess() {
+      analytics.track("lnd_caretaker_updated");
+      refreshAfterChange();
+    },
   });
 }
 
@@ -125,7 +135,10 @@ export function useRemoveCaretaker() {
         },
       });
     },
-    onSuccess: refreshAfterChange,
+    onSuccess() {
+      analytics.track("lnd_caretaker_removed");
+      refreshAfterChange();
+    },
   });
 }
 

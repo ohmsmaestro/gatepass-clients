@@ -13,6 +13,7 @@ import { copy } from "../../../copy/en";
 import { afterWalkInAnswered } from "../../../data/invalidate";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import { useIsRealtimeConnected } from "../../../data/realtime";
+import { analytics } from "../../../lib/analytics";
 import { toAppError } from "../../../lib/errors";
 import { serverNow } from "../../../lib/serverClock";
 import { decideWalkIn } from "../../home";
@@ -102,7 +103,11 @@ export interface WalkInAnswer {
  * never decides twice) and settles on the outcome. Never optimistic: the
  * outcome appears only when the platform has answered.
  */
-export function useWalkInAnswer(walkInRequest: WalkInRequest): WalkInAnswer {
+export function useWalkInAnswer(
+  walkInRequest: WalkInRequest,
+  /** Where the answer is given from, for analytics. */
+  surface: "home_card" | "request_view" = "request_view",
+): WalkInAnswer {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   const { keyFor } = useSubmissionKey();
@@ -121,6 +126,22 @@ export function useWalkInAnswer(walkInRequest: WalkInRequest): WalkInAnswer {
   // Ticks the screen over the household and expiry times as well.
   useServerCountdown(walkInRequest.householdAt);
   useServerCountdown(walkInRequest.expiresAt);
+
+  // When this card or view first showed the request, for `seconds_to_answer`.
+  const [shownAt] = useState(() => Date.now());
+  useEffect(() => {
+    analytics.track("walkin_received", { surface });
+  }, [surface, walkInRequest.id]);
+  const trackAnswer = (
+    decision: WalkInDecision,
+    result: "ok" | "already_decided" | "expired" | "failed",
+  ) =>
+    analytics.track("walkin_answered", {
+      surface,
+      decision: decision === "ALLOW" ? "approved" : "denied",
+      seconds_to_answer: Math.round((Date.now() - shownAt) / 1000),
+      result,
+    });
 
   const decisionMutation = useMutation({
     mutationFn: ({
@@ -161,15 +182,23 @@ export function useWalkInAnswer(walkInRequest: WalkInRequest): WalkInAnswer {
       },
       {
         onSuccess() {
+          trackAnswer(decision, "ok");
           setLocalOutcome({
             kind: decision === "ALLOW" ? "allowed" : "declined",
             by: "you",
           });
         },
         onError(thrownValue) {
-          const refusedOutcome = outcomeFromErrorCode(
-            toAppError(thrownValue).code,
+          const errorCode = toAppError(thrownValue).code;
+          trackAnswer(
+            decision,
+            errorCode === "WALKIN_ALREADY_DECIDED"
+              ? "already_decided"
+              : errorCode === "WALKIN_EXPIRED"
+                ? "expired"
+                : "failed",
           );
+          const refusedOutcome = outcomeFromErrorCode(errorCode);
           if (refusedOutcome !== null) {
             setLocalOutcome(refusedOutcome);
           } else {

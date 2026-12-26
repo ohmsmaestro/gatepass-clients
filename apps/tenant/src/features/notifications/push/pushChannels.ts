@@ -1,5 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import { environment } from "../../../app/env";
 import { copy } from "../../../copy/en";
 
 /**
@@ -15,6 +16,17 @@ export const PUSH_CHANNELS = {
   security: "security",
   support: "support",
 } as const;
+
+/**
+ * The sound of a walk-in request (TEN-113): the file the
+ * `expo-notifications` plugin bundles (app.config.ts), named without its
+ * folder. A build without the file plays the default sound. Android
+ * fixes a channel's sound when the channel is first created: a phone that
+ * already has `gate-requests` keeps its sound until the app is reinstalled.
+ */
+export const GATE_REQUEST_SOUND = environment.hasGateRequestSound
+  ? "gate_request.wav"
+  : "default";
 
 export type PushChannelId = (typeof PUSH_CHANNELS)[keyof typeof PUSH_CHANNELS];
 
@@ -38,7 +50,7 @@ async function setUp(): Promise<void> {
         // The request is readable and answerable on the lock screen.
         lockscreenVisibility:
           Notifications.AndroidNotificationVisibility.PUBLIC,
-        sound: "default",
+        sound: GATE_REQUEST_SOUND,
         enableVibrate: true,
         bypassDnd: false,
       },

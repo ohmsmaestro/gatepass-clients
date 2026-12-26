@@ -77,99 +77,152 @@ const easProjectId = process.env.EAS_PROJECT_ID?.trim() || undefined;
  */
 const UNIVERSAL_LINK_HOST = "gatepass.ng";
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
-  ...config,
-  name: `Gatepass${variantSettings.nameSuffix}`,
-  slug: "gatepass-tenant",
-  version: "0.1.0",
-  scheme: "gatepass",
-  orientation: "portrait",
-  userInterfaceStyle: "light",
-  platforms: ["ios", "android"],
-  // An over-the-air update can only reach a binary with the same native
-  // fingerprint (ARCHITECTURE: release). Channels are set per EAS profile.
-  runtimeVersion: { policy: "fingerprint" },
-  updates: {
-    enabled: easProjectId !== undefined,
-    ...(easProjectId === undefined
-      ? {}
-      : { url: `https://u.expo.dev/${easProjectId}` }),
-    checkAutomatically: "ON_LOAD",
-    fallbackToCacheTimeout: 0,
-  },
-  ios: {
-    bundleIdentifier: applicationIdentifier,
-    supportsTablet: false,
-    associatedDomains: [`applinks:${UNIVERSAL_LINK_HOST}`],
-    infoPlist: {
-      LSApplicationQueriesSchemes: [...QUERIED_URL_SCHEMES],
+/**
+ * The oldest OS versions the app installs on (TEN-101): iOS 15 and
+ * Android 8.0 (API 26). React Native itself asks for iOS 15.1, the first
+ * iOS 15 release its libraries build against, so that is the value set.
+ */
+const IOS_DEPLOYMENT_TARGET = "15.1";
+const ANDROID_MINIMUM_SDK_VERSION = 26;
+
+/**
+ * The sound of a walk-in request (TEN-113), on the Android channel
+ * `gate-requests` and in the iOS push payload. The file is bundled by the
+ * `expo-notifications` plugin when `GATE_REQUEST_SOUND_FILE` exists.
+ * NO SOUND ASSET EXISTS YET: design has to supply
+ * `assets/sounds/gate_request.wav`; until it is there the plugin entry is
+ * left out (a missing file fails the native build) and both platforms
+ * play the default sound.
+ */
+const GATE_REQUEST_SOUND_FILE = "./assets/sounds/gate_request.wav";
+
+/** The app has no Node typings; the config itself runs in Node. */
+interface FileSystemModule {
+  existsSync: (filePath: string) => boolean;
+}
+
+function isGateRequestSoundPresent(projectRoot: string): boolean {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fileSystem = require("node:fs") as FileSystemModule;
+  return fileSystem.existsSync(
+    `${projectRoot}/${GATE_REQUEST_SOUND_FILE.replace("./", "")}`,
+  );
+}
+
+export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
+  const hasGateRequestSound = isGateRequestSoundPresent(projectRoot);
+  return {
+    ...config,
+    name: `Gatepass${variantSettings.nameSuffix}`,
+    slug: "gatepass-tenant",
+    version: "0.1.0",
+    scheme: "gatepass",
+    orientation: "portrait",
+    userInterfaceStyle: "light",
+    platforms: ["ios", "android"],
+    // An over-the-air update can only reach a binary with the same native
+    // fingerprint (ARCHITECTURE: release). Channels are set per EAS profile.
+    runtimeVersion: { policy: "fingerprint" },
+    updates: {
+      enabled: easProjectId !== undefined,
+      ...(easProjectId === undefined
+        ? {}
+        : { url: `https://u.expo.dev/${easProjectId}` }),
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
     },
-  },
-  android: {
-    package: applicationIdentifier,
-    intentFilters: [
-      {
-        action: "VIEW",
-        autoVerify: true,
-        data: [
-          { scheme: "https", host: UNIVERSAL_LINK_HOST, pathPrefix: "/i/" },
-        ],
-        category: ["BROWSABLE", "DEFAULT"],
+    ios: {
+      bundleIdentifier: applicationIdentifier,
+      supportsTablet: false,
+      deploymentTarget: IOS_DEPLOYMENT_TARGET,
+      // A walk-in request breaks through Focus and the notification summary
+      // (`interruption-level: time-sensitive`, TEN-113). The capability has
+      // to be switched on for the App ID in the Apple developer account.
+      entitlements: {
+        "com.apple.developer.usernotifications.time-sensitive": true,
       },
-    ],
-  },
-  plugins: [
-    "expo-dev-client",
-    "expo-font",
-    "expo-secure-store",
-    "expo-updates",
-    [
-      "expo-notifications",
-      {
-        // A push that names no channel lands on "Gate activity"; the app
-        // creates the six channels at start (TEN-113).
-        defaultChannel: "gate-activity",
-        // iOS wakes the app for a data-only push (walk-in recap, expiry).
-        enableBackgroundRemoteNotifications: true,
+      associatedDomains: [`applinks:${UNIVERSAL_LINK_HOST}`],
+      infoPlist: {
+        LSApplicationQueriesSchemes: [...QUERIED_URL_SCHEMES],
       },
+    },
+    android: {
+      package: applicationIdentifier,
+      intentFilters: [
+        {
+          action: "VIEW",
+          autoVerify: true,
+          data: [
+            { scheme: "https", host: UNIVERSAL_LINK_HOST, pathPrefix: "/i/" },
+          ],
+          category: ["BROWSABLE", "DEFAULT"],
+        },
+      ],
+    },
+    plugins: [
+      "expo-dev-client",
+      "expo-font",
+      "expo-secure-store",
+      "expo-updates",
+      [
+        "expo-notifications",
+        {
+          // A push that names no channel lands on "Gate activity"; the app
+          // creates the six channels at start (TEN-113).
+          defaultChannel: "gate-activity",
+          // iOS wakes the app for a data-only push (walk-in recap, expiry).
+          enableBackgroundRemoteNotifications: true,
+          ...(hasGateRequestSound ? { sounds: [GATE_REQUEST_SOUND_FILE] } : {}),
+        },
+      ],
+      "expo-web-browser",
+      // Uploads the offline pass queue while the app is closed (TEN-153).
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        { android: { minSdkVersion: ANDROID_MINIMUM_SDK_VERSION } },
+      ],
+      [
+        "expo-contacts",
+        {
+          // Asked only when "Pick from contacts" is tapped on New pass (19).
+          contactsPermission:
+            "Gatepass reads the name of the contact you pick to fill in a pass. Nothing from your contacts is uploaded.",
+        },
+      ],
+      [
+        "expo-image-picker",
+        {
+          // Asked only when "Change photo" (50) or the chat's attach button (65) is tapped.
+          photosPermission:
+            "Gatepass opens your photos so you can choose a profile photo or a picture to send to support.",
+          cameraPermission:
+            "Gatepass uses the camera so you can take a profile photo or a picture to send to support.",
+          microphonePermission: false,
+        },
+      ],
+      // A plugin written in this file is passed as a function; Expo runs it
+      // like a named one, but the config type only lists the named forms.
+      withQueriedUrlSchemes as unknown as string,
     ],
-    "expo-web-browser",
-    [
-      "expo-contacts",
-      {
-        // Asked only when "Pick from contacts" is tapped on New pass (19).
-        contactsPermission:
-          "Gatepass reads the name of the contact you pick to fill in a pass. Nothing from your contacts is uploaded.",
-      },
-    ],
-    [
-      "expo-image-picker",
-      {
-        // Asked only when "Change photo" (50) or the chat's attach button (65) is tapped.
-        photosPermission:
-          "Gatepass opens your photos so you can choose a profile photo or a picture to send to support.",
-        cameraPermission:
-          "Gatepass uses the camera so you can take a profile photo or a picture to send to support.",
-        microphonePermission: false,
-      },
-    ],
-    // A plugin written in this file is passed as a function; Expo runs it
-    // like a named one, but the config type only lists the named forms.
-    withQueriedUrlSchemes as unknown as string,
-  ],
-  extra: {
-    appVariant: APP_VARIANT,
-    updatesChannel: variantSettings.updatesChannel,
-    ...(easProjectId === undefined ? {} : { eas: { projectId: easProjectId } }),
-    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl,
-    // Left out, the app derives it from the API URL (`wss://<host>/ws`).
-    wsUrl: process.env.EXPO_PUBLIC_WS_URL,
-    publicWebUrl: "https://gatepass.ng",
-    landlordAppUrl: "gatepass-landlord://",
-    guardAppUrl: "gatepass-guard://",
-    // Development switch: mounts every navigator group and the route list.
-    designPreview:
-      APP_VARIANT === "development" &&
-      process.env.EXPO_PUBLIC_DESIGN_PREVIEW === "true",
-  },
-});
+    extra: {
+      appVariant: APP_VARIANT,
+      updatesChannel: variantSettings.updatesChannel,
+      ...(easProjectId === undefined
+        ? {}
+        : { eas: { projectId: easProjectId } }),
+      // Whether the walk-in sound file is in this build (TEN-113).
+      hasGateRequestSound,
+      apiUrl: process.env.EXPO_PUBLIC_API_URL ?? variantSettings.apiUrl,
+      // Left out, the app derives it from the API URL (`wss://<host>/ws`).
+      wsUrl: process.env.EXPO_PUBLIC_WS_URL,
+      publicWebUrl: "https://gatepass.ng",
+      landlordAppUrl: "gatepass-landlord://",
+      guardAppUrl: "gatepass-guard://",
+      // Development switch: mounts every navigator group and the route list.
+      designPreview:
+        APP_VARIANT === "development" &&
+        process.env.EXPO_PUBLIC_DESIGN_PREVIEW === "true",
+    },
+  };
+};

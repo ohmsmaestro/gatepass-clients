@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,7 +8,16 @@ import {
 } from "react-native";
 import { useTheme } from "../theme/ThemeProvider";
 
+/** A ref to the native text input of a field (`ref` of `TextInput`). */
+export type TextInputRef = ComponentProps<typeof TextInput>["ref"];
+
 interface TextFieldProps extends TextInputProps {
+  /**
+   * Reaches the text input, so a form can focus the field: with
+   * react-hook-form pass `field.ref`, and the first invalid field is
+   * focused on submit.
+   */
+  ref?: TextInputRef;
   label: string;
   error?: string;
   /** Red border without a message under the field (the message is elsewhere). */
@@ -50,6 +59,7 @@ export function TextField({
   return (
     <View style={styles.field}>
       <Text
+        maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
         style={{
           color: theme.colors.textLabel,
           fontFamily: theme.fonts.interface.semiBold,
@@ -77,6 +87,7 @@ export function TextField({
       >
         {prefix ? (
           <Text
+            maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
             style={{
               color: theme.colors.textSecondary,
               fontFamily: theme.fonts.interface.semiBold,
@@ -87,6 +98,7 @@ export function TextField({
           </Text>
         ) : null}
         <TextInput
+          maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
           accessibilityLabel={label}
           editable={editable}
           placeholderTextColor={theme.colors.textPlaceholder}
@@ -113,6 +125,7 @@ export function TextField({
       </View>
       {hasError ? (
         <Text
+          maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
           accessibilityLiveRegion="polite"
           style={{
             color: theme.colors.status.deny.text,
@@ -124,6 +137,7 @@ export function TextField({
         </Text>
       ) : helperText ? (
         <Text
+          maxFontSizeMultiplier={theme.maximumFontSizeMultiplier}
           style={{
             color: theme.colors.textSecondary,
             fontFamily: theme.fonts.interface.regular,

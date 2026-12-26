@@ -27,6 +27,7 @@ import AuthContext from "@/context/auth-context";
 import { newPasswordSchema } from "@/schema/auth";
 import { rateLimitMessage } from "@/utils/functions/api-error";
 import { SIGN_IN_PATH } from "@/utils/functions/navigation";
+import { track } from "@/utils/functions/track";
 
 const PASSWORD_RULES_ID = "new-password-rules";
 
@@ -90,6 +91,7 @@ const NewPasswordForm = ({ token, consoleLink }: NewPasswordFormProps) => {
         return;
       }
 
+      track("password_reset_completed");
       // A reset does not sign the user in: the flow ends at "Sign in".
       // Should the platform have set the session, open the console instead.
       if (passwordResponse.signedIn && (await login())) {

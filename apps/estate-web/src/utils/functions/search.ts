@@ -11,7 +11,6 @@ export const SEARCH_MINIMUM_LENGTH = 2;
 /** At most this many rows of a section are drawn. */
 export const SEARCH_RESULTS_PER_SECTION = 5;
 const RECENT_RESULTS_KEPT = 5;
-const RECENT_RESULTS_STORAGE_KEY = "gp.search.recent";
 
 /** What a palette row is drawn with on its left. */
 export type SearchRowVisual =
@@ -224,39 +223,36 @@ export function splitAtMatch(
   };
 }
 
-/* Recent: the last results opened in this tab (estate SYSTEM_DESIGN section 10). */
+/*
+ * Recent: the last results opened in this tab (estate SYSTEM_DESIGN
+ * section 10). They are kept in memory only: the console keeps nothing
+ * but the estate id in web storage (EST-005), and a result's title is a
+ * person's name or a house. A reload starts with no recent results.
+ */
 
 type RecentResult = Pick<SearchRow, "title" | "subtitle" | "path">;
 
-interface StoredRecentResults {
+interface RecentResults {
   /** Whose results these are: another person's are never shown. */
   userId: string;
   results: RecentResult[];
 }
 
-function readStoredRecentResults(): StoredRecentResults | null {
-  try {
-    const storedText = sessionStorage.getItem(RECENT_RESULTS_STORAGE_KEY);
-    return storedText ? (JSON.parse(storedText) as StoredRecentResults) : null;
-  } catch {
-    return null;
-  }
-}
+let recentResultsInMemory: RecentResults | null = null;
 
 /** The signed-in person's recent results, newest first, as rows. */
 export function readRecentRows(userId: string | null): SearchRow[] {
-  const storedResults = readStoredRecentResults();
-  if (!userId || storedResults?.userId !== userId) {
+  if (!userId || recentResultsInMemory?.userId !== userId) {
     return [];
   }
-  return (storedResults.results ?? []).map((recentResult) => ({
+  return recentResultsInMemory.results.map((recentResult) => ({
     ...recentResult,
     key: `recent-${recentResult.path}`,
     visual: { kind: "icon", icon: "recent" },
   }));
 }
 
-/** Remembers an opened result: titles and addresses only, in this tab. */
+/** Remembers an opened result: titles and addresses only, until the tab reloads. */
 export function rememberRecentResult(
   userId: string | null,
   openedRow: SearchRow,
@@ -265,25 +261,25 @@ export function rememberRecentResult(
     return;
   }
   const earlierResults =
-    readStoredRecentResults()?.userId === userId
-      ? (readStoredRecentResults()?.results ?? [])
+    recentResultsInMemory?.userId === userId
+      ? recentResultsInMemory.results
       : [];
-  const results = [
-    {
-      title: openedRow.title,
-      subtitle: openedRow.subtitle,
-      path: openedRow.path,
-    },
-    ...earlierResults.filter(
-      (recentResult) => recentResult.path !== openedRow.path,
-    ),
-  ].slice(0, RECENT_RESULTS_KEPT);
-  try {
-    sessionStorage.setItem(
-      RECENT_RESULTS_STORAGE_KEY,
-      JSON.stringify({ userId, results } satisfies StoredRecentResults),
-    );
-  } catch {
-    // Storage is full or blocked: the palette works without "Recent".
-  }
+  recentResultsInMemory = {
+    userId,
+    results: [
+      {
+        title: openedRow.title,
+        subtitle: openedRow.subtitle,
+        path: openedRow.path,
+      },
+      ...earlierResults.filter(
+        (recentResult) => recentResult.path !== openedRow.path,
+      ),
+    ].slice(0, RECENT_RESULTS_KEPT),
+  };
+}
+
+/** Forgets the recent results: the session ended. */
+export function clearRecentResults() {
+  recentResultsInMemory = null;
 }

@@ -59,6 +59,9 @@ import {
   proposeTermsFormSchema,
   refusedProposalFields,
 } from "../model/proposeTermsForm";
+import { analytics } from "../../../shared/analytics/analytics";
+import { percentChangeBucket } from "../model/proposeTermsForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 /**
  * New terms for a sitting tenant: rent, frequency, period, charges, a note
@@ -200,6 +203,12 @@ function ProposeTermsForm({
       { tenancyId: tenancy.id, proposal },
       {
         onSuccess(createdProposal) {
+          analytics.track("lnd_terms_proposed", {
+            pct_change_bucket: percentChangeBucket(
+              proposal.rentKobo,
+              currentTerms.rentKobo,
+            ),
+          });
           allowLeaving();
           navigation.replace("TermsSent", {
             firstName,
@@ -226,7 +235,7 @@ function ProposeTermsForm({
         },
       },
     );
-  });
+  }, announceFirstInvalidField);
 
   return (
     <Screen
@@ -304,6 +313,7 @@ function ProposeTermsForm({
                   value={field.value}
                   onChangeValue={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   error={fieldState.error?.message}
                   helperText={rentChangeText}
@@ -391,6 +401,7 @@ function ProposeTermsForm({
                   value={field.value}
                   onChangeValue={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   error={fieldState.error?.message}
                 />
@@ -405,6 +416,7 @@ function ProposeTermsForm({
                   value={field.value}
                   onChangeValue={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   error={fieldState.error?.message}
                 />
@@ -419,6 +431,7 @@ function ProposeTermsForm({
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   maximumLength={PROPOSAL_NOTE_MAXIMUM_LENGTH}
                   error={fieldState.error?.message}

@@ -1,4 +1,5 @@
 /** 160 · Good afternoon, Funmi — Overview dashboard (WebOverview.dc.html): the emergency banner. */
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { markIncidentSeenApi } from "@/api/incidents";
 import type { ActiveEmergencyAlert } from "@/api/interfaces/overview";
@@ -6,6 +7,7 @@ import { useRequest } from "@/components/hooks/use-request";
 import Button from "@/components/ui/button";
 import { formatTime } from "@/utils/functions/format";
 import { joinWithAnd } from "@/utils/functions/people";
+import { track } from "@/utils/functions/track";
 
 interface EmergencyBannerProps {
   emergency: ActiveEmergencyAlert;
@@ -21,8 +23,18 @@ interface EmergencyBannerProps {
 const EmergencyBanner = ({ emergency }: EmergencyBannerProps) => {
   const navigate = useNavigate();
   const seenRequest = useRequest(markIncidentSeenApi);
+  /** When the banner first showed in this mount, for `secondsToRespond`. */
+  const shownAt = useRef(Date.now());
+
+  useEffect(() => {
+    shownAt.current = Date.now();
+    track("sos_banner_shown");
+  }, []);
 
   async function respond() {
+    track("sos_banner_responded", {
+      secondsToRespond: Math.floor((Date.now() - shownAt.current) / 1000),
+    });
     await seenRequest.makeRequest(emergency.incidentId);
     navigate(`/incidents/${encodeURIComponent(emergency.incidentId)}`);
   }

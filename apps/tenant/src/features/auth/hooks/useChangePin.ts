@@ -1,6 +1,7 @@
 import { useApiClient } from "@gatepass/mobile-shell";
 import { storeLocalPinVerifier } from "@gatepass/mobile-shell/native";
 import { useMutation } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 
 /** What proves the user may replace the PIN: the PIN they have, or the password. */
 export type PinChangeProof =
@@ -46,6 +47,7 @@ export function useChangePin() {
             : { pin: newPin, password: proof.password },
       });
       await storeLocalPinVerifier(newPin);
+      analytics.track("pin_changed");
     },
   });
 }

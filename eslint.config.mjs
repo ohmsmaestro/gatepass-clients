@@ -4,6 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 import estateWebRules from "./apps/estate-web/eslint.rules.mjs";
 import guardRules from "./apps/guard/eslint.rules.mjs";
+import tenantRules from "./apps/tenant/eslint.rules.mjs";
 import { mobileAppRules } from "./eslint.mobile-rules.mjs";
 
 export default tseslint.config(
@@ -67,6 +68,7 @@ export default tseslint.config(
   // apps keeps beside its own source.
   ...mobileAppRules,
   ...guardRules,
+  ...tenantRules,
   ...estateWebRules,
   {
     // Node scripts: `process` and `console` are runtime globals.

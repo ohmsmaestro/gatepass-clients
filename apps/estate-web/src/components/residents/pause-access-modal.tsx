@@ -34,6 +34,7 @@ import {
   pauseUntilTimestamp,
   unitLabelAsDrawn,
 } from "@/utils/functions/residents";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "pause-access-form";
 
@@ -107,6 +108,11 @@ const PauseAccessModal = ({
         NotifyError(pauseErrorMessage(error));
         return;
       }
+      track("access_paused", {
+        reason: values.reason,
+        until: values.until,
+        notifyLandlord: tenant.landlordName ? values.notifyLandlord : false,
+      });
       NotifySuccess(
         accessPausedMessage(tenant.unitLabel, pauseResponse.passesAffected),
       );

@@ -30,6 +30,8 @@ import {
   isStaleVersionError,
 } from "@/utils/functions/conflict";
 import { TIME_OPTIONS, toHoursAndMinutes } from "@/utils/functions/local-time";
+import { changedFieldNames } from "@/utils/functions/analytics-buckets";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "visitor-rules-form";
 const HOURS_PER_DAY = 24;
@@ -155,6 +157,10 @@ const SettingsVisitorRules = () => {
         return;
       }
 
+      track("settings_saved", {
+        tab: "visitor-rules",
+        changed: changedFieldNames(formik.initialValues, values),
+      });
       setSavedRules(updatedRules);
       NotifySuccess("Changes saved");
     },

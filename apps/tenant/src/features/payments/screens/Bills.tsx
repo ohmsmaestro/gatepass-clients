@@ -23,8 +23,9 @@ import {
   SkeletonListCard,
   useTheme,
 } from "@gatepass/mobile-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { LoadFailedState } from "../../../components/LoadFailedState";
 import { StaleDataBanner } from "../../../components/StaleDataBanner";
@@ -67,6 +68,12 @@ export function Bills() {
   const billsQuery = useBills();
   const [isPullRefreshing, setPullRefreshing] = useState(false);
   const bills = billsQuery.data;
+  const billCount = bills?.charges.length;
+  useEffect(() => {
+    if (billCount !== undefined) {
+      analytics.track("bills_viewed", { bill_count: billCount });
+    }
+  }, [billCount]);
 
   const header = (
     <HeaderBar
@@ -291,7 +298,11 @@ function BillsBody({ bills }: { bills: BillsRecord }) {
             hasJoinedWaitlist ? billsCopy.onTheList : billsCopy.joinWaitlist
           }
           disabled={hasJoinedWaitlist}
-          onPress={joinWaitlist}
+          onPress={() => {
+            // No platform record (gap P-01): the event is the waitlist.
+            analytics.track("waitlist_joined");
+            joinWaitlist();
+          }}
         />
       </View>
     </>

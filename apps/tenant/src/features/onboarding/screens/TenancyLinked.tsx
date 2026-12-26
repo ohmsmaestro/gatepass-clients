@@ -2,6 +2,8 @@
 import { formatDate } from "@gatepass/core";
 import { useSessionStore } from "@gatepass/mobile-shell";
 import { type KeyValueRow, ResultScreen } from "@gatepass/mobile-ui";
+import { useEffect } from "react";
+import { analytics } from "../../../lib/analytics";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -22,6 +24,9 @@ export function TenancyLinked() {
   const unitLabel = route.params?.unitLabel ?? "";
   const landlordName = route.params?.landlordName ?? "";
   const nextDueOn = route.params?.nextDueOn;
+  useEffect(() => {
+    analytics.track("signup_step_completed", { step: "linked" });
+  }, []);
 
   const summaryRows: KeyValueRow[] = [
     {

@@ -138,6 +138,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: applicationIdentifier,
+    // `expo-brightness` declares it for the system-wide setting. The app
+    // only changes its own window's brightness (verdicts, scanner dim),
+    // which needs no permission.
+    blockedPermissions: ["android.permission.WRITE_SETTINGS"],
   },
   // Over-the-air updates carry JavaScript only, so an update is tied to the
   // native build it was made for: the runtime version is the fingerprint of
@@ -149,7 +153,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       ? {}
       : { url: `https://u.expo.dev/${easProjectId}` }),
     // The app decides when: an update is fetched and applied only while no
-    // guard is signed in (ADR-13), never at launch in the middle of a shift.
+    // guard is signed in (GRD-178; coordinator decision overriding the
+    // nightly window of ADR-13), never at launch in the middle of a shift.
     checkAutomatically: "NEVER",
     fallbackToCacheTimeout: 0,
     requestHeaders: { "expo-channel-name": variantSettings.updatesChannel },

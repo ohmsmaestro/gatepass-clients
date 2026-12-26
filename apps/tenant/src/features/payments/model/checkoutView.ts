@@ -131,7 +131,16 @@ interface MethodCardInput {
   refusedMethods: Readonly<Partial<Record<PaymentMethod, string>>>;
   /** Methods this checkout cannot offer at all (USSD for electricity). */
   hiddenMethods?: readonly PaymentMethod[];
+  /**
+   * Whether `methods` were judged by the platform against this subtotal
+   * (`GET /tenant/rent?amountKobo=`). Then its `enabled` / `reasonCode`
+   * decide the wallet; otherwise the balance is compared here.
+   */
+  isJudgedForSubtotal?: boolean;
 }
+
+/** `reasonCode` of a wallet that does not cover the amount plus its fee. */
+const WALLET_INSUFFICIENT_REASON = "WALLET_INSUFFICIENT";
 
 /**
  * The "Pay with" cards from `methods[]`: "Bank transfer" / "Last used ·
@@ -146,6 +155,7 @@ export function methodCardsOf({
   lastUsedMethod,
   refusedMethods,
   hiddenMethods = [],
+  isJudgedForSubtotal = false,
 }: MethodCardInput): MethodCard[] {
   const words = copy.payments.methods;
   return METHOD_ORDER.flatMap((method) => {
@@ -158,14 +168,22 @@ export function methodCardsOf({
         ? words.free
         : words.fee(formatNaira(option.feeKobo));
     const refusal = refusedMethods[method];
+    const isWalletShortByBalance =
+      walletBalanceKobo <= 0 ||
+      walletBalanceKobo < subtotalKobo + option.feeKobo;
+    // Asked with the amount, the platform's answer is the judgement
+    // (`reasonCode` `WALLET_INSUFFICIENT`). Without it the platform judged
+    // the wallet against the dearest plan, while this checkout may be
+    // paying other bills: the balance is then compared here.
     const isWalletShort =
       method === "WALLET" &&
-      (walletBalanceKobo <= 0 ||
-        walletBalanceKobo < subtotalKobo + option.feeKobo);
-    // The platform judges the wallet against the rent alone
-    // (`GET /tenant/rent`); this checkout may be paying other bills, so
-    // whether the wallet covers it is decided here from the balance.
-    const isSwitchedOff = method === "WALLET" ? false : !option.enabled;
+      (isJudgedForSubtotal
+        ? !option.enabled && option.reasonCode === WALLET_INSUFFICIENT_REASON
+        : isWalletShortByBalance);
+    const isSwitchedOff =
+      method === "WALLET"
+        ? isJudgedForSubtotal && !option.enabled && !isWalletShort
+        : !option.enabled;
     const isDisabled = isSwitchedOff || refusal !== undefined || isWalletShort;
     const lastUsedPrefix =
       lastUsedMethod === method && !isDisabled ? [words.lastUsed] : [];

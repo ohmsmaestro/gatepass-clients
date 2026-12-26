@@ -37,6 +37,8 @@ import {
   detailsFormSchema,
   ownershipLabel,
 } from "../model/detailsForm";
+import { analytics } from "../../../shared/analytics/analytics";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 /** The invite ended while the person was filling the form. */
 const INVITE_GONE_CODES: ReadonlySet<string> = new Set([
@@ -101,11 +103,15 @@ export function SignupDetailsScreen() {
           },
           challenge,
         );
+        analytics.track("lnd_signup_details_completed", {
+          ownership_type: formValues.ownershipType ?? "NONE",
+          has_email: formValues.email.trim().length > 0,
+        });
         navigation.navigate("SignupVerifyPhone");
       },
       onError: (thrownValue) => setStartError(toAppError(thrownValue)),
     });
-  });
+  }, announceFirstInvalidField);
 
   function signInToAcceptInvite() {
     if (inviteCode !== null) {
@@ -184,6 +190,7 @@ export function SignupDetailsScreen() {
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSubmitting}
                   autoCapitalize="words"
                   autoComplete="given-name"
@@ -206,6 +213,7 @@ export function SignupDetailsScreen() {
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSubmitting}
                   autoCapitalize="words"
                   autoComplete="family-name"
@@ -227,6 +235,7 @@ export function SignupDetailsScreen() {
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSubmitting}
               autoCapitalize="words"
               autoComplete="additional-name"
@@ -264,6 +273,7 @@ export function SignupDetailsScreen() {
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSubmitting}
               keyboardType="email-address"
               autoCapitalize="none"

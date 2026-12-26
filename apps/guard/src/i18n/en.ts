@@ -1260,6 +1260,14 @@ export const copy = {
     offlineWaiting: (pendingCount: number) =>
       pendingCount > 0 ? `Offline · ${pendingCount} waiting` : "Offline",
     syncing: "Syncing…",
+    // Proposed copy: artboard 95 has no row for the haptic switch (GRD-107).
+    vibrateOnResult: "Vibrate on result",
+    // Proposed copy
+    vibrateOnResultDetail: "A buzz for Allow, Check and Deny",
+    // Proposed copy
+    vibrateOn: "On",
+    // Proposed copy
+    vibrateOff: "Off",
     you: "You",
     changePin: "Change shift PIN",
     /** Not in the design: shown until the guard list has synced `pin_set_at`. */

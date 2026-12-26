@@ -12,6 +12,10 @@ import { API_URL, ESTATE_ID_STORAGE_KEY } from "./client";
  * contract needs the `X-Estate-Id` header, which `EventSource` cannot
  * send, and because a refused connection must be told apart from a
  * dropped one (`401` ends the session, `403` and `404` stop the retries).
+ *
+ * Every console role opens the stream. The platform sends each role what
+ * its areas may read (Accounts: `levy.line_paid`, `levy.complete`,
+ * `export.ready`, `counts.updated`), so nothing here holds a role back.
  */
 export type LiveFeedEvent = Schema<"EstateLiveFeedEvent">;
 export type LiveFeedEventType = LiveFeedEvent["type"];
@@ -22,7 +26,11 @@ export type LiveFeedCloseReason =
   | "aborted"
   /** `401`: the session is no longer good. */
   | "unauthorised"
-  /** `403`: the role may not read the feed. */
+  /**
+   * `403`: the platform refused the stream (the estate is suspended, or
+   * the membership was removed). No console role is refused for its role:
+   * Accounts opens the stream too and receives the levy events.
+   */
   | "forbidden"
   /** `404`, `405` or `501`: this platform does not serve the feed yet. */
   | "not-served"

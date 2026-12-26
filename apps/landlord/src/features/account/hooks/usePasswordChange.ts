@@ -2,6 +2,7 @@ import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { afterPayoutAccountSaved } from "../../../shared/api/invalidate";
 import { useLandlordProfileId } from "../../../shared/api/landlordProfile";
+import { analytics } from "../../../shared/analytics/analytics";
 
 interface PasswordChangeInput {
   currentPassword: string;
@@ -38,6 +39,7 @@ export function usePasswordChange() {
       return { payoutHoldUntil: changeResult?.payoutHoldUntil };
     },
     onSuccess() {
+      analytics.track("lnd_password_changed");
       if (landlordProfileId !== null) {
         void afterPayoutAccountSaved(queryClient, landlordProfileId);
       }

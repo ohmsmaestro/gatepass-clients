@@ -7,6 +7,7 @@ import {
   useSessionStore,
 } from "@gatepass/mobile-shell";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { analytics } from "../../../lib/analytics";
 import { queryKeys, staleTimes } from "../../../data/keys";
 import { sendWithStepUp } from "../../../lib/stepUp";
 import { useAccountDeletedStore } from "../../../state/accountDeleted";
@@ -104,6 +105,10 @@ export function useDeleteAccount() {
           details: [{ blockers: accountDeletion.blockers }],
         });
       }
+      analytics.track("account_deletion_requested", {
+        reason: request.reason,
+        had_wallet_balance: accountDeletion.walletRefundKobo > 0,
+      });
       useRefundAccountStore.getState().clear();
       useAccountDeletedStore.getState().show({
         walletRefundKobo: accountDeletion.walletRefundKobo,

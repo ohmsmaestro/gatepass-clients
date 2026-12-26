@@ -5,7 +5,8 @@ import {
   statusColors,
 } from "@gatepass/tokens";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { ConcentricRings } from "./Brand";
@@ -282,6 +283,8 @@ export interface QuickAction {
   icon: IconName;
   tint: ActionTileTint;
   onPress: () => void;
+  /** Drawn dimmed and not tappable (the estate paused gate access). */
+  isDisabled?: boolean;
 }
 
 interface QuickActionGridProps {
@@ -329,10 +332,15 @@ export function QuickActionGrid({
             key={action.key}
             accessibilityRole="button"
             accessibilityLabel={action.label}
+            accessibilityState={{ disabled: action.isDisabled === true }}
+            disabled={action.isDisabled === true}
             onPress={action.onPress}
             style={({ pressed }) => [
               styles.action,
-              { transform: [{ scale: pressed ? theme.motion.pressScale : 1 }] },
+              {
+                opacity: action.isDisabled === true ? 0.4 : 1,
+                transform: [{ scale: pressed ? theme.motion.pressScale : 1 }],
+              },
             ]}
           >
             <View

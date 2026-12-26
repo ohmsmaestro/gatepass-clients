@@ -9,6 +9,7 @@ import {
   NO_PERMISSION_MESSAGE,
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
+import { track } from "@/utils/functions/track";
 
 interface CancelInviteDialogProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ const CancelInviteDialog = ({
       );
       return;
     }
+    track("landlord_invite_cancelled");
     NotifySuccess("Invite cancelled");
     onCancelled();
   }

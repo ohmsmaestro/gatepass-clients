@@ -29,7 +29,7 @@ import { useCan } from "../../../shared/access/can";
 import { toAppError } from "../../../shared/api/errors";
 import { copy } from "../../../shared/copy/en";
 import {
-  openExportedFile,
+  shareExportedFile,
   useStatementExport,
 } from "../../../shared/exports/useStatementExport";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
@@ -53,6 +53,8 @@ import {
   filteredEmptyText,
   ledgerEntryTarget,
 } from "../model/ledgerList";
+import { analytics } from "../../../shared/analytics/analytics";
+import { useTrackWhen } from "../../../shared/analytics/analytics";
 
 /** Clears the floating "Record cash" button under the last row. */
 const LIST_BOTTOM_SPACE = 96;
@@ -77,6 +79,7 @@ export function LedgerScreen() {
   const canRespondToDisputes = useCan("dispute.respond");
   const viewerName = useViewerName();
   const [filter, setFilter] = useState<LedgerFilter>("ALL");
+  useTrackWhen(true, () => analytics.track("lnd_ledger_viewed"));
   // A caretaker who records cash but does not see the ledger gets the
   // entries they recorded, without the summary and the filters.
   const showsOwnRecordsOnly = !canSeeMoney && canRecord;
@@ -153,7 +156,7 @@ export function LedgerScreen() {
             return;
           }
           showToast(copy.exports.ready);
-          openExportedFile(exportResult.url).catch(() =>
+          shareExportedFile(exportResult.url, format).catch(() =>
             showToast(copy.exports.failed),
           );
         },
@@ -244,7 +247,12 @@ export function LedgerScreen() {
               accessibilityLabel={copy.s128.filterLabel}
               options={LEDGER_FILTER_OPTIONS}
               value={filter}
-              onChangeValue={setFilter}
+              onChangeValue={(nextFilter) => {
+                analytics.track("lnd_ledger_filter_changed", {
+                  filter: nextFilter,
+                });
+                setFilter(nextFilter);
+              }}
             />
           </ScrollView>
         </>

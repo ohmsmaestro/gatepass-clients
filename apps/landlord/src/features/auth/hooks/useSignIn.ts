@@ -4,6 +4,8 @@ import { readDeviceInfo } from "@gatepass/mobile-shell/native";
 import { useMutation } from "@tanstack/react-query";
 import type { SignInFormValues } from "../model/signInForm";
 import { useSessionEntry } from "./useSessionEntry";
+import { analytics } from "../../../shared/analytics/analytics";
+import { toAppError } from "../../../shared/api/errors";
 
 export type SignInOutcome =
   /** Known device: the session is running. */
@@ -22,6 +24,20 @@ export function useSignIn() {
   const enterSession = useSessionEntry();
 
   return useMutation({
+    onMutate() {
+      analytics.track("lnd_sign_in_submitted");
+    },
+    onSuccess(outcome) {
+      // A new device is signed in only once its code is verified.
+      if (outcome.kind === "signedIn") {
+        analytics.track("lnd_sign_in_succeeded");
+      }
+    },
+    onError(thrownValue) {
+      analytics.track("lnd_sign_in_failed", {
+        code: toAppError(thrownValue).code,
+      });
+    },
     mutationFn: async ({
       phone,
       password,

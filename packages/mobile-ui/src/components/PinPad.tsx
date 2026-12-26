@@ -1,6 +1,7 @@
 import { APP_PIN_LENGTH } from "@gatepass/core";
 import { useEffect, useRef } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
+import { FocusRingPressable as Pressable } from "./FocusRingPressable";
 import { useTheme } from "../theme/ThemeProvider";
 
 const DELETE_KEY = "delete";

@@ -10,6 +10,10 @@ import { useLiveQuery } from "../../../data/db/useLiveQuery";
 import { guardRepository } from "../../../data/repositories/guardRepository";
 import { copy } from "../../../i18n/en";
 import {
+  setVerdictHapticsEnabled,
+  useVerdictHapticsStore,
+} from "../../../services/display/verdictHaptics";
+import {
   useSyncStatus,
   useTrustedNow,
 } from "../../../services/sync/useSyncStatus";
@@ -36,6 +40,7 @@ export function GuardMenu() {
   const gate = useDeviceStore((device) => device.gate);
   const session = useGuardSessionStore((store) => store.session);
   const syncStatus = useSyncStatus();
+  const isVerdictHapticsOn = useVerdictHapticsStore((store) => store.isEnabled);
   const nowMilliseconds = useTrustedNow();
   const { counters, insideCount } = useGateCounts();
   const [templateName] = useState(() =>
@@ -170,6 +175,25 @@ export function GuardMenu() {
             />
           }
           onPress={() => navigation.navigate("GuardSync")}
+        />
+        {/* Not on artboard 95: the off switch of the verdict haptics (GRD-107). */}
+        <IconRow
+          hasDivider
+          tone="grey"
+          icon={
+            <Icon name="bell" size={20} color={iconRowToneColor("grey")} />
+          }
+          title={copy.menu.vibrateOnResult}
+          subtitle={copy.menu.vibrateOnResultDetail}
+          trailing={
+            <StatusPill
+              tone={isVerdictHapticsOn ? "allow" : "neutral"}
+              label={
+                isVerdictHapticsOn ? copy.menu.vibrateOn : copy.menu.vibrateOff
+              }
+            />
+          }
+          onPress={() => void setVerdictHapticsEnabled(!isVerdictHapticsOn)}
         />
       </ListCard>
 

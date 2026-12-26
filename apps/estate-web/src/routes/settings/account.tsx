@@ -32,6 +32,8 @@ import { timeAgoLabel } from "@/utils/functions/activity";
 import { fieldErrorsOf } from "@/utils/functions/api-error";
 import { formatPhone } from "@/utils/functions/format";
 import { roleLabel } from "@/utils/functions/status";
+import { changedFieldNames } from "@/utils/functions/analytics-buckets";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "account-profile-form";
 const CHANGE_PASSWORD_MODAL = "change-password";
@@ -98,6 +100,10 @@ const SettingsAccount = () => {
         NotifyError(error.message);
         return;
       }
+      track("settings_saved", {
+        tab: "account",
+        changed: changedFieldNames(formik.initialValues, values),
+      });
       // The sidebar's user row reads the session, so it updates too.
       await refreshSession();
       NotifySuccess("Changes saved");

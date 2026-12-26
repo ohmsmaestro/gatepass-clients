@@ -1,5 +1,6 @@
 import { signOut, useApiClient } from "@gatepass/mobile-shell";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { noteSignOutSource } from "../../../lib/analytics";
 import { unregisterPush } from "../../notifications";
 
 /**
@@ -14,7 +15,15 @@ export function useSignOut() {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (options?: { forgetAccount?: boolean }) => {
+    mutationFn: async (options?: {
+      forgetAccount?: boolean;
+      /** Passes made offline that are lost with this sign-out (66). */
+      queuedPasses?: number;
+    }) => {
+      noteSignOutSource(
+        options?.forgetAccount === true ? "lock_screen" : "sheet",
+        options?.queuedPasses,
+      );
       await unregisterPush();
       return signOut({
         apiClient,

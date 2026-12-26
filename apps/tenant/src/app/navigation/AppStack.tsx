@@ -1,10 +1,18 @@
 import { designRouteScreens, useApiClient } from "@gatepass/mobile-shell";
-import { useToast } from "@gatepass/mobile-ui";
+import { ConnectionBanner, useToast } from "@gatepass/mobile-ui";
+import { powerColors } from "@gatepass/tokens";
 import type { ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentType, useEffect } from "react";
 import { View } from "react-native";
+import {
+  SafeAreaProvider,
+  useSafeAreaFrame,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { copy } from "../../copy/en";
+import { useIsOnline } from "../../lib/connectivity";
 import {
   useDevicePassKeyRegistration,
   useOfflinePassSync,
@@ -13,6 +21,7 @@ import { PushBanner, usePushHandling } from "../../features/notifications";
 import { PendingDeletionSheet } from "../../features/privacy";
 import { tenantRouteRegistry } from "../../navigation/route-registry";
 import { usePendingNavigationStore } from "../../state/pendingNavigation";
+import { useReconnectSync } from "../useReconnectSync";
 import { useSignedInFoundation } from "../useSignedInFoundation";
 import { MainTabs } from "./MainTabs";
 import { replayHeldLinkNow, setLinkServices } from "./deepLinks";
@@ -116,6 +125,11 @@ export function AppStack() {
   useSignedInFoundation();
   // Channels, the device token, pushes in the foreground and notification taps.
   usePushHandling();
+  // Back online: token, offline queue, codes, mutations, queries, socket, payments.
+  useReconnectSync();
+  const isOnline = useIsOnline();
+  const safeAreaInsets = useSafeAreaInsets();
+  const safeAreaFrame = useSafeAreaFrame();
 
   useEffect(() => {
     // Links and notification taps are opened from outside any screen; they
@@ -144,38 +158,56 @@ export function AppStack() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Navigator
-        initialRouteName="MainTabs"
-        screenOptions={{ headerShown: false }}
-      >
-        <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Group>
-          {pushedScreens.map((screen) => (
-            <Stack.Screen
-              key={screen.name}
-              name={screen.name}
-              component={guardedScreenComponentFor(screen.name)}
-              options={{
-                gestureEnabled: !NO_SWIPE_BACK_ROUTES.has(screen.name),
-              }}
-            />
-          ))}
-        </Stack.Group>
-        <Stack.Group
-          screenOptions={{
-            presentation: "transparentModal",
-            animation: "fade",
+      {/* "No internet. Passes still work, payments will wait." on every
+        signed-in screen (TEN-115). It takes the status-bar inset; the
+        navigator has its own safe-area provider, which measures from
+        where it is drawn, so the screens start right below the strip. */}
+      {isOnline ? null : (
+        <View
+          style={{
+            paddingTop: safeAreaInsets.top,
+            backgroundColor: powerColors.offlineBannerBackground,
           }}
         >
-          {modalScreens.map((screen) => (
-            <Stack.Screen
-              key={screen.name}
-              name={screen.name}
-              component={guardedScreenComponentFor(screen.name)}
-            />
-          ))}
-        </Stack.Group>
-      </Stack.Navigator>
+          <ConnectionBanner message={copy.home.offline.banner} />
+        </View>
+      )}
+      <SafeAreaProvider
+        initialMetrics={{ insets: safeAreaInsets, frame: safeAreaFrame }}
+      >
+        <Stack.Navigator
+          initialRouteName="MainTabs"
+          screenOptions={{ headerShown: false }}
+        >
+          <Stack.Screen name="MainTabs" component={MainTabs} />
+          <Stack.Group>
+            {pushedScreens.map((screen) => (
+              <Stack.Screen
+                key={screen.name}
+                name={screen.name}
+                component={guardedScreenComponentFor(screen.name)}
+                options={{
+                  gestureEnabled: !NO_SWIPE_BACK_ROUTES.has(screen.name),
+                }}
+              />
+            ))}
+          </Stack.Group>
+          <Stack.Group
+            screenOptions={{
+              presentation: "transparentModal",
+              animation: "fade",
+            }}
+          >
+            {modalScreens.map((screen) => (
+              <Stack.Screen
+                key={screen.name}
+                name={screen.name}
+                component={guardedScreenComponentFor(screen.name)}
+              />
+            ))}
+          </Stack.Group>
+        </Stack.Navigator>
+      </SafeAreaProvider>
       {/* A push that arrived while the app is open (TEN-113). */}
       <PushBanner />
       {/* A deletion request made on this phone that is still waiting (62). */}

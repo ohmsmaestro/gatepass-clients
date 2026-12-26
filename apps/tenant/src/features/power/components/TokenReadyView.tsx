@@ -11,7 +11,9 @@ import {
   useToast,
 } from "@gatepass/mobile-ui";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
+import { analytics } from "../../../lib/analytics";
 import { copy } from "../../../copy/en";
 import { copyToClipboard, openShareSheet } from "../../../lib/externalLinks";
 import type { Meter, PowerPurchase } from "../api/powerApi";
@@ -75,6 +77,7 @@ export function TokenReadyView({
 
   async function copyToken() {
     if (await copyToClipboard(digitGroups.join(" "))) {
+      analytics.track("power_token_action", { action: "copy" });
       setHasCopied(true);
     } else {
       showToast(copy.power.token.copyFailed);
@@ -102,7 +105,10 @@ export function TokenReadyView({
             label: copy.power.token.readAloud,
             icon: "message" as const,
             isHighlighted: false,
-            onPress: () => void readAloud(spokenGroups),
+            onPress: () => {
+              analytics.track("power_token_action", { action: "read_aloud" });
+              void readAloud(spokenGroups);
+            },
           },
         ]
       : []),
@@ -111,7 +117,10 @@ export function TokenReadyView({
       label: copy.power.token.share,
       icon: "share",
       isHighlighted: false,
-      onPress: () => void openShareSheet(tokenShareText(purchase, meter)),
+      onPress: () => {
+        analytics.track("power_token_action", { action: "share" });
+        void openShareSheet(tokenShareText(purchase, meter));
+      },
     },
   ];
 

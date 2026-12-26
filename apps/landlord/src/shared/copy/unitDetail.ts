@@ -210,6 +210,8 @@ export const unitDetailCopy = {
     // Proposed: no deductions were made.
     refundAfterMoveOut: (refund: string) => `${refund} refund after move-out`,
     refundPaid: "Refund paid",
+    /** "Refund paid 7 Jan 2027" (TICKETS LND-172). */
+    refundPaidOn: (date: string) => `Refund paid ${date}`,
     /** SYSTEM_DESIGN 5.1: the deductions are settled, the money is not out yet. */
     refundPending: "Refund pending",
     changeDeductionsHint:

@@ -1,6 +1,7 @@
 import { formatRelativeDay } from "@gatepass/core";
 import { AppText, Card, useTheme } from "@gatepass/mobile-ui";
-import { Pressable, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import type { Home } from "../model/homeView";
 

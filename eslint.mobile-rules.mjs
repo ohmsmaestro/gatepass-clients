@@ -1,7 +1,8 @@
 /**
  * Lint rules of the tenant and landlord apps and of `packages/mobile-ui`:
  * the layering rules of each app's ARCHITECTURE section 3 and the token
- * rules (no raw hex colour, no raw font family). Spread into the root
+ * rules (no raw hex colour, no raw font family; in the landlord app also
+ * no corner radius outside the listed ones). Spread into the root
  * `eslint.config.mjs`.
  */
 import path from "node:path";
@@ -16,6 +17,19 @@ const RAW_FONT_FAMILY = {
     "Property[key.name='fontFamily'] > :matches(Literal, TemplateLiteral)",
   message:
     "Take the font from @gatepass/tokens (fontFamily) instead of naming it.",
+};
+
+/**
+ * A corner radius comes from the theme (`theme.radii`, or `radii` of
+ * @gatepass/tokens): 28, 20, 16, 12, 10 or 999. A number written into a
+ * `border…Radius` that is not one of them (0 is allowed: a square corner)
+ * is a radius the design does not list (TICKETS LND-102).
+ */
+const UNLISTED_RADIUS = {
+  selector:
+    "Property[key.name=/^border\\w*Radius$/] > Literal[raw=/^(?!(0|10|12|16|20|28|999)$)[0-9.]+$/]",
+  message:
+    "Take the radius from @gatepass/tokens (radii: 28, 20, 16, 12, 10, 999) instead of an unlisted number.",
 };
 
 /** Pass, visit, walk-in and gate data never reaches the landlord app. */
@@ -157,6 +171,7 @@ export const mobileAppRules = [
         "error",
         HEX_COLOUR,
         RAW_FONT_FAMILY,
+        UNLISTED_RADIUS,
         ...LANDLORD_PRIVACY,
       ],
     },

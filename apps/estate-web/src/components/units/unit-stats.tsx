@@ -1,11 +1,10 @@
 /** 181 · Houses & units (WebProperties.dc.html): the four stat cards. */
 import {
   BanknotesIcon,
+  ClockIcon,
   HomeIcon,
   HomeModernIcon,
-  UserPlusIcon,
 } from "@heroicons/react/24/outline";
-import { plural } from "@gatepass/core";
 import type { UnitListStats } from "@/api/interfaces/units";
 import { StatCard, StatCardGrid } from "@/components/ui/stat-card";
 
@@ -13,14 +12,27 @@ interface UnitStatsProps {
   stats: UnitListStats;
   /** Service-charge figures are for roles with the Money area. */
   canSeeMoney: boolean;
+  /**
+   * Tenancies whose rent is overdue: a count of units, never an amount.
+   * `undefined` until it is known (or when it cannot be read).
+   */
+  rentOverdueUnits: number | undefined;
 }
 
+/** Shown in place of a figure that is not known yet. */
+const UNKNOWN_FIGURE = "—";
+
 /**
- * "Units", "Occupied", "Owe service charge" and "No landlord yet". The
- * artboard's fourth card, "Rent overdue", needs a count the platform does
- * not send; the count of units still waiting for a landlord takes its place.
+ * "Units", "Occupied", "Owe service charge" and "Rent overdue". Rent is a
+ * status only (estate PRD: the estate never sees rent amounts): the
+ * fourth card counts the units whose rent is overdue and shows no naira
+ * figure.
  */
-const UnitStats = ({ stats, canSeeMoney }: UnitStatsProps) => (
+const UnitStats = ({
+  stats,
+  canSeeMoney,
+  rentOverdueUnits,
+}: UnitStatsProps) => (
   <StatCardGrid>
     <StatCard
       icon={HomeIcon}
@@ -43,14 +55,14 @@ const UnitStats = ({ stats, canSeeMoney }: UnitStatsProps) => (
       />
     ) : null}
     <StatCard
-      icon={UserPlusIcon}
-      label="No landlord yet"
-      figure={String(stats.noLandlord)}
-      caption={
-        stats.noLandlord === 0
-          ? "every unit has a landlord"
-          : `${plural(stats.noLandlord, "unit")} to invite a landlord for`
+      icon={ClockIcon}
+      label="Rent overdue"
+      figure={
+        rentOverdueUnits === undefined
+          ? UNKNOWN_FIGURE
+          : String(rentOverdueUnits)
       }
+      caption="status only · landlords follow up"
     />
   </StatCardGrid>
 );

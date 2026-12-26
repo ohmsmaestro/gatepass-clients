@@ -11,7 +11,7 @@ import type {
 import type { TimelineItem } from "@/components/ui/timeline";
 import { formatDayAndMonth, formatTime } from "./format";
 import { joinWithAnd } from "./people";
-import type { StatusTone } from "./status";
+import { type StatusTone, statusBadge } from "./status";
 
 export const INCIDENTS_PATH = "/incidents";
 
@@ -31,13 +31,11 @@ export function incidentCategoryBadge(category: IncidentCategory): {
 } {
   switch (category) {
     case "EMERGENCY":
-      return { label: "Emergency", tone: "danger" };
     case "GATE":
-      return { label: "Gate", tone: "warning" };
     case "VISIT":
-      return { label: "Visit", tone: "neutral" };
+      return statusBadge("incidentCategory", category);
     default:
-      return { label: "Estate", tone: "info" };
+      return statusBadge("incidentCategory", "ESTATE");
   }
 }
 
@@ -49,20 +47,16 @@ export function incidentStatusBadge(
   status: IncidentStatus,
   category: IncidentCategory,
 ): BadgeContent {
-  switch (status) {
-    case "OPEN":
-      return {
-        label: "Open",
-        tone: category === "EMERGENCY" ? "danger" : "warning",
-        hasDot: true,
-      };
-    case "WATCHING":
-      return { label: "Watching", tone: "info", hasDot: true };
-    case "CLOSED":
-      return { label: "Closed", tone: "success", hasDot: false };
-    default:
-      return { label: "Cancelled", tone: "neutral", hasDot: false };
-  }
+  const badge =
+    status === "OPEN"
+      ? statusBadge(
+          "incident",
+          category === "EMERGENCY" ? "OPEN_EMERGENCY" : "OPEN",
+        )
+      : status === "WATCHING" || status === "CLOSED"
+        ? statusBadge("incident", status)
+        : statusBadge("incident", "CANCELLED");
+  return { ...badge, hasDot: badge.hasDot ?? false };
 }
 
 /** Open or being watched: it can still be closed. */

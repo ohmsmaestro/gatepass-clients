@@ -11,6 +11,7 @@ import {
   afterPowerPurchaseSettled,
   afterTenancyTermsChanged,
 } from "./invalidate";
+import { noteProposalUpdated } from "../state/proposalUpdates";
 import { queryKeys } from "./keys";
 
 /**
@@ -349,6 +350,8 @@ export function applyRealtimeMessage(
         });
       }
       void afterTenancyTermsChanged(queryClient, tenancyId);
+      // 13 waits on this to offer "Confirm tenancy" again (TEN-135).
+      noteProposalUpdated();
       return;
     }
 

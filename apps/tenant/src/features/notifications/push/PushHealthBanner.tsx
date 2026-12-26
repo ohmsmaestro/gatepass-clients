@@ -1,5 +1,6 @@
 import { AppText, Banner, useTheme } from "@gatepass/mobile-ui";
-import { Linking, Pressable } from "react-native";
+import { Linking } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import { usePushHealth } from "./usePushHealth";
 

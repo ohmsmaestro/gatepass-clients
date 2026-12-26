@@ -13,6 +13,7 @@ import {
   useTheme,
   useToast,
 } from "@gatepass/mobile-ui";
+import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import {
   Pressable,
@@ -28,6 +29,7 @@ import {
 } from "../../../navigation/destinations";
 import { useLandlordRoute } from "../../../navigation/types";
 import { useCan } from "../../../shared/access/can";
+import { analytics } from "../../../shared/analytics/analytics";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { environment } from "../../../shared/bootstrap/env";
 import { copy } from "../../../shared/copy/en";
@@ -40,11 +42,14 @@ import {
   presentReceipt,
   receiptShareMessage,
 } from "../model/receipt";
+import { useTrackWhen } from "../../../shared/analytics/analytics";
 
 /**
  * Receipt of one payment: what was paid, by whom, how it settled, and its
- * timeline. "Share" opens the share sheet with a summary and the public
- * link; "PDF" opens the receipt file. "Report" opens the payment's open
+ * timeline. "Share" opens the share sheet with a summary and the receipt
+ * PDF (the summary and the public link alone while there is no PDF);
+ * "PDF" downloads the receipt file and hands it to the share sheet, to
+ * open, save or print. A long press on the reference copies it. "Report" opens the payment's open
  * dispute (131) or, without one, support with the reference filled in.
  * Back leads to the previous screen, or the ledger (128).
  */
@@ -60,9 +65,16 @@ export function ReceiptScreen() {
   const receiptQuery = useReceipt(reference);
   const openStoredFile = useOpenStoredFile();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  /** Which button is fetching the PDF, for its spinner. */
+  const [pendingAction, setPendingAction] = useState<"share" | "pdf" | null>(
+    null,
+  );
 
   const receipt = receiptQuery.data;
   const presentation = receipt ? presentReceipt(receipt) : null;
+  useTrackWhen(receipt !== undefined, () =>
+    analytics.track("lnd_receipt_viewed"),
+  );
 
   function refresh() {
     setIsRefreshing(true);
@@ -79,7 +91,7 @@ export function ReceiptScreen() {
     }
   }
 
-  function share(shownReceipt: Receipt) {
+  function shareSummary(shownReceipt: Receipt) {
     // A closed share sheet is not a failure: nothing to say.
     Share.share({
       title: copy.s129.shareTitle,
@@ -87,15 +99,56 @@ export function ReceiptScreen() {
     }).catch(() => undefined);
   }
 
+  function share(shownReceipt: Receipt) {
+    analytics.track("lnd_receipt_shared", { kind: "share" });
+    if (!shownReceipt.pdfUrl && !shownReceipt.pdfFileId) {
+      shareSummary(shownReceipt);
+      return;
+    }
+    setPendingAction("share");
+    sharePdf(shownReceipt, {
+      message: receiptShareMessage(shownReceipt, environment.publicWebUrl),
+      // The summary still goes out when the PDF cannot be fetched.
+      onFailure: () => shareSummary(shownReceipt),
+    });
+  }
+
   function openPdf(shownReceipt: Receipt) {
+    analytics.track("lnd_receipt_shared", { kind: "pdf" });
+    setPendingAction("pdf");
+    sharePdf(shownReceipt, {});
+  }
+
+  function copyReference(shownReceipt: Receipt) {
+    void Clipboard.setStringAsync(shownReceipt.reference).then(() =>
+      showToast(copy.s129.referenceCopied),
+    );
+  }
+
+  function sharePdf(
+    shownReceipt: Receipt,
+    options: { message?: string; onFailure?: () => void },
+  ) {
     // The receipt carries a short-lived link of its PDF; the stored file
     // is asked for only when it does not (the PDF was not ready then).
+    const sharedFile = {
+      fallbackName: `gatepass-receipt-${shownReceipt.reference}`,
+      message: options.message,
+      title: copy.s129.shareTitle,
+    };
     openStoredFile.mutate(
       shownReceipt.pdfUrl
-        ? { url: shownReceipt.pdfUrl }
-        : { fileId: shownReceipt.pdfFileId },
+        ? { ...sharedFile, url: shownReceipt.pdfUrl }
+        : { ...sharedFile, fileId: shownReceipt.pdfFileId },
       {
+        onSettled() {
+          setPendingAction(null);
+        },
         onError(thrownValue) {
+          if (options.onFailure) {
+            options.onFailure();
+            return;
+          }
           const error = toAppError(thrownValue);
           showToast(
             error.isNetworkError
@@ -155,7 +208,15 @@ export function ReceiptScreen() {
               pill={presentation.pill}
               amountKobo={presentation.amountKobo}
               payerLine={presentation.payerLine}
-              rows={presentation.rows}
+              rows={presentation.rows.map((row) =>
+                row.label === copy.s129.reference
+                  ? {
+                      ...row,
+                      onLongPress: () => copyReference(receipt),
+                      longPressHint: copy.s129.referenceCopyHint,
+                    }
+                  : row,
+              )}
             />
             {presentation.timeline.length > 0 ? (
               <View style={styles.section}>
@@ -174,6 +235,8 @@ export function ReceiptScreen() {
                   label={copy.s129.share}
                   variant="secondary"
                   dimension="medium"
+                  isLoading={pendingAction === "share"}
+                  disabled={pendingAction === "pdf"}
                   onPress={() => share(receipt)}
                 />
               </View>
@@ -183,7 +246,8 @@ export function ReceiptScreen() {
                     label={copy.s129.pdf}
                     variant="secondary"
                     dimension="medium"
-                    isLoading={openStoredFile.isPending}
+                    isLoading={pendingAction === "pdf"}
+                    disabled={pendingAction === "share"}
                     onPress={() => openPdf(receipt)}
                   />
                 </View>

@@ -12,7 +12,7 @@ import AuthContext from "./auth-context";
 import CacheContext from "./cache-context";
 
 /**
- * `off`: no stream (design preview, a role that may not read it, or a
+ * `off`: no stream (design preview, a stream the platform refused, or a
  * platform that does not serve it). `live`: connected, or down for less
  * than five seconds. `reconnecting`: down for longer; pages say so.
  * `offline`: the browser has no network; the stream waits for it.
@@ -41,8 +41,11 @@ const RETRY_JITTER_SHARE = 0.3;
 /**
  * The server's heartbeat on this stream is every 20 s
  * (`gatepass.realtime.heartbeat-interval`); two missed means a dead
- * stream. The 25 s of EST-016 was written for the 10 s STOMP heartbeat
- * and would drop a healthy stream on one late heartbeat here.
+ * stream. The 25 s of EST-016 was written for the 10 s STOMP heartbeat:
+ * with a 20 s heartbeat it leaves 5 s of slack, so one late heartbeat
+ * would drop a healthy stream and make every page read its data again.
+ * Decision (build round 9): this stays at 45 s while the stream is the
+ * only transport; it goes to 25 s if the heartbeat goes to 10 s.
  */
 const STALL_MILLISECONDS = 45_000;
 /** How long a drop stays unmentioned (estate PRD 6.4). */
@@ -64,8 +67,9 @@ function retryDelayMilliseconds(attemptNumber: number): number {
  * their data again after every reconnect, because events older than the
  * server's five-minute buffer are not replayed. It closes on sign-out and
  * on an estate switch (the provider unmounts or the estate changes), and
- * stops for good when the session cannot be refreshed or the role may not
- * read the feed. Events are hints: listeners refetch or patch what they
+ * stops for good when the session cannot be refreshed or the platform
+ * refuses the stream (`403`). Every console role opens it, Accounts
+ * included. Events are hints: listeners refetch or patch what they
  * show; nothing here keeps data.
  */
 function useRealtimeState() {

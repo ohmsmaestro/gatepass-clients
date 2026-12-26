@@ -55,10 +55,7 @@ const NotificationPreferencesTable = ({
     <TableBody>
       {notificationPreferences.map((notificationPreference) => {
         const { eventType } = notificationPreference;
-        const eventLabel = notificationEventLabel(
-          eventType,
-          notificationPreferences,
-        );
+        const eventLabel = notificationEventLabel(eventType);
         const eventNote = notificationEventNote(notificationPreference);
         return (
           <TableRow key={eventType}>

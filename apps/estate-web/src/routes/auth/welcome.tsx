@@ -68,6 +68,11 @@ const SetPasswordForm = ({ token, consoleLink }: SetPasswordFormProps) => {
 
   const isEstateApproval = consoleLink.purpose === "ESTATE_APPROVED";
   const estateName = consoleLink.estateName ?? "Your estate";
+  // "… invited to Palm Estate as Front desk." The role is left out of the
+  // sentence when the link names none.
+  const invitedRolePhrase = consoleLink.role
+    ? ` as ${roleLabel(consoleLink.role)}`
+    : "";
 
   const formik = useFormik({
     initialValues: { password: "" },
@@ -137,11 +142,6 @@ const SetPasswordForm = ({ token, consoleLink }: SetPasswordFormProps) => {
           },
         ]
       : []),
-    // An approval always makes the first estate manager; an invite names
-    // the role the person was given.
-    ...(!isEstateApproval && consoleLink.role
-      ? [{ label: "Role", value: roleLabel(consoleLink.role) }]
-      : []),
   ];
 
   return (
@@ -168,7 +168,7 @@ const SetPasswordForm = ({ token, consoleLink }: SetPasswordFormProps) => {
       >
         {isEstateApproval
           ? `${estateName} is approved. Set a password to open your console.`
-          : `You’ve been invited to ${estateName}. Set a password to open the console.`}
+          : `You’ve been invited to ${estateName}${invitedRolePhrase}. Set a password to open the console.`}
       </AuthHeading>
 
       <SummaryCard rows={summaryRows} />

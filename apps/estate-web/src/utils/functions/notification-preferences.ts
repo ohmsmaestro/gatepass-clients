@@ -24,28 +24,16 @@ const EVENT_LABELS: Record<string, string> = {
   LEVY_FULLY_PAID: "Bill fully paid",
   DAILY_SUMMARY: "Daily summary at 7 am",
   /* Rows the platform sends that are not on the artboard. */
-  LANDLORD_INVITE_EXPIRED: "Landlord invite expired",
   MONTHLY_REPORT: "Monthly report on the 1st",
   LEVY_LINE_PAID: "A bill was paid",
 };
 
 /**
  * The row title; a code this console does not know is read out plainly.
- * The artboard draws one row, "Landlord joined or invite expired". The
- * platform keeps the two events as two rows, so when it sends the
- * expired-invite row as well, the joined row is titled for itself.
+ * The platform sends one landlord row, "Landlord joined or invite
+ * expired", as the artboard draws it.
  */
-export function notificationEventLabel(
-  eventType: string,
-  notificationPreferences: readonly NotificationPreference[] = [],
-): string {
-  const hasInviteExpiredRow = notificationPreferences.some(
-    (notificationPreference) =>
-      notificationPreference.eventType === "LANDLORD_INVITE_EXPIRED",
-  );
-  if (eventType === "LANDLORD_JOINED" && hasInviteExpiredRow) {
-    return "Landlord joined";
-  }
+export function notificationEventLabel(eventType: string): string {
   return EVENT_LABELS[eventType] ?? statusLabel(eventType);
 }
 

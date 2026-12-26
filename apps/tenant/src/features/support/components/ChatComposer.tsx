@@ -1,7 +1,8 @@
 import { coreColors } from "@gatepass/tokens";
 import { OfflineWriteNotice } from "@gatepass/mobile-shell/native";
 import { Icon, IconButton, useTheme } from "@gatepass/mobile-ui";
-import { Image, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Image, StyleSheet, TextInput, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import type { PickedPhoto } from "../../../lib/upload";
 

@@ -6,6 +6,7 @@ import {
   requireLandlordProfileHeader,
   useLandlordProfileId,
 } from "../../../shared/api/landlordProfile";
+import { analytics } from "../../../shared/analytics/analytics";
 
 const SEARCH_DEBOUNCE_MILLISECONDS = 300;
 const MINIMUM_SEARCH_LENGTH = 2;
@@ -63,6 +64,15 @@ export function usePropertySearch(searchText: string) {
       ]);
     },
   });
+
+  // One event per answered search text.
+  const matchedCount = searchQuery.data?.size;
+  const answeredText = searchQuery.isPlaceholderData ? null : debouncedText;
+  useEffect(() => {
+    if (isSearching && answeredText !== null && matchedCount !== undefined) {
+      analytics.track("lnd_property_search", { has_results: matchedCount > 0 });
+    }
+  }, [isSearching, answeredText, matchedCount]);
 
   return {
     /** Ids matched by the platform, or `null` when there is no answer to use. */

@@ -4,6 +4,11 @@ import type { Schema } from "@gatepass/api-client";
 export type SetupChecklist = Schema<"EstateSetupChecklist">;
 export type SetupStep = Schema<"EstateSetupStep">;
 
+/** The unit count of the sidebar estate card, read from the `UNITS` step. */
+export interface EstateUnitCount {
+  unitCount: number;
+}
+
 /** `GET /estate/nav-counts`: sidebar badges and the bell count. */
 export type NavigationCounts = Schema<"EstateNavCounts">;
 

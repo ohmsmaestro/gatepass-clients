@@ -48,6 +48,7 @@ import {
   type PhoneFormValues,
   phoneFormSchema,
 } from "../model/signInForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 type ResetStep = "phone" | "code" | "password";
 
@@ -131,10 +132,13 @@ export function ResetPasswordScreen() {
           phone={phone ?? ""}
           resetToken={resetToken}
           onTokenRejected={() => restartWith(copy.s101.startAgain)}
-          onSaved={() =>
+          onSaved={(resetResult) =>
             navigation.replace("ResetPasswordDone", {
-              // Device time of the answer; the hold on 102 is counted from it.
-              changedAt: new Date().toISOString(),
+              // Adopt when contract field lands (LND-124): the platform's
+              // times where the answer has them; otherwise the device time
+              // of the answer, and 102 counts the hold from it.
+              changedAt: resetResult.changedAt ?? new Date().toISOString(),
+              payoutsResumeAt: resetResult.payoutHoldUntil ?? undefined,
             })
           }
         />
@@ -173,7 +177,7 @@ function PhoneStep({ initialPhone, notice, onCodeSent }: PhoneStepProps) {
       onSuccess: (sentChallenge) => onCodeSent(formValues.phone, sentChallenge),
       onError: (thrownValue) => setRequestError(toAppError(thrownValue)),
     });
-  });
+  }, announceFirstInvalidField);
 
   return (
     <View style={styles.step}>
@@ -191,6 +195,7 @@ function PhoneStep({ initialPhone, notice, onCodeSent }: PhoneStepProps) {
             value={field.value}
             onChangeValue={field.onChange}
             onBlur={field.onBlur}
+            ref={field.ref}
             editable={!requestReset.isPending}
             error={
               fieldState.error && fieldState.isTouched
@@ -275,7 +280,10 @@ interface PasswordStepProps {
   phone: string;
   resetToken: string | null;
   onTokenRejected: () => void;
-  onSaved: () => void;
+  onSaved: (resetResult: {
+    changedAt: string | null;
+    payoutHoldUntil: string | null;
+  }) => void;
 }
 
 function PasswordStep({
@@ -326,7 +334,7 @@ function PasswordStep({
         },
       },
     );
-  });
+  }, announceFirstInvalidField);
 
   return (
     <View style={styles.step}>
@@ -349,6 +357,7 @@ function PasswordStep({
               setSaveError(null);
             }}
             onBlur={field.onBlur}
+            ref={field.ref}
             editable={!savePassword.isPending}
             // The platform's own words for a policy refusal.
             error={
@@ -371,6 +380,7 @@ function PasswordStep({
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
+            ref={field.ref}
             editable={!savePassword.isPending}
           />
         )}

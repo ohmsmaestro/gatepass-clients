@@ -10,7 +10,8 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { copy } from "../../../copy/en";
 import type { Bank } from "../api/privacyApi";
 

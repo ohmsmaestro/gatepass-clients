@@ -1,0 +1,119 @@
+# Landlord app: what a merge to main publishes (TICKETS LND-119).
+#
+# A push to main that touches the landlord app or a package it is built
+# from publishes an over-the-air update (EAS Update) to the `dev` channel,
+# which the `development` builds of apps/landlord/eas.json listen to. When
+# the change touches what a native binary is built from (the app's
+# dependencies, app.config.ts, eas.json), an update cannot reach the
+# installed binaries, so a new dev-client build (EAS Build, `development`
+# profile) is started for both platforms instead.
+#
+# Configuration, set on the repository:
+#   - secret   EXPO_TOKEN               an Expo access token that may publish
+#   - variable LANDLORD_EAS_PROJECT_ID  the EAS project of the landlord app
+# Without them the job says so and publishes nothing. Neither is in the
+# repository; nothing here ships a server secret in the bundle.
+name: Landlord update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/landlord/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/landlord-update.yml"
+
+concurrency:
+  group: landlord-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22.18"
+  EXPO_NO_TELEMETRY: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  publish:
+    name: Publish to the dev channel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_PROJECT_ID: ${{ vars.LANDLORD_EAS_PROJECT_ID }}
+      # The dev channel belongs to the development variant (dev platform).
+      APP_VARIANT: development
+    steps:
+      - name: Publishing is not configured
+        if: ${{ env.EXPO_TOKEN == '' || env.EAS_PROJECT_ID == '' }}
+        run: |
+          echo "::warning title=Landlord update skipped::Set the secret EXPO_TOKEN and the repository variable LANDLORD_EAS_PROJECT_ID to publish the landlord app on a merge to main."
+
+      # Two commits: the pushed one and the one before it, to compare.
+      - uses: actions/checkout@v4
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        with:
+          fetch-depth: 2
+
+      # The version comes from "packageManager" in package.json (pnpm 9.15.9).
+      - uses: pnpm/action-setup@v4
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+
+      - uses: actions/setup-node@v4
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: pnpm install --frozen-lockfile
+
+      # Nothing is published from code that does not typecheck or lint.
+      - name: Typecheck the landlord app and its packages
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: pnpm exec turbo run typecheck --filter=landlord...
+
+      - name: Lint the landlord app
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: pnpm --filter landlord lint
+
+      # A change to what the native binary is built from needs a new build:
+      # the runtime version is the native fingerprint (app.config.ts), so an
+      # update published now would reach no installed binary.
+      - name: Did native code change?
+        id: native
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: |
+          if git rev-parse --verify --quiet HEAD^ > /dev/null &&
+            git diff --quiet HEAD^ HEAD -- \
+              apps/landlord/package.json \
+              apps/landlord/app.config.ts \
+              apps/landlord/eas.json \
+              pnpm-lock.yaml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish an EAS Update to the dev channel
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' && steps.native.outputs.changed == 'false' }}
+        working-directory: apps/landlord
+        run: >
+          npx --yes eas-cli@latest update
+          --channel dev
+          --message "${GITHUB_SHA}"
+          --non-interactive
+
+      - name: Start a dev-client build (native code changed)
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' && steps.native.outputs.changed == 'true' }}
+        working-directory: apps/landlord
+        run: >
+          npx --yes eas-cli@latest build
+          --profile development
+          --platform all
+          --non-interactive
+          --no-wait

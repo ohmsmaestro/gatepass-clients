@@ -18,6 +18,11 @@ interface RuntimeEnvironment {
    * gated on the session as in production. Never on outside `development`.
    */
   designPreview: boolean;
+  /**
+   * Whether the build carries the walk-in request sound (TEN-113); without
+   * it the `gate-requests` channel plays the default sound.
+   */
+  hasGateRequestSound: boolean;
 }
 
 const expoExtra = (Constants.expoConfig?.extra ??
@@ -47,4 +52,5 @@ export const environment: RuntimeEnvironment = {
   guardAppUrl: expoExtra.guardAppUrl ?? "gatepass-guard://",
   designPreview:
     appVariant === "development" && expoExtra.designPreview === true,
+  hasGateRequestSound: expoExtra.hasGateRequestSound === true,
 };

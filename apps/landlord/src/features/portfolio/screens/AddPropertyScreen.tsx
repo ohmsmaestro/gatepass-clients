@@ -18,7 +18,6 @@ import {
   Stepper,
   TextField,
   ToggleRow,
-  UploadButton,
 } from "@gatepass/mobile-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
@@ -38,6 +37,7 @@ import {
   useWritesDisabledOffline,
 } from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
+import { FileUploadZone } from "../../../shared/uploads/FileUploadZone";
 import {
   UploadedFileRow,
   uploadFailureMessage,
@@ -78,6 +78,7 @@ import {
   type UnitNaming,
   updatePropertyRequest,
 } from "../model/propertyForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 type PropertyDetail = Schema<"LandlordPropertyDetail">;
 type AssignedUnit = Schema<"LandlordAssignedUnit">;
@@ -387,7 +388,7 @@ function PropertyForm({
     });
   }
 
-  const submit = handleSubmit(save);
+  const submit = handleSubmit(save, announceFirstInvalidField);
 
   return (
     <Screen
@@ -427,6 +428,7 @@ function PropertyForm({
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSaving}
               autoCapitalize="words"
               helperText={copy.s113.nameHint}
@@ -470,6 +472,7 @@ function PropertyForm({
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSaving}
               autoCapitalize="words"
               autoComplete="street-address"
@@ -516,6 +519,7 @@ function PropertyForm({
                     value={field.value}
                     onChangeText={field.onChange}
                     onBlur={field.onBlur}
+                    ref={field.ref}
                     editable={!isSaving}
                     autoCapitalize="words"
                     error={fieldState.error?.message}
@@ -634,6 +638,7 @@ function PropertyForm({
                           value={field.value ?? ""}
                           onChangeText={field.onChange}
                           onBlur={field.onBlur}
+                          ref={field.ref}
                           editable={!isSaving}
                           autoCapitalize="words"
                           error={fieldState.error?.message}
@@ -666,13 +671,13 @@ function PropertyForm({
               onRemovePress={() => proof.removeFile(proofFile.localId)}
             />
           ) : (
-            <UploadButton
+            <FileUploadZone
+              uploads={proof}
               icon="document"
               title={copy.s113.addProof}
               detail={copy.uploads.acceptedTypesAndSize}
               isDisabled={isSaving}
               isInvalid={isProofMissing}
-              onPress={() => void proof.pickFiles()}
             />
           )}
           {proof.pickFailure || isProofMissing ? (

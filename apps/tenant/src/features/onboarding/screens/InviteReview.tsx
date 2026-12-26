@@ -10,12 +10,14 @@ import {
   KeyValueRows,
   ProgressSegments,
   Screen,
+  SkeletonBlock,
+  SkeletonGroup,
   StatusPill,
   TextLink,
   initialsOf,
 } from "@gatepass/mobile-ui";
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import {
   useTenantNavigation,
   useTenantRoute,
@@ -24,6 +26,7 @@ import { useOnboardingProgress } from "../../../app/onboardingProgress";
 import { findInvitedTenancy } from "../../../app/onboardingSteps";
 import { copy } from "../../../copy/en";
 import { generalErrorMessage, toAppError } from "../../../lib/errors";
+import { useProposalUpdatesStore } from "../../../state/proposalUpdates";
 import { useSignOut } from "../../auth";
 import {
   useConfirmTenancyInvite,
@@ -34,6 +37,9 @@ import {
   tenancyTermRows,
   unitAndEstate,
 } from "../model/tenancyTerms";
+
+/** While a suggestion waits for the landlord, the invite is read again this often. */
+const WAITING_REFRESH_MILLISECONDS = 30_000;
 
 export function InviteReview() {
   const navigation = useTenantNavigation();
@@ -48,13 +54,59 @@ export function InviteReview() {
   const inviteId = route.params?.inviteId ?? invitedTenancy?.inviteId;
   const hasPendingSuggestion = route.params?.hasPendingSuggestion === true;
 
-  const inviteQuery = useTenancyInvite(inviteId);
+  const inviteQuery = useTenancyInvite(inviteId, {
+    refetchIntervalMilliseconds: hasPendingSuggestion
+      ? WAITING_REFRESH_MILLISECONDS
+      : undefined,
+  });
   const confirmInvite = useConfirmTenancyInvite();
   const signOut = useSignOut();
   const { finishOnboarding } = useOnboardingProgress();
   const [confirmError, setConfirmError] = useState<AppError | null>(null);
 
   const tenancyInvite = inviteQuery.data;
+
+  // "Confirm tenancy" stays off while the suggestion waits (TEN-135). It
+  // comes back when the landlord answers: the live `proposal.updated`
+  // message, or terms on the invite that are no longer the ones the
+  // suggestion was made against.
+  const proposalUpdateCount = useProposalUpdatesStore(
+    (proposalUpdates) => proposalUpdates.updateCount,
+  );
+  const waitingSince = useRef<{
+    proposalUpdateCount: number;
+    termsId: string | undefined;
+  } | null>(null);
+  const termsId = tenancyInvite?.terms.id;
+  const refetchInvite = inviteQuery.refetch;
+  useEffect(() => {
+    if (!hasPendingSuggestion) {
+      waitingSince.current = null;
+      return;
+    }
+    if (waitingSince.current === null) {
+      waitingSince.current = { proposalUpdateCount, termsId };
+      return;
+    }
+    const hasLandlordAnswered =
+      proposalUpdateCount !== waitingSince.current.proposalUpdateCount ||
+      (termsId !== undefined &&
+        waitingSince.current.termsId !== undefined &&
+        termsId !== waitingSince.current.termsId);
+    if (hasLandlordAnswered) {
+      waitingSince.current = null;
+      void refetchInvite();
+      navigation.setParams({ hasPendingSuggestion: false });
+    } else if (waitingSince.current.termsId === undefined) {
+      waitingSince.current = { proposalUpdateCount, termsId };
+    }
+  }, [
+    hasPendingSuggestion,
+    proposalUpdateCount,
+    termsId,
+    refetchInvite,
+    navigation,
+  ]);
   const loadError = inviteQuery.error ? toAppError(inviteQuery.error) : null;
   const isExpired =
     loadError?.code === "INVITE_EXPIRED" ||
@@ -73,7 +125,12 @@ export function InviteReview() {
       return;
     }
     setConfirmError(null);
-    confirmInvite.mutate(inviteId, {
+    const hasAgreement = tenancyInvite.documents.some(
+      (tenancyDocument) => tenancyDocument.type === "AGREEMENT",
+    );
+    confirmInvite.mutate(
+      { inviteId, signAgreement: hasAgreement },
+      {
       onSuccess(tenancy) {
         navigation.replace("TenancyLinked", {
           unitLabel: tenancy.unit.label,
@@ -97,7 +154,8 @@ export function InviteReview() {
         }
         setConfirmError(error);
       },
-    });
+      },
+    );
   }
 
   if (inviteId === undefined) {
@@ -157,7 +215,13 @@ export function InviteReview() {
               />
             </>
           ) : (
-            <ActivityIndicator accessibilityLabel={copy.inviteReview.loading} />
+            <SkeletonGroup accessibilityLabel={copy.inviteReview.loading}>
+              <View style={styles.skeleton}>
+                <SkeletonBlock height={28} width="80%" />
+                <SkeletonBlock height={16} width="60%" />
+                <SkeletonBlock height={320} shape="card" />
+              </View>
+            </SkeletonGroup>
           )}
         </View>
       </Screen>
@@ -181,6 +245,8 @@ export function InviteReview() {
           ) : null}
           <Button
             label={copy.inviteReview.confirm}
+            // Off while the suggestion waits for the landlord's answer.
+            disabled={hasPendingSuggestion}
             isLoading={confirmInvite.isPending}
             onPress={handleConfirmPress}
           />
@@ -242,4 +308,5 @@ const styles = StyleSheet.create({
   landlordText: { flex: 1, gap: 2 },
   actions: { gap: 8 },
   centre: { flex: 1, justifyContent: "center", gap: 20 },
+  skeleton: { gap: 12 },
 });

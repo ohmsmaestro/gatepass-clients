@@ -2,6 +2,7 @@ import { useApiClient, useSessionStore } from "@gatepass/mobile-shell";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { queryKeys } from "../../../data/keys";
+import { useIsReconnectSyncPending } from "../../../data/reconnectSync";
 import { useCan } from "../../../lib/access";
 import { useIsOnline } from "../../../lib/connectivity";
 import { ensureDevicePassKey } from "../offline/devicePassKey";
@@ -9,7 +10,7 @@ import { ensureDevicePassKey } from "../offline/devicePassKey";
 /**
  * Keeps this phone's pass-signing key registered while the main app is
  * open: on start, when the active home changes and when the connection
- * returns. The key is first made and registered at Create PIN; this is
+ * returns (then as step 3 of the reconnect sequence, app/useReconnectSync.ts). The key is first made and registered at Create PIN; this is
  * the fallback for a phone that missed it, and what renews the key before
  * it expires. Silent: a failure is retried on the next of those moments.
  * A new registration re-reads the form data, which brings the reserved
@@ -21,9 +22,15 @@ export function useDevicePassKeyRegistration(): void {
   const activeTenancyId = useSessionStore((session) => session.activeTenancyId);
   const canManagePasses = useCan("passes.manage");
   const isOnline = useIsOnline();
+  const isReconnectSyncPending = useIsReconnectSyncPending();
 
   useEffect(() => {
-    if (activeTenancyId === null || !canManagePasses || !isOnline) {
+    if (
+      activeTenancyId === null ||
+      !canManagePasses ||
+      !isOnline ||
+      isReconnectSyncPending
+    ) {
       return;
     }
     void ensureDevicePassKey(apiClient)
@@ -34,5 +41,12 @@ export function useDevicePassKeyRegistration(): void {
         }),
       )
       .catch(() => undefined);
-  }, [apiClient, queryClient, activeTenancyId, canManagePasses, isOnline]);
+  }, [
+    apiClient,
+    queryClient,
+    activeTenancyId,
+    canManagePasses,
+    isOnline,
+    isReconnectSyncPending,
+  ]);
 }

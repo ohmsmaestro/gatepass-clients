@@ -170,6 +170,10 @@ export const ledgerCopy = {
       link: string,
     ) =>
       `Gatepass receipt\n${label}\n${amount} from ${payerName}\nPaid ${paidAt}\nReference ${reference}\n${link}`,
+    // Proposed copy: said after a long press on the reference copies it.
+    referenceCopied: "Reference copied",
+    // Proposed copy: screen-reader hint on the reference row.
+    referenceCopyHint: "Long press to copy",
     // Proposed.
     pdfFailed: "Couldn’t open the receipt. Try again.",
   },

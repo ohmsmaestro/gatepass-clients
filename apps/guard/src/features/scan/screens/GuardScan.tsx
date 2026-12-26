@@ -43,6 +43,7 @@ import {
   useTrustedNow,
 } from "../../../services/sync/useSyncStatus";
 import { useBatteryStore } from "../../../services/telemetry/deviceTelemetry";
+import { noteGuardActivity } from "../../../services/updates/guardActivity";
 import { useDeviceStore } from "../../../state/deviceStore";
 import { useGuardSessionStore } from "../../../state/guardSessionStore";
 import { GuardAvatar, guardInitials } from "../../../ui/GuardAvatar";
@@ -51,6 +52,7 @@ import { CodeKeypad } from "../../../ui/gate/CodeKeypad";
 import { StatTiles } from "../../../ui/gate/StatTiles";
 import { SyncChip } from "../../../ui/gate/SyncChip";
 import { useGateCounts } from "../hooks/useGateCounts";
+import { useScannerDim } from "../hooks/useScannerDim";
 
 type VerifyMode = "scan" | "code";
 
@@ -77,6 +79,8 @@ export function GuardScan() {
   const isFocused = useIsFocused();
   const showToast = useToast();
   useKeepAwake();
+  // Awake all shift, dim after two minutes left alone (GRD-138).
+  useScannerDim(isFocused && !environment.designPreview);
 
   const estate = useDeviceStore((device) => device.estate);
   const gate = useDeviceStore((device) => device.gate);
@@ -138,6 +142,8 @@ export function GuardScan() {
       }
       isBusy.current = true;
       lastScan.current = { text, atMilliseconds: wallNow };
+      // A code read counts as the guard being there: a dim screen wakes.
+      noteGuardActivity();
       setDecodeCount((currentCount) => currentCount + 1);
       setIsVerifying(true);
       const verification = await verifyScannedText(text);

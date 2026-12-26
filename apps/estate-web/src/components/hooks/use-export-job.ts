@@ -17,6 +17,7 @@ import {
   fileNameOfContentDisposition,
   saveFile,
 } from "@/utils/functions/files";
+import { track } from "@/utils/functions/track";
 
 const POLL_INTERVAL_MILLISECONDS = 3000;
 /** How long the page waits for a file before leaving it to finish later. */
@@ -144,12 +145,25 @@ export function useExportJob() {
       return;
     }
     setIsExporting(true);
+    const requestedAt = Date.now();
+    const exportProperties = {
+      kind: exportRequest.kind,
+      format: exportRequest.format,
+    };
+    const secondsSinceRequest = () =>
+      Math.round((Date.now() - requestedAt) / 1000);
+    track("export_requested", exportProperties);
     const [startedJob, error] = await createExportApi({
       ...exportRequest,
       idempotencyKey: crypto.randomUUID(),
     });
     if (error) {
       setIsExporting(false);
+      track("export_failed", {
+        ...exportProperties,
+        seconds: secondsSinceRequest(),
+        code: error.code,
+      });
       NotifyError(exportErrorMessage(error));
       return;
     }
@@ -161,6 +175,21 @@ export function useExportJob() {
       return;
     }
     setIsExporting(false);
+
+    if (exportJob.status === "READY" && (exportJob.url || IS_DESIGN_PREVIEW)) {
+      track("export_ready", {
+        ...exportProperties,
+        seconds: secondsSinceRequest(),
+      });
+    } else if (
+      exportJob.status !== "QUEUED" &&
+      exportJob.status !== "RUNNING"
+    ) {
+      track("export_failed", {
+        ...exportProperties,
+        seconds: secondsSinceRequest(),
+      });
+    }
 
     if (exportJob.status === "READY" && exportJob.url) {
       await downloadFile(exportJob, exportJob.url);

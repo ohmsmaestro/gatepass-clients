@@ -28,6 +28,7 @@ import {
   isAccessDeniedError,
 } from "@/utils/functions/conflict";
 import { isIncidentOpen } from "@/utils/functions/incidents";
+import { track } from "@/utils/functions/track";
 
 const FORM_ID = "close-incident-form";
 
@@ -112,6 +113,13 @@ const CloseIncidentModal = ({
         }
         setSubmitError(closeErrorMessage(error));
         return;
+      }
+      if (!isKeptOpen) {
+        track("incident_closed", {
+          category: incident.category,
+          outcome: values.outcome,
+          linked: openLinkedIncident !== null && values.closeLinked,
+        });
       }
       resetForm();
       onClosed(closeResponse);

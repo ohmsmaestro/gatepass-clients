@@ -1,6 +1,7 @@
 /** 165 · Gate activity — visit detail (WebVisitDetail.dc.html) */
 import { NoSymbolIcon, PhoneIcon } from "@heroicons/react/24/outline";
 import { formatDuration, plural } from "@gatepass/core";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { getVisitApi } from "@/api/gate";
 import type { VisitDetail, VisitPass } from "@/api/interfaces/gate";
@@ -42,6 +43,7 @@ import {
   visitCategoryLabel,
 } from "@/utils/functions/gate";
 import type { BadgeContent } from "@/utils/functions/people";
+import { track } from "@/utils/functions/track";
 
 interface VisitDrawerProps {
   /** The visit in `?visit=`; `null` while the drawer is closed. */
@@ -184,6 +186,13 @@ const VisitDrawer = ({ visitId, onClose }: VisitDrawerProps) => {
       void visitRequest.makeRequest();
     }
   });
+
+  const isVisitOpen = visitId !== null;
+  useEffect(() => {
+    if (isVisitOpen) {
+      track("visit_opened");
+    }
+  }, [isVisitOpen, visitId]);
 
   const badge = visit ? visitBadge(visit) : null;
 

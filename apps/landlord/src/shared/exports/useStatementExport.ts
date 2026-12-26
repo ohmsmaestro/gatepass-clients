@@ -1,11 +1,12 @@
 import type { Schema } from "@gatepass/api-client";
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useMutation } from "@tanstack/react-query";
-import { Linking } from "react-native";
 import {
   requireLandlordProfileHeader,
   useLandlordProfileId,
 } from "../api/landlordProfile";
+import { shareDownloadedFile } from "./shareFile";
+import { analytics } from "../analytics/analytics";
 
 export type StatementExportRequest = Schema<"LandlordStatementExportRequest">;
 
@@ -36,6 +37,13 @@ export function useStatementExport() {
   const landlordProfileId = useLandlordProfileId();
   return useMutation({
     retry: false,
+    onSuccess(_exportResult, exportRequest) {
+      // The platform took the job; the file follows now or by notification.
+      analytics.track("lnd_statement_exported", {
+        kind: exportRequest.kind,
+        format: exportRequest.format,
+      });
+    },
     mutationFn: async (
       exportRequest: StatementExportRequest,
     ): Promise<StatementExportResult> => {
@@ -69,9 +77,20 @@ export function useStatementExport() {
   });
 }
 
-/** Opens a prepared file: the system viewer downloads and shares it. */
-export function openExportedFile(url: string): Promise<void> {
-  return Linking.openURL(url).then(() => undefined);
+/**
+ * Hands a prepared statement to the system share sheet: the file is
+ * downloaded into the app's cache first, so the sheet carries the PDF or
+ * CSV itself and not a link that expires in five minutes.
+ */
+export function shareExportedFile(
+  url: string,
+  format: StatementExportRequest["format"],
+): Promise<void> {
+  return shareDownloadedFile({
+    url,
+    format,
+    fallbackName: "gatepass-statement",
+  });
 }
 
 /** `YYYY-MM-DD` of the first and last day of a `YYYY-MM` month. */

@@ -1,6 +1,6 @@
 import { formatNaira } from "@gatepass/core";
 import { Banner } from "@gatepass/mobile-ui";
-import { Pressable } from "react-native";
+import { FocusRingPressable as Pressable } from "@gatepass/mobile-ui";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 import { useOffAppPaymentsAwaiting } from "../hooks/useOffAppPayments";

@@ -21,6 +21,7 @@ import {
   undoRevokePass,
   updatePassOnLatestVersion,
 } from "../api/passesApi";
+import { analytics } from "../../../lib/analytics";
 import type { CreatePassRequest, UpdatePassRequest } from "../model/passForm";
 import { noteGateAccess } from "../offline/offlinePassCreation";
 import type { Pass, PassDetail } from "../model/passView";
@@ -61,12 +62,22 @@ export function useCreatePass() {
       request: CreatePassRequest;
       idempotencyKey: string;
     }) => createPass(apiClient, request, idempotencyKey),
-    onSuccess(pass) {
+    onSuccess(pass, { request }) {
       storePassAnswer(
         queryClient,
         useSessionStore.getState().activeTenancyId,
         pass,
       );
+      analytics.track("pass_created", {
+        type: pass.type,
+        party_size: request.partySize,
+        offline: false,
+      });
+      if (pass.type === "EVENT") {
+        analytics.track("event_pass_created", {
+          guest_limit: request.event?.guestLimit,
+        });
+      }
     },
     onError(thrownValue) {
       const tenancyId = useSessionStore.getState().activeTenancyId;
@@ -109,14 +120,38 @@ export function useUpdatePass() {
         void afterPassChanged(queryClient, tenancyId);
       }
     },
-    onSuccess(pass) {
+    onSuccess(pass, { changes }) {
       storePassAnswer(
         queryClient,
         useSessionStore.getState().activeTenancyId,
         pass,
       );
+      if (changes.event?.guestLimit !== undefined) {
+        analytics.track("event_limit_raised", {
+          guest_limit: changes.event.guestLimit,
+        });
+      } else if (changes.schedule !== undefined) {
+        analytics.track("staff_pass_changed", {
+          change:
+            changes.schedule.daysOfWeek !== undefined
+              ? "days"
+              : changes.schedule.arrivalAlerts !== undefined
+                ? "alerts"
+                : "hours",
+        });
+      } else {
+        analytics.track("pass_edited", passProperties(pass));
+      }
     },
   });
+}
+
+/** `type` and `after_check_in` of a pass event. */
+function passProperties(pass: Pass): {
+  type: Pass["type"];
+  after_check_in: boolean;
+} {
+  return { type: pass.type, after_check_in: pass.entriesUsed > 0 };
 }
 
 /** One of the pass actions that answers the changed pass. */
@@ -125,6 +160,8 @@ function usePassAction(
     apiClient: ReturnType<typeof useApiClient>,
     passId: string,
   ) => Promise<Pass>,
+  /** The analytics event of the action, fired on the platform's answer. */
+  trackAction: (pass: Pass) => void,
 ) {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
@@ -136,38 +173,56 @@ function usePassAction(
         useSessionStore.getState().activeTenancyId,
         pass,
       );
+      trackAction(pass);
     },
   });
 }
 
 /** "+1 hour": `POST /tenant/passes/{id}/extend` `{minutes: 60}`. Throws `PASS_LIMIT_DURATION` at the estate's limit. */
 export function useExtendPass() {
-  return usePassAction((apiClient, passId) => extendPass(apiClient, passId));
+  return usePassAction(
+    (apiClient, passId) => extendPass(apiClient, passId),
+    (pass) => analytics.track("pass_extended", passProperties(pass)),
+  );
 }
 
 /** "Revoke pass": `POST /tenant/passes/{id}/revoke`. One tap, no dialog. */
 export function useRevokePass() {
-  return usePassAction(revokePass);
+  return usePassAction(revokePass, (pass) =>
+    analytics.track("pass_revoked", passProperties(pass)),
+  );
 }
 
 /** "Undo": `POST /tenant/passes/{id}/revoke/undo`. Throws `PASS_UNDO_WINDOW_PASSED` after 10 seconds. */
 export function useUndoRevokePass() {
-  return usePassAction(undoRevokePass);
+  return usePassAction(undoRevokePass, (pass) =>
+    analytics.track("pass_revoke_undone", passProperties(pass)),
+  );
 }
 
 /** "Pause pass": `POST /tenant/passes/{id}/pause`. */
 export function usePausePass() {
-  return usePassAction(pausePass);
+  return usePassAction(pausePass, () =>
+    analytics.track("staff_pass_changed", { change: "paused" }),
+  );
 }
 
 /** Resumes a paused pass: `POST /tenant/passes/{id}/resume`. */
 export function useResumePass() {
-  return usePassAction(resumePass);
+  return usePassAction(resumePass, () =>
+    analytics.track("staff_pass_changed", { change: "resumed" }),
+  );
 }
 
 /** "End staff pass" / "End event": `POST /tenant/passes/{id}/end`. */
 export function useEndPass() {
-  return usePassAction(endPass);
+  return usePassAction(endPass, (pass) => {
+    if (pass.type === "EVENT") {
+      analytics.track("event_ended");
+    } else {
+      analytics.track("staff_pass_changed", { change: "ended" });
+    }
+  });
 }
 
 /**
@@ -211,9 +266,15 @@ export function useRecordPassShare() {
       passId: string;
       channel: ShareChannel;
     }) => recordPassShare(apiClient, passId, channel),
-    onSuccess(_unused, { passId }) {
+    onSuccess(_unused, { passId, channel }) {
       const tenancyId = useSessionStore.getState().activeTenancyId;
       if (tenancyId !== null) {
+        const sharedPass = queryClient.getQueryData<PassDetail>(
+          queryKeys.pass(tenancyId, passId),
+        );
+        if (sharedPass !== undefined) {
+          analytics.track("pass_shared", { channel, type: sharedPass.type });
+        }
         void queryClient.invalidateQueries({
           queryKey: queryKeys.pass(tenancyId, passId),
         });

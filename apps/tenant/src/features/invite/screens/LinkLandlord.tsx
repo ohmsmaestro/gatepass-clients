@@ -15,6 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { StyleSheet, View } from "react-native";
+import { analytics } from "../../../lib/analytics";
 import { useTenantNavigation } from "../../../app/navigation/routes";
 import { copy } from "../../../copy/en";
 import { sendWhatsAppMessage } from "../../../lib/externalLinks";
@@ -71,6 +72,10 @@ export function LinkLandlord() {
     );
     setIsSending(false);
     if (wasShown) {
+      analytics.track("invite_request_shared", {
+        role,
+        had_phone: recipientPhone !== undefined,
+      });
       navigation.navigate("InviteRequestSent", {
         sentToPhone: recipientPhone,
       });

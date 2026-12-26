@@ -30,7 +30,6 @@ import {
   SkeletonKeyValueCard,
   TextField,
   ToggleRow,
-  UploadButton,
   useToast,
 } from "@gatepass/mobile-ui";
 import { useSessionStore } from "@gatepass/mobile-shell";
@@ -56,6 +55,7 @@ import {
   useWritesDisabledOffline,
 } from "../../../shared/states/OfflineWriteNotice";
 import { useUnsavedChangesPrompt } from "../../../shared/states/useUnsavedChangesPrompt";
+import { FileUploadZone } from "../../../shared/uploads/FileUploadZone";
 import {
   UploadedFileRow,
   uploadFailureMessage,
@@ -86,6 +86,9 @@ import {
   inviteUnitTerms,
   termFieldsFromUnit,
 } from "../model/inviteTenantForm";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
+import { estateHasRules } from "../../../shared/api/pendingContractFields";
+import { isServiceChargeLocked } from "../../../shared/api/pendingContractFields";
 
 type UnitSummary = Schema<"LandlordUnitSummary">;
 type InviteRequest = Schema<"LandlordCreateTenantInviteRequest">;
@@ -155,6 +158,8 @@ export function InviteTenantScreen() {
     [unitsQuery.data, canEditTerms],
   );
   const selectedUnit = units.find((unit) => unit.unitId === unitId);
+  // Adopt when contract field lands (LND-164): whether the estate has rules.
+  const doesEstateHaveRules = estateHasRules(selectedUnit);
   // The unit list carries the fees, the instalment rule and the bedrooms.
   const unitTerms = useMemo(
     () => inviteUnitTerms(selectedUnit?.listing),
@@ -324,14 +329,17 @@ export function InviteTenantScreen() {
       return;
     }
     const invite = buildInviteRequest(
-      formValues,
+      // An estate with no rules has nothing to share (the toggle is hidden).
+      doesEstateHaveRules
+        ? formValues
+        : { ...formValues, shareEstateRules: false },
       unitTerms,
       agreementUpload.readyFileIds[0],
     );
     if (invite !== null) {
       send(invite);
     }
-  });
+  }, announceFirstInvalidField);
 
   const isSending = createInvite.isPending;
   const areTermsLocked = !canEditTerms || isSending;
@@ -476,6 +484,7 @@ export function InviteTenantScreen() {
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   autoCapitalize="words"
                   autoComplete="off"
@@ -495,6 +504,7 @@ export function InviteTenantScreen() {
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   autoCapitalize="words"
                   autoComplete="off"
@@ -514,6 +524,7 @@ export function InviteTenantScreen() {
               value={field.value}
               onChangeValue={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSending}
               helperText={copy.s119.phoneHint}
               error={errors.phone?.message}
@@ -529,6 +540,7 @@ export function InviteTenantScreen() {
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSending}
               keyboardType="email-address"
               autoCapitalize="none"
@@ -604,6 +616,7 @@ export function InviteTenantScreen() {
               value={field.value}
               onChangeValue={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSending}
               isLocked={!canEditTerms}
               error={errors.rentAmount?.message}
@@ -689,6 +702,7 @@ export function InviteTenantScreen() {
                   value={field.value}
                   onChangeValue={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
                   isLocked={!canEditTerms}
                   error={errors.depositAmount?.message}
@@ -707,8 +721,13 @@ export function InviteTenantScreen() {
                   value={field.value}
                   onChangeValue={field.onChange}
                   onBlur={field.onBlur}
+                  ref={field.ref}
                   editable={!isSending}
-                  isLocked={!canEditTerms}
+                  // Adopt when contract field lands (LND-164): read-only
+                  // where the estate's band sets the service charge.
+                  isLocked={
+                    !canEditTerms || isServiceChargeLocked(selectedUnit)
+                  }
                   error={errors.serviceChargeAmount?.message}
                 />
               )}
@@ -724,6 +743,7 @@ export function InviteTenantScreen() {
               value={field.value}
               onChangeValue={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSending}
               isLocked={!canEditTerms}
               error={errors.agencyLegalFeeAmount?.message}
@@ -753,12 +773,12 @@ export function InviteTenantScreen() {
               }}
             />
           ) : (
-            <UploadButton
+            <FileUploadZone
+              uploads={agreementUpload}
               title={copy.s119.addAgreement}
               detail={copy.s119.addAgreementDetail}
               icon="document"
               isDisabled={isSending}
-              onPress={() => void agreementUpload.pickFiles()}
             />
           )}
           {agreementUpload.pickFailure ? (
@@ -773,23 +793,28 @@ export function InviteTenantScreen() {
           ) : null}
         </View>
         <Card isPadded={false} style={styles.toggles}>
-          <Controller
-            control={control}
-            name="shareEstateRules"
-            render={({ field }) => (
-              <ToggleRow
-                title={copy.s119.shareRulesTitle}
-                detail={
-                  landlordContext
-                    ? copy.s119.shareRulesDetail(landlordContext.estateName)
-                    : undefined
-                }
-                isOn={field.value}
-                onChangeOn={field.onChange}
-                isDisabled={isSending}
-              />
-            )}
-          />
+          {/* Adopt when contract field lands (LND-164): hidden when the
+              estate has no rules; shown, as before, while the unit does
+              not say. */}
+          {doesEstateHaveRules ? (
+            <Controller
+              control={control}
+              name="shareEstateRules"
+              render={({ field }) => (
+                <ToggleRow
+                  title={copy.s119.shareRulesTitle}
+                  detail={
+                    landlordContext
+                      ? copy.s119.shareRulesDetail(landlordContext.estateName)
+                      : undefined
+                  }
+                  isOn={field.value}
+                  onChangeOn={field.onChange}
+                  isDisabled={isSending}
+                />
+              )}
+            />
+          ) : null}
           <Controller
             control={control}
             name="alreadyPaidCurrentPeriod"

@@ -35,6 +35,7 @@ import { RegistrationProgress } from "../components/RegistrationProgress";
 import { useCompleteSignup } from "../hooks/useSignup";
 import { isConsentVersionOutdated } from "../model/signupConsents";
 import { useLegalDocument } from "../../account";
+import { announceFirstInvalidField } from "../../../shared/forms/announceFirstInvalidField";
 
 const RULE_STATE_LABELS = {
   met: copy.common.ruleMet,
@@ -144,7 +145,7 @@ export function SignupPasswordScreen() {
         },
       },
     );
-  });
+  }, announceFirstInvalidField);
 
   let errorMessage: string | undefined;
   if (completeError !== null && !isRejectedByPolicy && !hasExpired) {
@@ -222,6 +223,7 @@ export function SignupPasswordScreen() {
                   setCompleteError(null);
                 }}
                 onBlur={field.onBlur}
+                ref={field.ref}
                 editable={!isSubmitting}
                 // The platform's own words for a policy refusal.
                 error={
@@ -250,6 +252,7 @@ export function SignupPasswordScreen() {
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
+              ref={field.ref}
               editable={!isSubmitting}
             />
           )}

@@ -42,6 +42,8 @@ import {
   settlementRow,
   shiftMonth,
 } from "../model/settlements";
+import { analytics } from "../../../shared/analytics/analytics";
+import { useTrackWhen } from "../../../shared/analytics/analytics";
 
 const STATEMENT_FORMAT_OPTIONS: readonly {
   value: StatementFormat;
@@ -71,6 +73,7 @@ export function SettlementsScreen() {
   const statementDownload = useStatementDownload("SETTLEMENT_STATEMENT");
   const [isFormatSheetOpen, setIsFormatSheetOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  useTrackWhen(true, () => analytics.track("lnd_settlements_viewed"));
 
   const isCurrentMonth = month === currentMonth();
   const settlements = settlementsQuery.data;

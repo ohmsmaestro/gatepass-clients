@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { AppText } from "./AppText";
 import { MoneyText } from "./MoneyText";
@@ -12,6 +12,13 @@ export interface PaymentReceiptRow {
   isNumeric?: boolean;
   /** Long-press copies the value, e.g. the payment reference. */
   isSelectable?: boolean;
+  /**
+   * Called on a long press of the row, e.g. to copy the reference and say
+   * so. Given, the row is a button and the value is not selectable text.
+   */
+  onLongPress?: () => void;
+  /** Said to screen readers with `onLongPress`: "Long press to copy". */
+  longPressHint?: string;
 }
 
 interface PaymentReceiptCardProps {
@@ -59,10 +66,26 @@ export function PaymentReceiptCard({
       </ThemeProvider>
       <View style={{ paddingHorizontal: theme.spacing.cardPadding }}>
         {rows.map((row, rowPosition) => (
-          <View
+          <Pressable
             key={row.label}
             accessible
+            accessibilityRole={row.onLongPress ? "button" : undefined}
             accessibilityLabel={`${row.label}: ${row.value}`}
+            accessibilityHint={row.onLongPress ? row.longPressHint : undefined}
+            accessibilityActions={
+              row.onLongPress ? [{ name: "longpress" }] : undefined
+            }
+            onAccessibilityAction={
+              row.onLongPress
+                ? (actionEvent) => {
+                    if (actionEvent.nativeEvent.actionName === "longpress") {
+                      row.onLongPress?.();
+                    }
+                  }
+                : undefined
+            }
+            disabled={!row.onLongPress}
+            onLongPress={row.onLongPress}
             style={[
               styles.row,
               rowPosition > 0
@@ -77,7 +100,7 @@ export function PaymentReceiptCard({
               variant="bodySmall"
               weight="semiBold"
               align="right"
-              selectable={row.isSelectable}
+              selectable={row.isSelectable && !row.onLongPress}
               style={[
                 styles.value,
                 row.isNumeric
@@ -90,7 +113,7 @@ export function PaymentReceiptCard({
             >
               {row.value}
             </AppText>
-          </View>
+          </Pressable>
         ))}
       </View>
     </View>

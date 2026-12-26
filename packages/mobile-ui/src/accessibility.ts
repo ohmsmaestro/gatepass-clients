@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { AccessibilityInfo } from "react-native";
 
 /**
@@ -24,26 +24,44 @@ export function spellOutCode(code: string): string {
 }
 
 /**
+ * The OS setting for less motion, read once and kept current by one
+ * listener for the whole app, however many components ask.
+ */
+let isReduceMotionOn = false;
+let hasStartedReduceMotionWatch = false;
+const reduceMotionListeners = new Set<() => void>();
+
+function setReduceMotionOn(isEnabled: boolean): void {
+  if (isReduceMotionOn !== isEnabled) {
+    isReduceMotionOn = isEnabled;
+    for (const notifyListener of reduceMotionListeners) {
+      notifyListener();
+    }
+  }
+}
+
+function subscribeToReduceMotion(notifyListener: () => void): () => void {
+  if (!hasStartedReduceMotionWatch) {
+    hasStartedReduceMotionWatch = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then(setReduceMotionOn)
+      .catch(() => undefined);
+    AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      setReduceMotionOn,
+    );
+  }
+  reduceMotionListeners.add(notifyListener);
+  return () => {
+    reduceMotionListeners.delete(notifyListener);
+  };
+}
+
+/**
  * Whether the user asked the OS for less motion. Animations (the result
- * badge pop, the pending pulse, sheet slides) are skipped while it is on.
+ * badge pop, the pending pulse, sheet slides, the press scale of a
+ * button) are skipped while it is on.
  */
 export function useReduceMotion(): boolean {
-  const [isReduceMotionEnabled, setReduceMotionEnabled] = useState(false);
-  useEffect(() => {
-    let isCurrent = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((isEnabled) => {
-      if (isCurrent) {
-        setReduceMotionEnabled(isEnabled);
-      }
-    });
-    const subscription = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduceMotionEnabled,
-    );
-    return () => {
-      isCurrent = false;
-      subscription.remove();
-    };
-  }, []);
-  return isReduceMotionEnabled;
+  return useSyncExternalStore(subscribeToReduceMotion, () => isReduceMotionOn);
 }
