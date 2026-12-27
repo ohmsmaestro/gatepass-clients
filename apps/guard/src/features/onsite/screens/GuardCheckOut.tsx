@@ -21,7 +21,7 @@ import { gateCache } from "../../../data/repositories/gateCacheRepository";
 import { overstaySeconds } from "../../../domain/visits/visitRules";
 import { copy } from "../../../i18n/en";
 import {
-  visitTypeLabel,
+  visitCheckOutLabel,
   checkOutVisitor,
 } from "../../../services/gate/gateService";
 import { useTrustedNow } from "../../../services/sync/useSyncStatus";
@@ -164,7 +164,7 @@ export function GuardCheckOut() {
             {copy.onSite.nameWithOthers(visit.visitorName, visit.partySize - 1)}
           </AppText>
           <AppText variant="bodySmall" tone="secondary">
-            {`${visitTypeLabel(visit)} · ${visit.unitLabel}`}
+            {`${visitCheckOutLabel(visit)} · ${visit.unitLabel}`}
           </AppText>
         </View>
         {overstay > 0 ? (
@@ -254,7 +254,9 @@ export function GuardCheckOut() {
                   <Icon
                     name={isVehicleChecked ? "check" : "search"}
                     size={20}
-                    color={iconRowToneColor(isVehicleChecked ? "green" : "grey")}
+                    color={iconRowToneColor(
+                      isVehicleChecked ? "green" : "grey",
+                    )}
                   />
                 }
                 title={copy.checkOut.checkVehicle}

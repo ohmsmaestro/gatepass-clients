@@ -121,11 +121,68 @@ const apiUrlOverride =
 const wsUrl =
   readSetting("WS_URL") ??
   (apiUrlOverride === undefined ? variantSettings.wsUrl : null);
-/** SPKI SHA-256 pins, comma-separated: none in dev, two in production. */
-const certificatePins = (readSetting("CERT_PINS") ?? "")
-  .split(",")
-  .map((pin) => pin.trim())
-  .filter((pin) => pin.length > 0);
+
+/**
+ * Certificate pinning (GRD-116), by the plugin the tenant and landlord
+ * apps use: Android refuses any connection to the platform (HTTPS and
+ * WSS) whose certificate chain holds none of the pinned keys. The pins
+ * come from the build environment and the repository holds none:
+ * `GATEPASS_CERTIFICATE_PINS` (the name the three apps share, with
+ * `GATEPASS_CERTIFICATE_PIN_IDENTITY` and
+ * `GATEPASS_CERTIFICATE_PINS_EXPIRE_ON` beside it), or `CERT_PINS`, the
+ * name of guard ARCHITECTURE section 16, when the shared one is unset.
+ * SPKI SHA-256 hashes in base64, comma-separated, two or more. Without
+ * them the build is not pinned. A development build is never pinned: it
+ * also talks to Metro and to local platforms over plain HTTP.
+ */
+const CERTIFICATE_PINNING_PLUGIN =
+  "../../packages/mobile-shell/plugins/withCertificatePinning.cjs";
+
+const PINS_FROM_ENVIRONMENT_MODULE =
+  "../../packages/mobile-shell/plugins/certificatePinningFromEnvironment.cjs";
+
+interface CertificatePinning {
+  hosts: string[];
+  pins: string[];
+  identity: string;
+  expiresOn?: string;
+}
+
+interface PinsModule {
+  certificatePinningFromEnvironment: (
+    apiUrl: string,
+    environmentVariables: Record<string, string | undefined>,
+  ) => CertificatePinning | null;
+}
+
+function readCertificatePinning(
+  apiUrl: string,
+  socketUrl: string | null,
+): CertificatePinning | null {
+  if (APP_VARIANT === "development") {
+    return null;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const pinningModule = require(PINS_FROM_ENVIRONMENT_MODULE) as PinsModule;
+  const pinning = pinningModule.certificatePinningFromEnvironment(apiUrl, {
+    ...process.env,
+    GATEPASS_CERTIFICATE_PINS:
+      readSetting("GATEPASS_CERTIFICATE_PINS") ?? readSetting("CERT_PINS"),
+  });
+  if (pinning === null || socketUrl === null) {
+    return pinning;
+  }
+  // `WS_URL` may name another host than the API: it is pinned as well.
+  const socketHost = new URL(socketUrl).hostname;
+  return pinning.hosts.includes(socketHost)
+    ? pinning
+    : { ...pinning, hosts: [...pinning.hosts, socketHost] };
+}
+
+const apiUrl = apiUrlOverride ?? variantSettings.apiUrl;
+const certificatePinning = readCertificatePinning(apiUrl, wsUrl);
+/** The pins this build enforces: none in development. */
+const certificatePins = certificatePinning?.pins ?? [];
 const useMock = variantSettings.isMockSelectable && readFlag("USE_MOCK", false);
 // Never outside the variants the architecture turns it on for.
 const simulateScan =
@@ -192,12 +249,22 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     "expo-notifications",
     "expo-updates",
+    ...(certificatePinning === null
+      ? []
+      : [
+          [CERTIFICATE_PINNING_PLUGIN, certificatePinning] as [
+            string,
+            CertificatePinning,
+          ],
+        ]),
   ],
   extra: {
     appVariant: APP_VARIANT,
-    apiUrl: apiUrlOverride ?? variantSettings.apiUrl,
+    apiUrl,
     wsUrl,
     certificatePins,
+    // Whether this build pins the platform's certificate (GRD-116).
+    isCertificatePinned: certificatePinning !== null,
     useMock,
     simulateScan,
     kioskEnforced: readKioskEnforcement(variantSettings.kioskEnforced),

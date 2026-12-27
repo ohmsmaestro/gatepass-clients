@@ -58,6 +58,7 @@ import { useConnectivityWiring } from "./shared/connectivity/connectivity";
 import { copy } from "./shared/copy/en";
 import { usePushHandling } from "./shared/push/usePushHandling";
 import { useRealtimeConnection } from "./shared/realtime/realtime";
+import { STATE_KIT_GALLERY_ROUTE_NAME } from "./shared/states/StateKitGalleryScreen";
 import { StepUpProvider } from "./shared/stepUp/StepUpProvider";
 import { clearThumbnailCacheOnWipe } from "./shared/uploads/thumbnailCache";
 
@@ -226,9 +227,17 @@ function reportCurrentRoute(): void {
   trackScreenView(navigationRef.getCurrentRoute()?.name);
 }
 
-/** Development only: opens the list of every route from any screen. */
+/**
+ * Development only: opens the list of every route, or the state-kit
+ * gallery (LND-115), from any screen.
+ */
 function DesignRoutesButton() {
   const safeAreaInsets = useSafeAreaInsets();
+  const open = (routeName: string) => {
+    if (navigationRef.isReady()) {
+      navigationRef.navigate(routeName);
+    }
+  };
   return (
     <View
       pointerEvents="box-none"
@@ -239,16 +248,24 @@ function DesignRoutesButton() {
         variant="secondary"
         dimension="medium"
         isBlock={false}
-        onPress={() => {
-          if (navigationRef.isReady()) {
-            navigationRef.navigate(DESIGN_ROUTE_INDEX_ROUTE_NAME);
-          }
-        }}
+        onPress={() => open(DESIGN_ROUTE_INDEX_ROUTE_NAME)}
+      />
+      <Button
+        label={copy.developer.statesButton}
+        variant="secondary"
+        dimension="medium"
+        isBlock={false}
+        onPress={() => open(STATE_KIT_GALLERY_ROUTE_NAME)}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  routesButton: { position: "absolute", alignSelf: "center" },
+  routesButton: {
+    position: "absolute",
+    alignSelf: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
 });

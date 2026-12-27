@@ -126,6 +126,8 @@ export const unitDetailCopy = {
     },
     recordedByYou: "recorded by you",
     statusOwing: "Owing",
+    // Proposed: a charge whose due date has not come yet.
+    statusNotYetDue: "Not due yet",
     statusPartPaid: "Part-paid",
     statusSuccessful: "Successful",
     statusCashConfirmed: "Cash · confirmed",

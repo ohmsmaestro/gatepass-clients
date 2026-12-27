@@ -230,3 +230,57 @@ export function shouldPersistQueryKey(queryKey: QueryKey): boolean {
   }
   return PERSISTED_SESSION_SEGMENTS.has(segment);
 }
+
+/**
+ * The persisted answers that can carry a photo taken at the gate
+ * (TEN-217): the home screen (a walk-in waiting for an answer), the visit
+ * log and the notification centre.
+ */
+const GATE_PHOTO_TENANCY_SEGMENTS: ReadonlySet<string> = new Set([
+  "home",
+  "visits",
+  "notifications",
+]);
+
+/** `photoUrl`, `gatePhotoUrl`, `staffPhotoUrl`: a signed, short-lived link. */
+const PHOTO_LINK_FIELD = /photoUrl$/i;
+
+function withoutPhotoLinks(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withoutPhotoLinks);
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([fieldName, fieldValue]) => [
+      fieldName,
+      PHOTO_LINK_FIELD.test(fieldName) && typeof fieldValue === "string"
+        ? null
+        : withoutPhotoLinks(fieldValue),
+    ]),
+  );
+}
+
+/**
+ * What is written to the persisted cache for one query (TEN-217): the
+ * answer, with every photo link of a gate answer set to `null`. A link to
+ * a photo of a visitor is signed and short-lived; it has no use after a
+ * restart and must not sit on the phone. The copy in memory keeps its
+ * links, and a restored answer is stale, so the screen reads them again.
+ */
+export function redactPersistedQueryData(
+  queryKey: QueryKey,
+  data: unknown,
+): unknown {
+  const [scope, segment, , tenancySegment] = queryKey;
+  if (
+    scope === "session" &&
+    segment === "tenancy" &&
+    typeof tenancySegment === "string" &&
+    GATE_PHOTO_TENANCY_SEGMENTS.has(tenancySegment)
+  ) {
+    return withoutPhotoLinks(data);
+  }
+  return data;
+}

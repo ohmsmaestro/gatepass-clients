@@ -24,7 +24,10 @@ export function generalErrorMessage(error: AppError): string {
     return copy.common.offline;
   }
   if (error.code === "RATE_LIMITED") {
-    return copy.common.rateLimited;
+    const retryAfterSeconds = error.numberDetail("retryAfterSeconds");
+    return retryAfterSeconds === undefined || retryAfterSeconds <= 0
+      ? copy.common.rateLimited
+      : copy.common.rateLimitedFor(retryAfterSeconds);
   }
   if (
     error.code === "SERVICE_UNAVAILABLE" ||

@@ -154,16 +154,44 @@ export interface SettlementRowModel {
   icon: IconName;
 }
 
+/**
+ * `unitCount` is being added to the settlement item by the platform
+ * (the backend half of LND-194, additive): the number of distinct units whose payments
+ * the payout carries. The generated types do not have it yet, so it is
+ * read as an optional field.
+ */
+type SettlementWithUnitCount = Settlement & { unitCount?: number | null };
+
+/**
+ * The title of a payout row (LND-194). A payout that batches the payments
+ * of several units reads "{label} · {n} units", with the count the
+ * platform sends in `unitCount`. Without that field the platform's label
+ * stands alone: `itemCount` counts payment lines (reversals included on
+ * older platforms), not units, so it is never shown as a number of units.
+ */
+export function settlementTitle(settlement: SettlementWithUnitCount): string {
+  const unitCount = settlement.unitCount;
+  if (
+    typeof unitCount !== "number" ||
+    !Number.isInteger(unitCount) ||
+    unitCount < 2
+  ) {
+    return settlement.label;
+  }
+  const unitsText = copy.s135.batchedUnits(unitCount);
+  // A label that already ends with the count is not given it twice.
+  return settlement.label.endsWith(unitsText)
+    ? settlement.label
+    : copy.s135.batchedTitle(settlement.label, unitsText);
+}
+
 /** One row of "Recent payouts". Rows are not tappable. */
 export function settlementRow(settlement: Settlement): SettlementRowModel {
   const presentation = STATUS_PRESENTATIONS[settlement.status];
   const dayAndMonth = formatDayAndMonth(settlement.on);
   return {
     id: settlement.id,
-    // The platform's label already counts the payout's payments ("Payout ·
-    // 4 payments"). `itemCount` is that same count, not a number of units,
-    // so nothing is added to it.
-    title: settlement.label,
+    title: settlementTitle(settlement),
     dateText:
       settlement.status === "ON_HOLD" && settlement.holdUntil !== undefined
         ? // Held after a payout-account change (D-14): says until when.

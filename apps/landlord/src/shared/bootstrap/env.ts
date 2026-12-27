@@ -37,6 +37,13 @@ interface RuntimeEnvironment {
   supportPhone: string;
   /** Support WhatsApp number (E.164), used while `supportChat` is off. */
   supportWhatsApp: string;
+  /**
+   * Where crash reports are posted (LND-116, `CRASH_REPORT_URL`). Unset,
+   * reports are dropped on the phone.
+   */
+  crashReportUrl: string | undefined;
+  /** The public ingest key sent with a crash report (`CRASH_REPORT_KEY`). */
+  crashReportKey: string | undefined;
 }
 
 const expoExtra = (Constants.expoConfig?.extra ??
@@ -83,4 +90,6 @@ export const environment: RuntimeEnvironment = {
   supportChat: expoExtra.supportChat ?? true,
   supportPhone: expoExtra.supportPhone ?? "+2347000428372",
   supportWhatsApp: expoExtra.supportWhatsApp ?? "+2347000428372",
+  crashReportUrl: expoExtra.crashReportUrl,
+  crashReportKey: expoExtra.crashReportKey,
 };

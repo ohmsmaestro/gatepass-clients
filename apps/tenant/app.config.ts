@@ -220,6 +220,13 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     },
     android: {
       package: applicationIdentifier,
+      // No Android auto-backup or device-to-device transfer of the app's
+      // data (TEN-217). `expo-secure-store` already keeps its own entries
+      // out of a backup, but the MMKV stores would go: the plain `device`
+      // one holds the remembered phone number, and the encrypted ones
+      // would arrive on another phone without the Keystore key that opens
+      // them. A restored install starts signed out, like a new one.
+      allowBackup: false,
       intentFilters: [
         {
           action: "VIEW",

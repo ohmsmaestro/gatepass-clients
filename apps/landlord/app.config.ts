@@ -116,6 +116,18 @@ const easProjectId = process.env.EAS_PROJECT_ID?.trim() || undefined;
 const UNIVERSAL_LINK_HOST = "gatepass.ng";
 
 /**
+ * The oldest iOS version the app installs on: 16.4, the same as the tenant
+ * app. LND-NFR-010 asked for iOS 15, but Expo SDK 58 and its modules do
+ * not link below iOS 16.4 (`pod install` leaves every Expo module out of a
+ * 15.1 target), so 16.4 is the lowest value that builds. It is also what
+ * the SDK sets when nothing is given; it is written here so the minimum is
+ * a decision of this file and not a default that moves with an upgrade.
+ */
+const IOS_DEPLOYMENT_TARGET = "16.4";
+/** Android 8.0 (API 26), as LND-NFR-010 asks and as the tenant app sets. */
+const ANDROID_MINIMUM_SDK_VERSION = 26;
+
+/**
  * Certificate pinning (LND-245). The pins come from the build
  * environment (`GATEPASS_CERTIFICATE_PINS` and the variables beside it,
  * read by `certificatePinningFromEnvironment`); the repository holds none.
@@ -180,6 +192,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: applicationIdentifier,
     supportsTablet: false,
+    deploymentTarget: IOS_DEPLOYMENT_TARGET,
     associatedDomains: [`applinks:${UNIVERSAL_LINK_HOST}`],
     infoPlist: {
       NSAppTransportSecurity: IOS_APP_TRANSPORT_SECURITY,
@@ -207,6 +220,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ["expo-secure-store", { faceIDPermission: false }],
     "expo-updates",
     "expo-notifications",
+    [
+      "expo-build-properties",
+      { android: { minSdkVersion: ANDROID_MINIMUM_SDK_VERSION } },
+    ],
     // Statements and receipts are handed to the system share sheet.
     "expo-sharing",
     [
@@ -255,5 +272,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportPhone: process.env.EXPO_PUBLIC_SUPPORT_PHONE ?? "+2347000428372",
     supportWhatsApp:
       process.env.EXPO_PUBLIC_SUPPORT_WHATSAPP ?? "+2347000428372",
+    // Crash reports (LND-116): the endpoint they are posted to and its
+    // public ingest key, from the build environment. Left out, reports
+    // are dropped on the phone. Expo turns a `null` into `{}`, so an unset
+    // value is omitted.
+    ...(process.env.CRASH_REPORT_URL?.trim()
+      ? { crashReportUrl: process.env.CRASH_REPORT_URL.trim() }
+      : {}),
+    ...(process.env.CRASH_REPORT_KEY?.trim()
+      ? { crashReportKey: process.env.CRASH_REPORT_KEY.trim() }
+      : {}),
   },
 });

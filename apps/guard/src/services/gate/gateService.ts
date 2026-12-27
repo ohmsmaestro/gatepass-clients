@@ -46,10 +46,7 @@ import { deviceKeyStore } from "../crypto/deviceKeys";
 import { createUuidVersion7, loadDeviceCrypto } from "../crypto/ed25519";
 import { applySyncChange } from "../sync/applySyncChanges";
 import { recordMetric, trackEvent } from "../telemetry/telemetry";
-import {
-  requestSyncAfterAction,
-  requestSyncWithin,
-} from "../sync/syncEngine";
+import { requestSyncAfterAction, requestSyncWithin } from "../sync/syncEngine";
 
 /**
  * The gate use cases behind the scan, verdict, on-site and handover
@@ -494,14 +491,32 @@ export const VISIT_CATEGORY_LABEL: Record<VisitCategory, string> = {
 };
 
 /**
- * What a visit is called on the lists: the pass type, and for a walk-in
- * what the person came for ("Artisan", "Driver") when the phone knows it.
+ * What a visit is called on the on-site list (88): the pass type; a visitor
+ * without a pass is a "Walk-in" whatever they came for.
  */
-export function visitTypeLabel(
+export function visitTypeLabel(visit: Pick<StoredVisit, "category">): string {
+  return VISIT_CATEGORY_LABEL[visit.category];
+}
+
+/**
+ * The hand-over line of 73: a walk-in is named by what the person came for
+ * when the phone knows it ("Artisan · House 7").
+ */
+export function visitPurposeLabel(
   visit: Pick<StoredVisit, "category" | "walkInPurpose">,
 ): string {
   if (visit.category === "WALK_IN" && visit.walkInPurpose !== null) {
     return copy.walkIn.purposes[visit.walkInPurpose];
+  }
+  return VISIT_CATEGORY_LABEL[visit.category];
+}
+
+/** The identity card of 89: "Artisan · walk-in" for a visitor without a pass. */
+export function visitCheckOutLabel(
+  visit: Pick<StoredVisit, "category" | "walkInPurpose">,
+): string {
+  if (visit.category === "WALK_IN" && visit.walkInPurpose !== null) {
+    return copy.walkIn.purposeWalkIn(copy.walkIn.purposes[visit.walkInPurpose]);
   }
   return VISIT_CATEGORY_LABEL[visit.category];
 }
@@ -613,9 +628,7 @@ export async function checkInVisitor(
           PASS_TYPE_LABEL[pass.type],
           pass.unitLabel,
         ),
-        photoRef: request.photoMediaId
-          ? `media:${request.photoMediaId}`
-          : null,
+        photoRef: request.photoMediaId ? `media:${request.photoMediaId}` : null,
         photoMediaId: request.photoMediaId ?? null,
       }),
     );
@@ -644,7 +657,8 @@ export async function checkInVisitor(
           ? null
           : {
               name: pass.event.name,
-              admitted: (result.eventAdmitted ?? pass.event.admitted) + partySize,
+              admitted:
+                (result.eventAdmitted ?? pass.event.admitted) + partySize,
               limit: pass.event.guestLimit,
             },
     },

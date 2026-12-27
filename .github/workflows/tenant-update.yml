@@ -1,0 +1,134 @@
+# Tenant app: what a merge to main publishes (TICKETS TEN-117).
+#
+# A push to main that touches the tenant app or a package it is built from
+# publishes an over-the-air update (EAS Update) to the `preview` channel,
+# which the `preview` builds of apps/tenant/eas.json listen to (staging
+# platform). When the change touches what a native binary is built from
+# (the app's dependencies, app.config.ts, eas.json), an update cannot reach
+# the installed binaries, so a new `preview` build (EAS Build) is started
+# for both platforms instead. This is the "Merge to main" row of tenant
+# ARCHITECTURE section 13; the Maestro suite of that row does not exist
+# (the project is build-only).
+#
+# Configuration, set on the repository:
+#   - secret   EXPO_TOKEN             an Expo access token that may publish
+#   - variable TENANT_EAS_PROJECT_ID  the EAS project of the tenant app
+#   - variable TENANT_PREVIEW_CERTIFICATE_PINS (optional) the pins of the
+#     staging API, as GATEPASS_CERTIFICATE_PINS is set on the EAS `preview`
+#     environment. An update is tied to the native fingerprint, and a
+#     pinned build has another fingerprint than an unpinned one: once the
+#     `preview` builds are pinned, this variable must hold the same value
+#     or the update reaches no installed binary. A pin is a hash of a
+#     public key, not a secret.
+# Without the first two the job says so and publishes nothing. Neither is
+# in the repository; nothing here ships a server secret in the bundle.
+name: Tenant update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/tenant/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/tenant-update.yml"
+
+concurrency:
+  group: tenant-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22.18"
+  EXPO_NO_TELEMETRY: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  publish:
+    name: Publish to the preview channel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_PROJECT_ID: ${{ vars.TENANT_EAS_PROJECT_ID }}
+      # The preview channel belongs to the preview variant (staging platform).
+      APP_VARIANT: preview
+      GATEPASS_CERTIFICATE_PINS: ${{ vars.TENANT_PREVIEW_CERTIFICATE_PINS }}
+    steps:
+      - name: Publishing is not configured
+        if: ${{ env.EXPO_TOKEN == '' || env.EAS_PROJECT_ID == '' }}
+        run: |
+          echo "::warning title=Tenant update skipped::Set the secret EXPO_TOKEN and the repository variable TENANT_EAS_PROJECT_ID to publish the tenant app on a merge to main."
+
+      # Two commits: the pushed one and the one before it, to compare.
+      - uses: actions/checkout@v4
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        with:
+          fetch-depth: 2
+
+      # The version comes from "packageManager" in package.json (pnpm 9.15.9).
+      - uses: pnpm/action-setup@v4
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+
+      - uses: actions/setup-node@v4
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: pnpm install --frozen-lockfile
+
+      # Nothing is published from code that does not typecheck or lint.
+      - name: Typecheck the tenant app and its packages
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: pnpm exec turbo run typecheck --filter=tenant...
+
+      - name: Lint the tenant app
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: pnpm --filter tenant lint
+
+      - name: Layering
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: pnpm check:layering
+
+      # A change to what the native binary is built from needs a new build:
+      # the runtime version is the native fingerprint (app.config.ts), so an
+      # update published now would reach no installed binary.
+      - name: Did native code change?
+        id: native
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' }}
+        run: |
+          if git rev-parse --verify --quiet HEAD^ > /dev/null &&
+            git diff --quiet HEAD^ HEAD -- \
+              apps/tenant/package.json \
+              apps/tenant/app.config.ts \
+              apps/tenant/eas.json \
+              packages/mobile-shell/plugins \
+              pnpm-lock.yaml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish an EAS Update to the preview channel
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' && steps.native.outputs.changed == 'false' }}
+        working-directory: apps/tenant
+        run: >
+          npx --yes eas-cli@latest update
+          --channel preview
+          --message "${GITHUB_SHA}"
+          --non-interactive
+
+      - name: Start a preview build (native code changed)
+        if: ${{ env.EXPO_TOKEN != '' && env.EAS_PROJECT_ID != '' && steps.native.outputs.changed == 'true' }}
+        working-directory: apps/tenant
+        run: >
+          npx --yes eas-cli@latest build
+          --profile preview
+          --platform all
+          --non-interactive
+          --no-wait

@@ -7,7 +7,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./native": "./src/native.ts"
+    "./native": "./src/native.ts",
+    "./device-integrity": "./src/device/device-integrity.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

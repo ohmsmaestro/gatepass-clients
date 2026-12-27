@@ -49,6 +49,7 @@ import {
 import {
   attachCapture,
   photoReference,
+  deleteUploadedFile,
   uploadMedia,
 } from "../media/mediaService";
 import { applySyncChange } from "../sync/applySyncChanges";
@@ -220,7 +221,10 @@ export async function sendWalkInRequest(
     let photoFileId: string | null = null;
     if (stored.photoMediaId !== null) {
       await attachCapture(stored.photoMediaId, "WALK_IN", stored.id);
-      photoFileId = await uploadMedia(stored.photoMediaId);
+      // The form shows the picture again if the request is refused.
+      photoFileId = await uploadMedia(stored.photoMediaId, {
+        keepLocalFile: true,
+      });
     }
     const requestedAt = trustedNow();
     const serverWalkIn = await guardApi.createWalkIn(stored.id, {
@@ -240,6 +244,9 @@ export async function sendWalkInRequest(
       },
       stored.id,
     );
+    if (stored.photoMediaId !== null) {
+      await deleteUploadedFile(stored.photoMediaId);
+    }
     const sent = gateDesk.walkIn(stored.id);
     return sent === null
       ? { kind: "refused", code: "UNKNOWN", message: copy.walkIn.sendFailed }
@@ -448,6 +455,13 @@ export async function admitWalkIn(input: {
           op: "UPSERT",
           record: admittedVisit,
         } as Schema<"GuardSyncChange">);
+        // The form knows what the person came for even when the answer
+        // does not say it (88 and 89: "Artisan · walk-in").
+        await transaction.execute(
+          `UPDATE visits_inside SET walk_in_purpose = ?
+           WHERE id = ? AND walk_in_purpose IS NULL`,
+          [purpose, admittedVisit.id],
+        );
       } else {
         await outboxRepository.enqueueRequest(transaction, {
           id: eventId,

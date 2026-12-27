@@ -2,9 +2,9 @@
 #
 # The project is build-only: there are no test, Storybook or Maestro steps.
 # What runs: install, typecheck, lint, the route-coverage check, the
-# committed-secrets check, the analytics-payload scan, the console build, a
-# JavaScript bundle of each mobile app with its size budget, and the
-# contract-diff check of the generated API types. Source maps of the mobile
+# layering check, the committed-secrets check, the analytics-payload scan,
+# the console build, a JavaScript bundle of each mobile app with its size
+# budget, and the contract-diff check of the generated API types. Source maps of the mobile
 # bundles are uploaded on main once a crash-reporting vendor is configured.
 #
 # Affected-only (GRD-102): on a pull request Turborepo works out which
@@ -17,8 +17,9 @@
 # repository.
 #
 # Nothing here builds native binaries or publishes: EAS Build and EAS Update
-# are run by hand (or by a later release workflow) with the profiles and
-# channels in each app's eas.json.
+# are run by the per-app workflows beside this file (tenant-update.yml,
+# landlord-update.yml) or by hand, with the profiles and channels in each
+# app's eas.json.
 name: CI
 
 on:
@@ -122,6 +123,13 @@ jobs:
 
       - name: Route coverage (design screens 01–207)
         run: pnpm check:routes
+
+      # TEN-101: the layering of tenant ARCHITECTURE section 3. No file of
+      # a lower layer (model, a feature's API calls, data, lib) imports a
+      # hook, a screen or a component; no app imports another app and no
+      # package imports an app (scripts/check-layering.mjs).
+      - name: Layering (screens, hooks, model, data)
+        run: pnpm check:layering
 
       # TEN-222 / LND-245: no analytics event of the three mobile apps
       # carries a name, phone number, address, amount, code, token,

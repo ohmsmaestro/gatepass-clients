@@ -1,5 +1,6 @@
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Keyboard } from "react-native";
 import { toAppError } from "../../../shared/api/errors";
 import {
   requireLandlordProfileHeader,
@@ -45,6 +46,9 @@ export function useAccountResolution({
       return undefined;
     }
     setResolution({ kind: "checking" });
+    // The number is complete: the keyboard goes away, so "Checking…" and
+    // the name that comes back are not hidden under it.
+    Keyboard.dismiss();
     const debounceTimer = setTimeout(() => {
       void (async () => {
         let nextResolution: AccountResolution;

@@ -11,6 +11,7 @@ import {
   ToastProvider,
   useTheme,
 } from "@gatepass/mobile-ui";
+import { checkDeviceIntegrity } from "@gatepass/mobile-shell/device-integrity";
 import {
   DefaultTheme,
   NavigationContainer,
@@ -57,6 +58,8 @@ export function GuardApp() {
     (areFontsReady || fontError !== null) && bootStatus !== "starting";
 
   useEffect(() => {
+    // Rooted-phone check, once per start: 70 warns and the heartbeat says so.
+    void checkDeviceIntegrity();
     bootstrap().then(
       () => setBootStatus("ready"),
       () => setBootStatus("failed"),

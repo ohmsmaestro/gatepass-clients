@@ -11,8 +11,9 @@ interface RuntimeEnvironment {
   /** `WS_URL`; `null` = derive it from the API host. */
   wsUrl: string | null;
   /**
-   * `CERT_PINS`: SPKI SHA-256 pins for the platform's certificate. Read by
-   * the pinning transport once the native module exists (GRD-116).
+   * `GATEPASS_CERTIFICATE_PINS` / `CERT_PINS`: the SPKI SHA-256 pins this
+   * build enforces for the platform's certificate, through Android's
+   * network security configuration (GRD-116). Empty in development.
    */
   certificatePins: readonly string[];
   /** `USE_MOCK`: the API URL points at the contract mock. Development only. */

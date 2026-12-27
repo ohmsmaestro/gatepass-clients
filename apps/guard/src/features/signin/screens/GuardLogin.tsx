@@ -8,10 +8,12 @@ import {
   useTheme,
 } from "@gatepass/mobile-ui";
 import { formatTime } from "@gatepass/core";
+import { useDeviceIntegrity } from "@gatepass/mobile-shell/device-integrity";
 import { guardDarkColors } from "@gatepass/tokens";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { environment } from "../../../app/env";
 import type { GuardStackNavigation } from "../../../app/navigation/routes";
 import type { GuardPickerRow } from "../../../domain/roster/guardPicker";
 import { copy } from "../../../i18n/en";
@@ -35,6 +37,15 @@ import { guardRowText } from "../model/guardRowText";
 const COLLAPSED_OTHER_ROW_COUNT = 3;
 
 /**
+ * "This phone isn't locked to Gatepass" (GRD-125). The app has no kiosk
+ * module yet, so it never starts lock-task mode and cannot ask Android
+ * whether the phone is managed: every phone counts as not locked, and a
+ * build with `KIOSK_ENFORCED = warn` says so. `off` says nothing; `on`
+ * (production) is left to the kiosk module, which has to refuse to run.
+ */
+const IS_KIOSK_WARNING_SHOWN = environment.kioskEnforced === "warn";
+
+/**
  * Shared-device sign-in: pick which guard is starting a shift on this gate
  * phone. The list comes from the cache, so it renders with no signal; each
  * time the screen opens the guard list is synced when the phone is online.
@@ -54,6 +65,7 @@ export function GuardLogin() {
   const picker = useGuardPicker(searchText, focusCount);
   const signInNotice = useSignInNoticeStore((store) => store.notice);
   const isUpdateRequired = useAppUpdateStore((store) => store.isUpdateRequired);
+  const deviceIntegrity = useDeviceIntegrity();
 
   useFocusEffect(
     useCallback(() => {
@@ -159,6 +171,16 @@ export function GuardLogin() {
           tone="check"
           announce="alert"
           message={copy.common.updateRequired}
+        />
+      ) : null}
+      {IS_KIOSK_WARNING_SHOWN ? (
+        <Banner tone="check" message={copy.login.phoneNotLocked} />
+      ) : null}
+      {deviceIntegrity === "compromised" ? (
+        <Banner
+          tone="check"
+          announce="alert"
+          message={copy.login.phoneRooted}
         />
       ) : null}
       <SearchField

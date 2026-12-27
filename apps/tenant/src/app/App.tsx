@@ -40,12 +40,13 @@ import { StepUpPinSheet } from "../components/StepUpPinSheet";
 import { copy } from "../copy/en";
 import { AppLock } from "../features/auth";
 import { SplashArt } from "../features/auth/shared";
-import { shouldPersistQueryKey } from "../data/keys";
+import { redactPersistedQueryData, shouldPersistQueryKey } from "../data/keys";
 import { initializeAnalytics, trackScreenView } from "../lib/analytics";
 import { RUNNING_APP_VERSION } from "../lib/appVersion";
 import { noteCrashRoute } from "../lib/crashReport";
 import { startDeviceIntegrityCheck } from "../lib/deviceIntegrity";
 import { useConnectivityWiring, useIsOnline } from "../lib/connectivity";
+import { deleteCachedReceiptPdfsOnWipe } from "../lib/receiptFiles";
 import { noteServerDate, restoreServerClockOffset } from "../lib/serverClock";
 import { tenantRouteRegistry } from "../navigation/route-registry";
 import { environment } from "./env";
@@ -60,6 +61,8 @@ void SplashScreen.preventAutoHideAsync();
 void restoreServerClockOffset().catch(() => undefined);
 // Root / jailbreak check (TEN-217): decides offline signing and PIN unlock.
 startDeviceIntegrityCheck();
+// Receipt PDFs in the cache folder go with every wipe (TEN-106).
+deleteCachedReceiptPdfsOnWipe();
 
 /**
  * Root of the app: fonts, theme, error boundary, API client, app lock,
@@ -152,6 +155,7 @@ function SessionFoundation() {
     appVersion: RUNNING_APP_VERSION,
     maximumAgeMilliseconds: PERSISTED_CACHE_MAXIMUM_AGE_MILLISECONDS,
     shouldPersistQueryKey,
+    redactPersistedData: redactPersistedQueryData,
   });
   useHomeAccessWatch();
 

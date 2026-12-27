@@ -15,6 +15,7 @@ import { shouldPauseUploads } from "../../domain/telemetry/heartbeat";
 import { trustedNow } from "../clock/trustedClock";
 import { createUuidVersion7, loadDeviceCrypto } from "../crypto/ed25519";
 import { useBatteryStore } from "../telemetry/deviceTelemetry";
+import { deleteLocalFile } from "./localFiles";
 
 /**
  * The photo and voice-note queue (SYSTEM_DESIGN section 12): a capture
@@ -22,10 +23,12 @@ import { useBatteryStore } from "../telemetry/deviceTelemetry";
  * and the pre-signed slot when it can, and is forgotten after 30 days
  * whether it uploaded or not.
  *
+ * The local file is deleted as soon as its upload is confirmed, when the
+ * capture is thrown away, and by the 30-day purge (GRD-124).
+ *
  * Not built here, because each needs a native module the app does not have
- * (`modules/gate-keystore`): the resize to 1280 px, AES-GCM at rest and the
- * deletion of the local file. The camera writes captures to the app's cache
- * directory, which Android clears; the row is marked `PURGED` on schedule.
+ * (`modules/gate-keystore`): the resize to 1280 px and AES-GCM at rest. The
+ * camera writes captures to the app's cache directory.
  */
 const RETENTION_MILLISECONDS = 30 * 86_400_000;
 const UPLOADS_PER_CYCLE = 20;
@@ -87,9 +90,26 @@ export async function discardCapture(mediaId: string | null): Promise<void> {
   if (mediaId === null) {
     return;
   }
+  const media = gateDesk.media(mediaId);
   await getGateDatabase()?.transaction((transaction) =>
     discardMedia(transaction, mediaId),
   );
+  if (media !== null) {
+    await deleteLocalFile(media.localPath);
+  }
+}
+
+/**
+ * Deletes the local file of a capture the platform holds. Nothing happens
+ * while the upload is not confirmed, so a file is never lost before it is
+ * stored.
+ */
+export async function deleteUploadedFile(mediaId: string): Promise<void> {
+  const media = gateDesk.media(mediaId);
+  if (media === null || media.state !== "UPLOADED" || media.fileId === null) {
+    return;
+  }
+  await deleteLocalFile(media.localPath);
 }
 
 /** Names what a capture belongs to, outside a gate action's own transaction. */
@@ -107,8 +127,15 @@ export async function attachCapture(
  * Uploads one file now. Resolves the platform's file id; `null` when the
  * file is gone from the phone. Throws `AppError` when the upload failed (a
  * network error when there is no signal), leaving the row to be retried.
+ *
+ * The local file is deleted once the upload is confirmed. A caller that
+ * still shows the picture (the walk-in form, until its request is
+ * accepted) passes `keepLocalFile` and calls `deleteUploadedFile` itself.
  */
-export async function uploadMedia(mediaId: string): Promise<string | null> {
+export async function uploadMedia(
+  mediaId: string,
+  options: { keepLocalFile?: boolean } = {},
+): Promise<string | null> {
   const gateDatabase = getGateDatabase();
   const media = gateDesk.media(mediaId);
   if (gateDatabase === null || media === null || media.state === "PURGED") {
@@ -143,6 +170,9 @@ export async function uploadMedia(mediaId: string): Promise<string | null> {
     await gateDatabase.transaction((transaction) =>
       setMediaState(transaction, media.id, "UPLOADED", slot.fileId),
     );
+    if (options.keepLocalFile !== true) {
+      await deleteLocalFile(media.localPath);
+    }
     return slot.fileId;
   } catch (thrownValue) {
     await gateDatabase.transaction((transaction) =>
@@ -210,7 +240,11 @@ async function runUploads(): Promise<void> {
 
 /** The daily purge, run with the sync housekeeping. */
 export async function purgeOldMedia(): Promise<void> {
-  await getGateDatabase()?.transaction((transaction) =>
-    purgeExpiredMedia(transaction, trustedNow()),
-  );
+  const expiredPaths =
+    (await getGateDatabase()?.transaction((transaction) =>
+      purgeExpiredMedia(transaction, trustedNow()),
+    )) ?? [];
+  for (const expiredPath of expiredPaths) {
+    await deleteLocalFile(expiredPath);
+  }
 }

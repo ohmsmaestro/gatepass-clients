@@ -1,5 +1,5 @@
 import type { Schema } from "@gatepass/api-client";
-import { formatDate } from "@gatepass/core";
+import { formatDate, todayDayKey } from "@gatepass/core";
 import {
   AppText,
   Card,
@@ -21,15 +21,26 @@ interface PaymentPresentation {
   tone: "deny" | "check" | "secondary";
 }
 
-function presentPayment(payment: UnitPayment): PaymentPresentation {
+function presentPayment(
+  payment: UnitPayment,
+  todayKey: string = todayDayKey(),
+): PaymentPresentation {
   if (payment.status === "OPEN" || payment.status === "PART_PAID") {
+    // A charge whose day has not come is not owed yet: grey "Not due yet",
+    // as on the ledger; the red "Owing" starts the day after.
+    const isNotYetDue = payment.status === "OPEN" && payment.dueOn > todayKey;
     return {
       line: copy.s118.paymentDue(formatDate(payment.dueOn)),
-      status:
-        payment.status === "OPEN"
+      status: isNotYetDue
+        ? copy.s118.statusNotYetDue
+        : payment.status === "OPEN"
           ? copy.s118.statusOwing
           : copy.s118.statusPartPaid,
-      tone: payment.status === "OPEN" ? "deny" : "check",
+      tone: isNotYetDue
+        ? "secondary"
+        : payment.status === "OPEN"
+          ? "deny"
+          : "check",
     };
   }
   if (payment.status === "CANCELLED") {

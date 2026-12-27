@@ -10,7 +10,9 @@ import {
 } from "@gatepass/mobile-shell/native";
 import Constants from "expo-constants";
 import { useEffect, useRef } from "react";
+import { environment } from "../bootstrap/env";
 import { resolveLandlordContext } from "../bootstrap/landlordContext";
+import { createCrashTransport } from "./crashTransport";
 
 type NoProperties = Record<string, never>;
 
@@ -146,10 +148,18 @@ export const analytics = createAnalytics<LandlordAnalyticsEvents>({
 
 /**
  * Crash and handled-problem reports (LND-116): redacted, with the release
- * and the `traceId` and `code` of an API error. The transport discards
- * them until a vendor is chosen.
+ * and the `traceId` and `code` of an API error. They are posted to the
+ * endpoint of `CRASH_REPORT_URL` (crashTransport.ts); a build without one
+ * drops them, so nothing leaves the phone.
  */
-export const crashReporter = createCrashReporter();
+export const crashReporter = createCrashReporter(
+  createCrashTransport({
+    endpointUrl: environment.crashReportUrl,
+    publicKey: environment.crashReportKey,
+    environmentName: environment.appEnvironment,
+    allowsInsecureEndpoint: environment.appVariant === "development",
+  }),
+);
 crashReporter.setContext({ release: Constants.expoConfig?.version });
 
 /**
@@ -161,6 +171,37 @@ export function currentLandlordRole(): string {
     resolveLandlordContext(useSessionStore.getState().memberships)?.role ??
     "UNKNOWN"
   );
+}
+
+/** React Native's hook for errors nothing caught (`ErrorUtils`). */
+interface UncaughtErrorHooks {
+  getGlobalHandler: () => (error: unknown, isFatal?: boolean) => void;
+  setGlobalHandler: (
+    handler: (error: unknown, isFatal?: boolean) => void,
+  ) => void;
+}
+
+/**
+ * An error nothing caught is reported before React Native's own handler
+ * runs (the red box in development, the crash in a release build).
+ */
+function reportUncaughtErrors(): void {
+  const errorHooks = (globalThis as { ErrorUtils?: UncaughtErrorHooks })
+    .ErrorUtils;
+  if (errorHooks === undefined) {
+    return;
+  }
+  const previousHandler = errorHooks.getGlobalHandler();
+  errorHooks.setGlobalHandler((error, isFatal) => {
+    try {
+      crashReporter.report(error, {
+        errorCode: isFatal ? "UNCAUGHT_FATAL" : "UNCAUGHT",
+      });
+    } catch {
+      // Reporting never stands in the way of the handler below.
+    }
+    previousHandler(error, isFatal);
+  });
 }
 
 let isInitialized = false;
@@ -175,6 +216,7 @@ export function initializeAnalytics(): void {
     return;
   }
   isInitialized = true;
+  reportUncaughtErrors();
   analytics.setOnline(useConnectivityStore.getState().isOnline);
   useConnectivityStore.subscribe((connectivity, previousConnectivity) => {
     analytics.setOnline(connectivity.isOnline);

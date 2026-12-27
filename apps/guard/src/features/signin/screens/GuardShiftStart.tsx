@@ -20,7 +20,7 @@ import { handoverRepository } from "../../../data/repositories/handoverRepositor
 import { copy } from "../../../i18n/en";
 import { useHardwareBack } from "../../../lib/useHardwareBack";
 import { trustedNow } from "../../../services/clock/trustedClock";
-import { visitTypeLabel } from "../../../services/gate/gateService";
+import { visitPurposeLabel } from "../../../services/gate/gateService";
 import {
   beginShift,
   signOutGuard,
@@ -175,7 +175,7 @@ export function GuardShiftStart() {
             insideVisits
               .map((visit) =>
                 copy.shiftStart.visitorInside(
-                  visitTypeLabel(visit),
+                  visitPurposeLabel(visit),
                   visit.unitLabel,
                 ),
               )

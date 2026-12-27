@@ -15,6 +15,7 @@
     "check:routes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-route-counts.mjs",
     "check:contract": "node scripts/check-contract.mjs",
     "check:secrets": "node scripts/check-committed-secrets.mjs",
+    "check:layering": "node scripts/check-layering.mjs",
     "check:analytics": "node scripts/check-analytics-payloads.mjs"
   },
   "devDependencies": {

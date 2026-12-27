@@ -2,12 +2,13 @@ import type { GatepassApiClient } from "@gatepass/api-client";
 import { useApiClient } from "@gatepass/mobile-shell";
 import { useToast } from "@gatepass/mobile-ui";
 import { useMutation } from "@tanstack/react-query";
-import { File, Paths } from "expo-file-system";
+import { File } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as WebBrowser from "expo-web-browser";
 import { copy } from "../../../copy/en";
 import { analytics } from "../../../lib/analytics";
 import { openShareSheet } from "../../../lib/externalLinks";
+import { receiptPdfFile } from "../../../lib/receiptFiles";
 import {
   type Receipt,
   fetchFileUrl,
@@ -35,7 +36,8 @@ async function readPdfUrl(
  *
  * - Share downloads the PDF (`pdfFileId`) to the phone's cache folder as
  *   `gatepass-receipt-{reference}.pdf` and opens the system share sheet
- *   with the file attached. When the PDF cannot be fetched (no internet,
+ *   with the file attached. The file is deleted with the rest of the
+ *   account's data on sign-out (`lib/receiptFiles.ts`). When the PDF cannot be fetched (no internet,
  *   not ready yet) or the phone cannot share files, the receipt's words
  *   and its public check link (`verifyUrl`) are shared instead.
  * - PDF reads the receipt again for its short-lived download link
@@ -67,10 +69,7 @@ export function useReceiptActions(receipt: Receipt | undefined) {
       if (!(await Sharing.isAvailableAsync())) {
         throw new Error("This phone cannot share files.");
       }
-      const pdfFile = new File(
-        Paths.cache,
-        `gatepass-receipt-${shownReceipt.reference}.pdf`,
-      );
+      const pdfFile = receiptPdfFile(shownReceipt.reference);
       // `idempotent`: a copy from an earlier share is written over.
       await File.downloadFileAsync(
         await readPdfUrl(apiClient, shownReceipt),

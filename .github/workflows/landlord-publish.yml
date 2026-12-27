@@ -1,0 +1,201 @@
+# Landlord app: publishing to preview and production (TICKETS LND-247).
+#
+# Started by hand only (Actions → "Landlord publish" → Run workflow); a
+# merge to main publishes to the `dev` channel through landlord-update.yml
+# and never comes here.
+#
+#   action            what happens
+#   update            an EAS Update (JavaScript only) to the profile's channel
+#   build             an EAS Build with the profile (preview: internal
+#                     distribution; production: store binaries)
+#   build-and-submit  the build, then EAS Submit with the submit profile of
+#                     the same name in apps/landlord/eas.json (production:
+#                     Play production track as a staged release at 10%, and
+#                     App Store Connect; preview: Play internal track, draft)
+#
+# An update reaches only binaries with the same native fingerprint
+# (`runtimeVersion` in app.config.ts). After a change to the app's
+# dependencies, app.config.ts or eas.json choose `build`: this workflow
+# does not check that for you.
+#
+# Configuration, set on the repository:
+#   - secret   EXPO_TOKEN                 an Expo access token that may build, publish and submit
+#   - variable LANDLORD_EAS_PROJECT_ID    the EAS project of the landlord app
+#   - variable LANDLORD_ASC_APP_ID        App Store Connect app id (submit, iOS)
+#   - variable LANDLORD_APPLE_TEAM_ID     Apple developer team id (submit, iOS)
+#   - variable LANDLORD_CRASH_REPORT_URL  optional: where crash reports are posted (LND-116)
+#   - variable LANDLORD_CRASH_REPORT_KEY  optional: the public ingest key sent with them
+# Certificate pins are EAS environment variables of the profile
+# (docs/03-landlord-app/RELEASE.md section 4). Store credentials (the Play
+# service-account key, the App Store Connect API key) are kept by EAS
+# (`eas credentials`), never by this repository.
+#
+# The production job runs in the GitHub environment `landlord-production`:
+# give that environment required reviewers so a store release needs a
+# second person. Without the secret and the project id the job says so and
+# publishes nothing.
+name: Landlord publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS profile and update channel
+        type: choice
+        required: true
+        default: preview
+        options: [preview, production]
+      action:
+        description: What to publish
+        type: choice
+        required: true
+        default: update
+        options: [update, build, build-and-submit]
+      platform:
+        description: Platform (build and build-and-submit)
+        type: choice
+        required: true
+        default: all
+        options: [all, android, ios]
+      message:
+        description: Update message (defaults to the commit)
+        type: string
+        required: false
+
+concurrency:
+  group: landlord-publish-${{ inputs.profile }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22.18"
+  EXPO_NO_TELEMETRY: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  publish:
+    name: ${{ inputs.action }} · ${{ inputs.profile }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # `landlord-production` can require reviewers; `landlord-preview` needs none.
+    environment: landlord-${{ inputs.profile }}
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_PROJECT_ID: ${{ vars.LANDLORD_EAS_PROJECT_ID }}
+      # The variant the profile builds (eas.json sets the same for a build;
+      # an update is bundled here, so it is set here too).
+      APP_VARIANT: ${{ inputs.profile }}
+      CRASH_REPORT_URL: ${{ vars.LANDLORD_CRASH_REPORT_URL }}
+      CRASH_REPORT_KEY: ${{ vars.LANDLORD_CRASH_REPORT_KEY }}
+      ASC_APP_ID: ${{ vars.LANDLORD_ASC_APP_ID }}
+      APPLE_TEAM_ID: ${{ vars.LANDLORD_APPLE_TEAM_ID }}
+      PUBLISH_PROFILE: ${{ inputs.profile }}
+      PUBLISH_PLATFORM: ${{ inputs.platform }}
+      UPDATE_MESSAGE: ${{ inputs.message }}
+    steps:
+      - name: Publishing is not configured
+        if: ${{ env.EXPO_TOKEN == '' || env.EAS_PROJECT_ID == '' }}
+        run: |
+          echo "::error title=Landlord publish not configured::Set the secret EXPO_TOKEN and the repository variable LANDLORD_EAS_PROJECT_ID to publish the landlord app."
+          exit 1
+
+      # A store release is made from main only.
+      - name: Production is published from main
+        if: ${{ inputs.profile == 'production' && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error title=Wrong branch::A production publish must be started from main, not ${GITHUB_REF}."
+          exit 1
+
+      - name: Preview is never submitted to the App Store
+        if: ${{ inputs.profile == 'preview' && inputs.action == 'build-and-submit' && inputs.platform != 'android' }}
+        run: |
+          echo "::error title=Nothing to submit::The preview submit profile covers Android (internal track) only. Choose platform android, or action build."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      # The version comes from "packageManager" in package.json (pnpm 9.15.9).
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Nothing is published from code that fails the checks of a pull request.
+      - name: Typecheck the landlord app and its packages
+        run: pnpm exec turbo run typecheck --filter=landlord...
+
+      - name: Lint the landlord app
+        run: pnpm --filter landlord lint
+
+      - name: Analytics payloads carry no personal data
+        run: pnpm check:analytics
+
+      # LND-243: every error code of SYSTEM_DESIGN section 14 still has its words.
+      - name: Error copy is wired
+        run: pnpm --filter landlord audit:error-copy --check
+
+      # LND-244: what this publish makes a phone download, against the budgets.
+      - name: Size report
+        run: |
+          pnpm --filter landlord report:size --markdown "$RUNNER_TEMP/landlord-size.md"
+          cat "$RUNNER_TEMP/landlord-size.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish an EAS Update to the channel
+        if: ${{ inputs.action == 'update' }}
+        working-directory: apps/landlord
+        run: >
+          npx --yes eas-cli@latest update
+          --channel "$PUBLISH_PROFILE"
+          --message "${UPDATE_MESSAGE:-$GITHUB_SHA}"
+          --non-interactive
+
+      - name: Start an EAS Build
+        if: ${{ inputs.action == 'build' }}
+        working-directory: apps/landlord
+        run: >
+          npx --yes eas-cli@latest build
+          --profile "$PUBLISH_PROFILE"
+          --platform "$PUBLISH_PLATFORM"
+          --non-interactive
+          --no-wait
+
+      # The store ids are repository variables, not part of eas.json: they
+      # are written into the submit profile of this checkout only.
+      - name: Fill in the store ids of the submit profile
+        if: ${{ inputs.action == 'build-and-submit' && inputs.profile == 'production' && inputs.platform != 'android' }}
+        working-directory: apps/landlord
+        run: |
+          if [ -z "$ASC_APP_ID" ] || [ -z "$APPLE_TEAM_ID" ]; then
+            echo "::error title=Store ids missing::Set the repository variables LANDLORD_ASC_APP_ID and LANDLORD_APPLE_TEAM_ID to submit to the App Store."
+            exit 1
+          fi
+          node -e '
+            const fs = require("node:fs");
+            const easConfiguration = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+            easConfiguration.submit.production.ios = {
+              ...easConfiguration.submit.production.ios,
+              ascAppId: process.env.ASC_APP_ID,
+              appleTeamId: process.env.APPLE_TEAM_ID,
+            };
+            fs.writeFileSync("eas.json", JSON.stringify(easConfiguration, null, 2) + "\n");
+          '
+
+      # `--auto-submit` hands the finished build to EAS Submit with the
+      # submit profile of the same name; the job does not wait for either.
+      - name: Start an EAS Build and submit it to the stores
+        if: ${{ inputs.action == 'build-and-submit' }}
+        working-directory: apps/landlord
+        run: >
+          npx --yes eas-cli@latest build
+          --profile "$PUBLISH_PROFILE"
+          --platform "${{ inputs.profile == 'preview' && 'android' || inputs.platform }}"
+          --auto-submit
+          --non-interactive
+          --no-wait

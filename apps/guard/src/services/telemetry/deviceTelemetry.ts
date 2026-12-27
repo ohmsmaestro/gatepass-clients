@@ -1,3 +1,7 @@
+import {
+  type DeviceIntegrity,
+  checkDeviceIntegrity,
+} from "@gatepass/mobile-shell/device-integrity";
 import * as Battery from "expo-battery";
 import { create } from "zustand";
 import {
@@ -8,11 +12,13 @@ import {
 
 /**
  * What the heartbeat reports about the phone (SYSTEM_DESIGN section 19):
- * the battery level and whether it is charging, from `expo-battery`.
+ * the battery level and whether it is charging, from `expo-battery`, and
+ * whether the phone looks rooted, from the check the other apps share
+ * (`expo-device`, best effort; GRD-184).
  *
- * Free storage, lock-task mode, root detection and the network type need
- * native modules the app does not have yet (`modules/`), so the heartbeat
- * leaves those optional fields out rather than guessing them.
+ * Free storage, lock-task mode and the network type need native modules
+ * the app does not have yet (`modules/`), so the heartbeat leaves those
+ * optional fields out rather than guessing them.
  */
 export interface BatteryReading {
   /** 0 to 1; `null` when the phone does not say. */
@@ -95,4 +101,17 @@ export function stopBatteryWatch(): void {
   stateSubscription?.remove();
   levelSubscription = null;
   stateSubscription = null;
+}
+
+/**
+ * The heartbeat's `rooted`: true or false once the shared check has
+ * answered, `null` (left out) while it has not or when it failed.
+ */
+export function rootedReading(integrity: DeviceIntegrity): boolean | null {
+  return integrity === "unknown" ? null : integrity === "compromised";
+}
+
+/** Runs the rooted-phone check (once per app start) and answers `rooted`. */
+export async function readIsRooted(): Promise<boolean | null> {
+  return rootedReading(await checkDeviceIntegrity());
 }

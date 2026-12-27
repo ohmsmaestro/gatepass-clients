@@ -1,0 +1,54 @@
+# Lighthouse on the estate console (EST-131), run by hand.
+#
+# Builds the console in design-preview mode (sample data, no sign-in, no
+# API), serves the build from the runner and runs Lighthouse three times
+# on Overview and Gate activity with the budgets of
+# apps/estate-web/lighthouserc.json: LCP ≤ 2.5 s, CLS < 0.1 and total
+# blocking time ≤ 200 ms (the lab stand-in for INP, which only a real
+# visit can measure). The reports are kept as an artifact for 14 days.
+#
+# It is not part of the pull-request checks: lab numbers on a shared
+# runner move too much to block a merge, and the design-preview build is
+# not the build that ships. It measures the page's own weight and layout
+# stability, not the platform's answer times; the figure against a real
+# host is taken by hand (docs/04-estate-admin-web/RELEASE.md section 9).
+name: Console Lighthouse
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22.18"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  lighthouse:
+    name: Lighthouse on Overview and Gate activity
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version comes from "packageManager" in package.json (pnpm 9.15.9).
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build in design-preview mode and run Lighthouse
+        run: pnpm --filter estate-web check:lighthouse
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: estate-web-lighthouse
+          path: apps/estate-web/node_modules/.cache/lighthouse-report
+          retention-days: 14

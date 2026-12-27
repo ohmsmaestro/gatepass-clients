@@ -18,6 +18,10 @@ import {
 } from "../shared/bootstrap/landlordContext";
 import { usePendingNavigationStore } from "../shared/bootstrap/pendingNavigation";
 import { usePushRegistrar } from "@gatepass/mobile-shell/native";
+import {
+  STATE_KIT_GALLERY_ROUTE_NAME,
+  StateKitGalleryScreen,
+} from "../shared/states/StateKitGalleryScreen";
 import { AuthStack } from "./AuthStack";
 import { flowScreens, sheetScreens } from "./FlowScreens";
 import { MainTabs } from "./MainTabs";
@@ -263,6 +267,10 @@ function DesignPreviewNavigator() {
       <Stack.Screen
         name={DESIGN_ROUTE_INDEX_ROUTE_NAME}
         component={DesignRouteIndexScreen}
+      />
+      <Stack.Screen
+        name={STATE_KIT_GALLERY_ROUTE_NAME}
+        component={StateKitGalleryScreen}
       />
     </Stack.Navigator>
   );

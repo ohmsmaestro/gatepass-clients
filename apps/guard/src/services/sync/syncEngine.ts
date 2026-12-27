@@ -53,10 +53,11 @@ import {
 import { deviceKeyStore } from "../crypto/deviceKeys";
 import { createUuidVersion7, loadDeviceCrypto } from "../crypto/ed25519";
 import { base64ToBytes } from "../crypto/encoding";
+import { deleteLocalFile } from "../media/localFiles";
 import { uploadPendingMedia } from "../media/mediaService";
 import { readPushToken } from "../notifications/pushToken";
 import { uploadQueuedAnalytics } from "../telemetry/analyticsUpload";
-import { readBattery } from "../telemetry/deviceTelemetry";
+import { readBattery, readIsRooted } from "../telemetry/deviceTelemetry";
 import { recordMetric, trackEvent, writeLog } from "../telemetry/telemetry";
 import {
   type GuardDirectoryApplier,
@@ -510,6 +511,7 @@ async function sendHeartbeat(): Promise<boolean> {
     pushToken: await readPushToken(),
     appVersion: environment.appVersion,
     isClockInDoubt: isClockInDoubt(),
+    isRooted: await readIsRooted(),
     lockouts,
   });
   if (body === null) {
@@ -588,13 +590,18 @@ async function runCycle(): Promise<SyncCycleResult> {
     const isHinted = await sendHeartbeat();
 
     const syncedAt = new Date(trustedNow()).toISOString();
+    let expiredMediaPaths: string[] = [];
     await getGateDatabase()?.transaction(async (transaction) => {
       await metaRepository.set(transaction, "last_sync_at", syncedAt);
       await metaRepository.set(transaction, "last_wall_ms", Date.now());
       await pruneGateTables(transaction, trustedNow());
       await pruneWalkIns(transaction, trustedNow());
-      await purgeExpiredMedia(transaction, trustedNow());
+      expiredMediaPaths = await purgeExpiredMedia(transaction, trustedNow());
     });
+    // "Kept 30 days, then deleted": the files go with their rows.
+    for (const expiredMediaPath of expiredMediaPaths) {
+      await deleteLocalFile(expiredMediaPath);
+    }
     // Photos and voice notes go after the events they belong to.
     await uploadPendingMedia().catch(() => undefined);
     // Analytics last: best effort, never part of a cycle's outcome.

@@ -24,6 +24,8 @@ export interface HeartbeatInput {
   pushToken: string | null;
   appVersion: string;
   isClockInDoubt: boolean;
+  /** Whether the phone looks rooted; `null` while the check has no answer. */
+  isRooted: boolean | null;
   /** PIN locks reached since the last heartbeat the platform accepted. */
   lockouts: readonly HeartbeatLockout[];
 }
@@ -39,6 +41,7 @@ export interface HeartbeatBody {
   client: {
     appVersion: string;
     charging?: boolean;
+    rooted?: boolean;
     clockDoubt: boolean;
   };
   lockouts?: HeartbeatLockout[];
@@ -76,6 +79,7 @@ export function buildHeartbeat(input: HeartbeatInput): HeartbeatBody | null {
     client: {
       appVersion: input.appVersion,
       ...(input.isCharging === null ? {} : { charging: input.isCharging }),
+      ...(input.isRooted === null ? {} : { rooted: input.isRooted }),
       clockDoubt: input.isClockInDoubt,
     },
     ...(input.lockouts.length === 0 ? {} : { lockouts: [...input.lockouts] }),

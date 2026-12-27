@@ -131,6 +131,43 @@ interface QueryCachePersistenceOptions {
    * the user: the landlord app passes the active profile id.
    */
   scope?: string | null;
+  /**
+   * Changes what is written for one query, e.g. takes short-lived photo
+   * links out (TEN-217). It is given the answer held in memory and must
+   * return a copy: the cache in memory is never changed. Left out, the
+   * answer is written as it is.
+   */
+  redactPersistedData?: (queryKey: QueryKey, data: unknown) => unknown;
+}
+
+/** A persister that writes each query's answer through `redactPersistedData`. */
+function withRedaction(
+  persister: Persister,
+  redactPersistedData: (queryKey: QueryKey, data: unknown) => unknown,
+): Persister {
+  return {
+    ...persister,
+    persistClient(persistedClient) {
+      return persister.persistClient({
+        ...persistedClient,
+        clientState: {
+          ...persistedClient.clientState,
+          queries: persistedClient.clientState.queries.map(
+            (dehydratedQuery) => ({
+              ...dehydratedQuery,
+              state: {
+                ...dehydratedQuery.state,
+                data: redactPersistedData(
+                  dehydratedQuery.queryKey,
+                  dehydratedQuery.state.data,
+                ),
+              },
+            }),
+          ),
+        },
+      });
+    },
+  };
 }
 
 /**
@@ -147,6 +184,7 @@ export function useQueryCachePersistence({
   maximumAgeMilliseconds,
   shouldPersistQueryKey,
   scope = null,
+  redactPersistedData,
 }: QueryCachePersistenceOptions): void {
   const queryClient = useQueryClient();
   const userId = useSessionStore((session) => session.user?.id ?? null);
@@ -167,7 +205,10 @@ export function useQueryCachePersistence({
     });
     const [stopPersisting] = persistQueryClient({
       queryClient,
-      persister: createEncryptedQueryPersister(),
+      persister:
+        redactPersistedData === undefined
+          ? createEncryptedQueryPersister()
+          : withRedaction(createEncryptedQueryPersister(), redactPersistedData),
       maxAge: maximumAgeMilliseconds,
       buster: [appVersion, userId, scope ?? ""].join(":"),
       dehydrateOptions: {
@@ -184,5 +225,6 @@ export function useQueryCachePersistence({
     appVersion,
     maximumAgeMilliseconds,
     shouldPersistQueryKey,
+    redactPersistedData,
   ]);
 }

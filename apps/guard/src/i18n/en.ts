@@ -172,6 +172,11 @@ export const copy = {
     offTodayRelief: "Off today · relief guard",
     showAll: (guardCount: number) =>
       `Show all ${plural(guardCount, "guard", "guards")}`,
+    /** 70, on a phone that is not a managed kiosk (`KIOSK_ENFORCED = warn`). */
+    phoneNotLocked: "This phone isn’t locked to Gatepass",
+    /** Not in the design: the phone looks rooted (GRD-184). */
+    phoneRooted:
+      "This phone looks rooted. Tell the estate office: a gate phone must not be rooted.",
     notListed: "Not listed? Ask the estate office to add you.",
     setUpNewPhone: "Set up a new phone",
     noMatch: "No guard with that name. Ask the estate office to add you.",
@@ -366,8 +371,8 @@ export const copy = {
     typeDelivery: "Delivery",
     typeStaff: "Staff",
     typeEvent: "Event",
-    /** Not in the design or tickets: on-site category of a visitor without a pass. */
-    typeWalkIn: "Visitor",
+    /** 88: the on-site category of a visitor without a pass. */
+    typeWalkIn: "Walk-in",
     /** "1 person", "3 people" */
     people: (partySize: number) => plural(partySize, "person", "people"),
     /** A pass that names nobody. Not in the design or tickets. */
@@ -799,6 +804,8 @@ export const copy = {
       ARTISAN: "Artisan",
       DRIVER: "Driver",
     },
+    /** 89: "Artisan · walk-in" */
+    purposeWalkIn: (purposeLabel: string) => `${purposeLabel} · walk-in`,
     photo: "Photo",
     photoSlot: "Visitor photo",
     takenAt: (time: string) => `Taken ${time}`,

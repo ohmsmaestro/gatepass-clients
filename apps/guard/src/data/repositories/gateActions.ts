@@ -207,6 +207,13 @@ export async function recordCheckIn(
       [input.walkInRequestId, input.visitId],
     );
   }
+  if (input.walkIn) {
+    // What the person came for, for 88 and 89 before the platform says it.
+    await transaction.execute(
+      "UPDATE visits_inside SET walk_in_purpose = ? WHERE id = ?",
+      [input.walkIn.purpose, input.visitId],
+    );
+  }
   await addToShiftCounter(transaction, "entries");
   if (isWalkIn) {
     await addToShiftCounter(transaction, "walk_ins");
@@ -296,11 +303,7 @@ export async function recordCheckOut(
     label: input.label,
     partySize: 0,
   });
-  await markVisitLeft(
-    transaction,
-    input.visitId,
-    actor.trustedNowMilliseconds,
-  );
+  await markVisitLeft(transaction, input.visitId, actor.trustedNowMilliseconds);
   await addToShiftCounter(transaction, "exits");
   await insertShiftLog(transaction, {
     eventId: input.eventId,
@@ -376,13 +379,16 @@ export async function recordDenial(
 export interface WalkInTurnAwayInput {
   eventId: string;
   denyReason:
-    "RESIDENT_DECLINED" | "NO_ANSWER" | "REFUSED_ID" | "WATCHLIST_STOP" | "OTHER";
+    | "RESIDENT_DECLINED"
+    | "NO_ANSWER"
+    | "REFUSED_ID"
+    | "WATCHLIST_STOP"
+    | "OTHER";
   /** The platform's request, when it knows about the walk-in. */
   walkInRequestId: string | null;
   /** The walk-in itself, when the resident was asked by voice call offline. */
   walkIn:
-    | (OfflineWalkIn & { callOutcome: "NO_ANSWER" | "RESIDENT_SAID_NO" })
-    | null;
+    (OfflineWalkIn & { callOutcome: "NO_ANSWER" | "RESIDENT_SAID_NO" }) | null;
   /** The visitor's photo, bound to this event so it uploads after it. */
   photoMediaId: string | null;
   watchlist: VerificationTrace["watchlist"];

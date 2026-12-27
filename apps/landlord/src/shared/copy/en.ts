@@ -72,6 +72,11 @@ export const copy = {
     offline: "No internet. Check your connection and try again.",
     serviceTrouble: "Gatepass is having trouble. Try again.",
     rateLimited: "Too many tries. Wait a moment.",
+    /** With the platform's `retryAfterSeconds` (SYSTEM_DESIGN section 14). */
+    rateLimitedFor: (retryAfterSeconds: number) =>
+      retryAfterSeconds < 60
+        ? `Too many tries. Try again in ${retryAfterSeconds} ${retryAfterSeconds === 1 ? "second" : "seconds"}.`
+        : `Too many tries. Try again in ${Math.ceil(retryAfterSeconds / 60)} ${Math.ceil(retryAfterSeconds / 60) === 1 ? "minute" : "minutes"}.`,
     somethingWentWrong: "Something went wrong. Try again.",
     ruleMet: "met",
     rulePending: "not yet checked",
@@ -728,5 +733,20 @@ export const copy = {
   /** Development only; never shown in preview or production builds. */
   developer: {
     routesButton: "Routes",
+    statesButton: "States",
+    /** The state-kit gallery (LND-115): development builds only. */
+    stateKit: {
+      title: "State kit",
+      introduction:
+        "Every loading, empty, error, offline and confirm state the screens use. Nothing here talks to the platform.",
+      loading: "Loading",
+      empty: "Empty",
+      error: "Error",
+      offline: "Offline",
+      confirm: "Confirm",
+      exampleMonth: "November 2026",
+      exampleSave: "Save changes",
+      openDiscard: "Show “Discard changes?”",
+    },
   },
 } as const;
