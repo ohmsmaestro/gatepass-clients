@@ -672,6 +672,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/passes/{publicCode}/host-call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect the guest to the host through the voice bridge
+         * @description "Call host" on the guest web pass (PLT-170). The guest gives their own number; the voice provider rings it, then rings the host and connects the two. Neither is shown the other's number: the host's number goes to the provider only and is in no answer. Offered while `PublicPass.hostCallAvailable` is true (a pass that is `SCHEDULED`, `ACTIVE`, `PAUSED` or `EXPIRED`); otherwise `503 CALL_BRIDGE_UNAVAILABLE`, which is also the answer when the host has no number on file. The number may be written `+234…`, `234…` or `0…`, with spaces. Limited to 3 calls per pass in 10 minutes and 10 per address in an hour (`429 RATE_LIMITED`). The page at `/p/{publicCode}` posts the same path as a form (`application/x-www-form-urlencoded`, field `phone`) and is answered `303` back to the page. Screens: 21 · Guest web pass (VisitorPass.dc.html).
+         */
+        post: operations["publicCallPassHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/receipts/{reference}": {
         parameters: {
             query?: never;
@@ -8695,7 +8715,8 @@ export interface components {
          *       "noteForGate": "Coming in a grey Corolla",
          *       "gateName": "Gate 1",
          *       "directions": "On Palm Avenue; House 12 is the third house on the left.",
-         *       "hostCallNumber": "+2342013300100"
+         *       "hostCallNumber": "+2342013300100",
+         *       "hostCallAvailable": true
          *     }
          */
         PublicPass: {
@@ -8725,6 +8746,32 @@ export interface components {
             directions?: string | null;
             /** @description Bridge number that reaches the host without revealing their number. */
             hostCallNumber?: string | null;
+            /** @description Whether "Call host" can be offered: `POST /public/passes/{publicCode}/host-call` connects the guest to the host through the bridge (PLT-170). */
+            hostCallAvailable?: boolean;
+        };
+        /**
+         * @example {
+         *       "phone": "08034127781"
+         *     }
+         */
+        PublicHostCallRequest: {
+            /** @description The guest's own number, which the bridge rings first. A Nigerian number: `+234…`, `234…` or `0…`. */
+            phone: string;
+        };
+        /**
+         * @example {
+         *       "status": "CALLING",
+         *       "message": "We are calling you now and will connect you to your host. Please pick up."
+         *     }
+         */
+        PublicHostCall: {
+            /**
+             * @description The bridge is ringing the guest and will then ring the host.
+             * @enum {string}
+             */
+            status: "CALLING";
+            /** @description The sentence the guest web pass shows. */
+            message: string;
         };
         /**
          * @description One thing a receipt paid for. Assumption: `covers` is stored as jsonb and not itemised in the design.
@@ -11659,6 +11706,8 @@ export interface components {
             guardFirstName?: string;
             /** @description `CHECKED_IN`: the gate photo, read with `GET /tenant/files/{id}`; left out once the photo is deleted or when gate photos are off. */
             photoFileId?: components["schemas"]["Id"];
+            /** @description `CHECKED_IN`: whether the gate took a photo of the visitor that is still kept. Always present on a check-in; `photoFileId` is there when it is true. */
+            photoTaken?: boolean;
             /** @description `DENIED`: why the gate turned the visitor away. */
             reason?: string;
         };
@@ -11705,18 +11754,24 @@ export interface components {
          *         "month": "2026-12",
          *         "daysCame": 9,
          *         "visits": 9,
-         *         "lastSeenAt": "2026-12-23T08:04:00Z"
+         *         "lastSeenAt": "2026-12-23T08:04:00Z",
+         *         "expectedDays": 11,
+         *         "averageMinutesOnSite": 412
          *       }
          *     }
          */
         TenantPassDetail: components["schemas"]["TenantPass"] & {
             activity: components["schemas"]["TenantPassActivity"][];
-            /** @description Month stats for staff passes. Assumption: `{month, daysCame, visits, lastSeenAt}`. */
+            /** @description Month stats for staff passes. Assumption: `{month, daysCame, visits, lastSeenAt}`; `expectedDays` and `averageMinutesOnSite` were added for visits against expected and time on site. */
             stats?: {
                 month: string;
                 daysCame: number;
                 visits: number;
                 lastSeenAt?: components["schemas"]["Timestamp"] | null;
+                /** @description Days of the month so far that the schedule expected the person ("9 of 11 days"): scheduled weekdays from the start of the month, or of the pass if later, up to today or the end of the pass. */
+                expectedDays?: number;
+                /** @description Mean stay, in minutes, of this month's visits that have ended; null when none has. */
+                averageMinutesOnSite?: number | null;
             };
         };
         /**
@@ -12178,6 +12233,8 @@ export interface components {
             to: components["schemas"]["Date"];
             /** @enum {string} */
             format: "PDF" | "CSV" | "XLSX";
+            /** @description True to have the file emailed to the caller's own address as well, attached (PLT-244). Refused with 422 on `emailCopy` when the caller has no email address on file (`NO_EMAIL_ADDRESS`) or email to it bounced (`EMAIL_UNDELIVERABLE`). Left out means no. */
+            emailCopy?: boolean;
         };
         /**
          * @description ExportJob `{id, status}`; poll `GET /tenant/exports/{id}`.
@@ -13720,7 +13777,7 @@ export interface components {
             periodEnd?: components["schemas"]["Date"] | null;
         };
         /**
-         * @description Assumption: item shape of `timeline[]` is not pinned in the catalogue.
+         * @description A step of the receipt's timeline, oldest first. When the tenant was reminded about one of the receipt's bills before the money came, the first step is the last such reminder: `title` is "Automatic reminder · 14 days before" (also "· 1 day before", "· on the due date", "· 3 days late") or "Reminder sent by hand", `at` is when it went out and `detail` names the channels ("WhatsApp, SMS, In the app").
          * @example {
          *       "at": "2026-12-24T09:02:00Z",
          *       "title": "Payment received",
@@ -15518,6 +15575,8 @@ export interface components {
             type: string;
             title: string;
             detail: string | null;
+            /** @description The caretaker who did what the line says, by name as it was then; left out when the landlord, the tenant or Gatepass did it. The ledger names caretakers the same way (`recordedBy`). */
+            recordedBy?: string;
         };
         /**
          * @description Tenancy, landlord view, with history. Assumption: the base fields are derived from Tenancy and TenancyTerms; `openProposal`, `end`, `history[]` and `noticePeriodMonths` are pinned by the catalogue. Carries no pass, visit or visitor data.
@@ -15905,6 +15964,8 @@ export interface components {
             tenancyId?: components["schemas"]["Id"];
             /** @description The day a payment was refunded or reversed; left out otherwise. */
             refundedOn?: components["schemas"]["Date"];
+            /** @description True on the landlord's own payment of an estate bill (a service charge or a levy line): the money went to the estate and `amountKobo` is negative. The app labels the row "Paid to estate". False on every other line. */
+            paidToEstate?: boolean;
         };
         /**
          * @description Portfolio ledger, newest first; the client groups by month of `date`.
@@ -15971,6 +16032,8 @@ export interface components {
             to: components["schemas"]["Date"];
             /** @enum {string} */
             format: "PDF" | "CSV";
+            /** @description True to have the file emailed to the caller's own address as well, attached (PLT-244). Refused with 422 on `emailCopy` when the caller has no email address on file (`NO_EMAIL_ADDRESS`) or email to it bounced (`EMAIL_UNDELIVERABLE`). Left out means no. */
+            emailCopy?: boolean;
         };
         /**
          * @example {
@@ -16217,7 +16280,9 @@ export interface components {
          *       "amountKobo": 180000000,
          *       "status": "PAID_OUT",
          *       "on": "2026-12-21",
-         *       "itemCount": 1
+         *       "itemCount": 1,
+         *       "paymentCount": 1,
+         *       "unitCount": 1
          *     }
          */
         LandlordSettlement: {
@@ -16228,7 +16293,12 @@ export interface components {
             amountKobo: components["schemas"]["Kobo"];
             status: components["schemas"]["LandlordSettlementStatus"];
             on: components["schemas"]["Date"];
+            /** @description Every line of the payout: payments, reversals, deposit nettings and returned payouts. Not a count of units. */
             itemCount: number;
+            /** @description The payment lines only; reversal and netting lines are not counted. The same number `label` names. */
+            paymentCount?: number;
+            /** @description The different units the payment lines are for, for the batched title "{label} · {n} units" (LND-194). Reversal and netting lines are not counted; 0 for a payout of adjustments only. */
+            unitCount?: number;
             /** @description Set while the payout is held after a payout-account change (D-14). */
             holdUntil?: components["schemas"]["Timestamp"];
         };
@@ -26730,6 +26800,38 @@ export interface operations {
                 };
             };
             /** @description Error envelope. Notable codes: 404 PASS_NOT_FOUND. */
+            default: components["responses"]["Error"];
+        };
+    };
+    publicCallPassHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Pass public code (4 characters; 6 when the space is 30% used).
+                 * @example 7XK2
+                 */
+                publicCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicHostCallRequest"];
+            };
+        };
+        responses: {
+            /** @description The bridge is ringing the guest. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicHostCall"];
+                };
+            };
+            /** @description Error envelope. Notable codes: 404 PASS_NOT_FOUND; 422 VALIDATION_FAILED (`phone`: INVALID_PHONE); 503 CALL_BRIDGE_UNAVAILABLE. */
             default: components["responses"]["Error"];
         };
     };
