@@ -22,7 +22,7 @@ import {
 } from "../../../domain/visits/visitRules";
 import { copy } from "../../../i18n/en";
 import {
-  VISIT_CATEGORY_LABEL,
+  visitTypeLabel,
   checkOutVisitor,
 } from "../../../services/gate/gateService";
 import {
@@ -295,7 +295,7 @@ export function GuardOnSite() {
               </AppText>
               <AppText variant="meta" tone="secondary" numberOfLines={2}>
                 {copy.onSite.visitLine(
-                  VISIT_CATEGORY_LABEL[visit.category],
+                  visitTypeLabel(visit),
                   visit.unitLabel,
                   formatTime(visit.checkedInAtMilliseconds),
                   visit.plate,

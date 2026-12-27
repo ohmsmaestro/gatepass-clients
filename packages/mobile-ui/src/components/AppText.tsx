@@ -1,4 +1,9 @@
-import { Text, type TextProps, type TextStyle } from "react-native";
+import {
+  StyleSheet,
+  Text,
+  type TextProps,
+  type TextStyle,
+} from "react-native";
 import { type Theme, useTheme } from "../theme/ThemeProvider";
 
 export type AppTextVariant =
@@ -65,7 +70,14 @@ export function AppText({
   ...textProps
 }: AppTextProps) {
   const theme = useTheme();
-  const fontSize = theme.fontSizes[variant === "eyebrow" ? "meta" : variant];
+  const variantFontSize =
+    theme.fontSizes[variant === "eyebrow" ? "meta" : variant];
+  // A style may set its own size (a figure, a token). The line height
+  // follows it: iPhone cuts the top and bottom off text that is taller
+  // than its line, where Android lets it overflow.
+  const styleFontSize = StyleSheet.flatten(style)?.fontSize;
+  const fontSize =
+    typeof styleFontSize === "number" ? styleFontSize : variantFontSize;
   const isHeading =
     variant === "largeTitle" ||
     variant === "flowHeading" ||

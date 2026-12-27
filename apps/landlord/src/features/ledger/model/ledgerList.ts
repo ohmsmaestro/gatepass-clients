@@ -4,6 +4,7 @@ import {
   addMonthsToDayKey,
   formatDate,
   formatDayAndMonth,
+  formatDayAndMonthWithOtherYear,
   formatNaira,
   percentOf,
   todayDayKey,
@@ -121,7 +122,7 @@ export interface LedgerEntryPresentation {
   line: string;
   /** "+₦1,800,000", "−₦250,000"; an owing amount has no sign. */
   amountText: string;
-  /** "Settled", "Awaiting tenant", "Paid out", "Owing", "Cash · confirmed". */
+  /** "Settled", "Awaiting tenant", "Paid out", "Owing", "Due 15 Jan", "Cash · confirmed". */
   statusText: string;
   statusTone: AppTextTone;
   /** The amber "Disputed" flag is drawn beside the status. */
@@ -169,8 +170,13 @@ const STATUS_TONES: Record<LedgerEntry["status"], AppTextTone> = {
 export function presentLedgerEntry(
   entry: LedgerEntry,
   viewerName: string,
+  now: Date = new Date(),
 ): LedgerEntryPresentation {
   const offAppMethod = offAppMethodOfLedgerEntry(entry);
+  // A bill whose day has not come is not owed yet: it reads "Due 15 Jan"
+  // in grey, and turns to the red "Owing" on the day after.
+  const isNotYetDue =
+    entry.status === "OWING" && entry.date > todayDayKey(now);
   const isOut = isMoneyOut(entry);
   const isEstatePayment = isOwnEstatePayment(entry);
   const dayAndMonth = formatDayAndMonth(entry.date);
@@ -241,11 +247,12 @@ export function presentLedgerEntry(
     title: copy.s128.entryTitle(kindLabel, entry.unit),
     line: lineParts.filter((linePart) => linePart.length > 0).join(" · "),
     amountText,
-    statusText:
-      entry.status === "SETTLED" && offAppMethod !== null
+    statusText: isNotYetDue
+      ? copy.s128.dueOn(formatDayAndMonthWithOtherYear(entry.date, now))
+      : entry.status === "SETTLED" && offAppMethod !== null
         ? copy.s128.cashConfirmed
         : copy.s128.statuses[entry.status],
-    statusTone: STATUS_TONES[entry.status],
+    statusTone: isNotYetDue ? "secondary" : STATUS_TONES[entry.status],
     isDisputed: entry.disputeId !== undefined,
   };
 }
@@ -412,15 +419,11 @@ export function entrySheetRows(
   ];
 }
 
-/** "No rent entries in 2026/27." under a filter with nothing in it. */
+/** "No rent entries in the last 12 months." under a filter with nothing in it. */
 export function filteredEmptyText(
   filter: Exclude<LedgerFilter, "ALL">,
-  cycleLabel: string | null,
 ): string {
-  const filterWord = copy.s128.filterWords[filter];
-  return cycleLabel === null
-    ? copy.s128.filteredEmptyNoCycle(filterWord)
-    : copy.s128.filteredEmpty(filterWord, cycleLabel);
+  return copy.s128.filteredEmpty(copy.s128.filterWords[filter]);
 }
 
 /** The months `GET /landlord/ledger` answers when no cycle is asked for. */

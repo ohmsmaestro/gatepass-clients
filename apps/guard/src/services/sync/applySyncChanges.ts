@@ -197,6 +197,7 @@ async function applyVisitUpsert(
     visit.passId ?? null,
     visit.walkInRequestId ?? null,
     visit.category,
+    visit.walkInPurpose ?? null,
     visit.visitorName,
     normaliseName(visit.visitorName),
     visit.company ?? null,
@@ -214,14 +215,16 @@ async function applyVisitUpsert(
   // status of a visit with unsent events of this phone is the phone's.
   await transaction.execute(
     `INSERT INTO visits_inside (id, pass_id, walk_in_request_id, category,
-       visitor_name, name_norm, company, unit_id, unit_label, party_size,
-       plate, plate_norm, id_held, checked_in_at, check_in_gate_id,
-       allowed_until, status, checked_out_at, pending)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+       walk_in_purpose, visitor_name, name_norm, company, unit_id, unit_label,
+       party_size, plate, plate_norm, id_held, checked_in_at,
+       check_in_gate_id, allowed_until, status, checked_out_at, pending)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
      ON CONFLICT (id) DO UPDATE SET
        pass_id = excluded.pass_id,
        walk_in_request_id = excluded.walk_in_request_id,
        category = excluded.category,
+       walk_in_purpose = COALESCE(excluded.walk_in_purpose,
+         visits_inside.walk_in_purpose),
        visitor_name = excluded.visitor_name,
        name_norm = excluded.name_norm,
        company = excluded.company,

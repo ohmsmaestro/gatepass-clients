@@ -16,7 +16,7 @@ import {
   passDisplayName,
   passEntriesLeft,
   passGateCode,
-  passValidityRange,
+  passCardValidity,
 } from "../model/passView";
 
 interface PassTicketCardProps {
@@ -157,7 +157,7 @@ function TicketFrame({
         >
           <FooterCell
             label={copy.passes.share.validLabel}
-            value={passValidityRange(pass)}
+            value={passCardValidity(pass)}
             isWide
           />
           <FooterCell

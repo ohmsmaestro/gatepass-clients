@@ -5,6 +5,7 @@
   "main": "index.ts",
   "scripts": {
     "start": "expo start --dev-client",
+    "start:ios-simulator": "EXPO_PUBLIC_API_URL=http://localhost:8080/api/v1 expo start --dev-client",
     "start:mock": "APP_ENVIRONMENT=mock expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",

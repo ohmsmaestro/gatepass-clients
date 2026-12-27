@@ -390,6 +390,31 @@ export function createGateDesk(reader: GateReader) {
       };
     },
 
+    /**
+     * The name of the estate gate with this tag ("G2" → "Gate 2"), from the
+     * gates the rules record carries; `null` when the phone does not know
+     * the gate (no rules yet, or a platform that sends no gates).
+     */
+    gateNameForTag(gateTag: string): string | null {
+      const rulesRow = reader.first<{ record_json: string }>(
+        "SELECT record_json FROM rules WHERE slot = 1",
+      );
+      if (!rulesRow) {
+        return null;
+      }
+      try {
+        const record = JSON.parse(rulesRow.record_json) as Partial<
+          Schema<"GuardSyncRulesRecord">
+        >;
+        return (
+          record.gates?.find((estateGate) => estateGate.tag === gateTag)
+            ?.name ?? null
+        );
+      } catch {
+        return null;
+      }
+    },
+
     /** Every watchlist entry on the phone; the caller drops expired ones. */
     watchlistEntries(): WatchlistEntry[] {
       return reader
@@ -646,6 +671,19 @@ export async function purgeExpiredMedia(
     [nowMilliseconds - 86_400_000],
   );
   return expiredRows.map((expiredRow) => expiredRow.local_path);
+}
+
+/**
+ * Throws away every walk-in form that was left half filled. Called when
+ * the guard signs out and when another guard takes the phone: a form one
+ * guard began is not shown to the next. Requests already sent stay.
+ */
+export async function discardWalkInDrafts(
+  transaction: DatabaseTransaction,
+): Promise<void> {
+  await transaction.execute(
+    "DELETE FROM walk_in_requests WHERE status = 'DRAFT'",
+  );
 }
 
 export interface WalkInFields {

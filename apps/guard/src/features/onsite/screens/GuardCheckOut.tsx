@@ -21,7 +21,7 @@ import { gateCache } from "../../../data/repositories/gateCacheRepository";
 import { overstaySeconds } from "../../../domain/visits/visitRules";
 import { copy } from "../../../i18n/en";
 import {
-  VISIT_CATEGORY_LABEL,
+  visitTypeLabel,
   checkOutVisitor,
 } from "../../../services/gate/gateService";
 import { useTrustedNow } from "../../../services/sync/useSyncStatus";
@@ -164,7 +164,7 @@ export function GuardCheckOut() {
             {copy.onSite.nameWithOthers(visit.visitorName, visit.partySize - 1)}
           </AppText>
           <AppText variant="bodySmall" tone="secondary">
-            {`${VISIT_CATEGORY_LABEL[visit.category]} · ${visit.unitLabel}`}
+            {`${visitTypeLabel(visit)} · ${visit.unitLabel}`}
           </AppText>
         </View>
         {overstay > 0 ? (

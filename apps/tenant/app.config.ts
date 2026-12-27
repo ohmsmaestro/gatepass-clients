@@ -75,6 +75,24 @@ const withQueriedUrlSchemes: ConfigPlugin = (expoConfig) =>
   });
 
 /**
+ * App Transport Security on iOS. A development build talks to Metro and to
+ * a local platform over plain HTTP (`http://localhost:8080` from the
+ * simulator), so it allows local networking and insecure loads from
+ * `localhost` only. Preview and production stay HTTPS-only, the same rule
+ * as cleartext traffic on Android.
+ */
+const IOS_APP_TRANSPORT_SECURITY =
+  APP_VARIANT === "development"
+    ? {
+        NSAllowsArbitraryLoads: false,
+        NSAllowsLocalNetworking: true,
+        NSExceptionDomains: {
+          localhost: { NSExceptionAllowsInsecureHTTPLoads: true },
+        },
+      }
+    : { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: false };
+
+/**
  * The EAS project of this app, from the build environment. Without it
  * (local builds, exports) over-the-air updates are off; it is an id, not a
  * secret, but it is kept out of the repository with the other EAS values.
@@ -89,11 +107,12 @@ const easProjectId = process.env.EAS_PROJECT_ID?.trim() || undefined;
 const UNIVERSAL_LINK_HOST = "gatepass.ng";
 
 /**
- * The oldest OS versions the app installs on (TEN-101): iOS 15 and
- * Android 8.0 (API 26). React Native itself asks for iOS 15.1, the first
- * iOS 15 release its libraries build against, so that is the value set.
+ * The oldest OS versions the app installs on: iOS 16.4 and Android 8.0
+ * (API 26). TEN-101 asked for iOS 15, but Expo SDK 58 and its modules do
+ * not link below iOS 16.4 (`pod install` leaves every Expo module out of a
+ * 15.1 target), so 16.4 is the lowest value that builds.
  */
-const IOS_DEPLOYMENT_TARGET = "15.1";
+const IOS_DEPLOYMENT_TARGET = "16.4";
 const ANDROID_MINIMUM_SDK_VERSION = 26;
 
 /**
@@ -194,6 +213,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       associatedDomains: [`applinks:${UNIVERSAL_LINK_HOST}`],
       infoPlist: {
         LSApplicationQueriesSchemes: [...QUERIED_URL_SCHEMES],
+        NSAppTransportSecurity: IOS_APP_TRANSPORT_SECURITY,
+        // The app uses only the encryption iOS itself provides (HTTPS).
+        ITSAppUsesNonExemptEncryption: false,
       },
     },
     android: {
@@ -212,7 +234,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     plugins: [
       "expo-dev-client",
       "expo-font",
-      "expo-secure-store",
+      // The keychain items are read without Face ID, so no usage string.
+      ["expo-secure-store", { faceIDPermission: false }],
       "expo-updates",
       [
         "expo-notifications",

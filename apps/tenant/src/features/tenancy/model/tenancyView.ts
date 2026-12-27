@@ -2,6 +2,7 @@ import type { Schema } from "@gatepass/api-client";
 import {
   formatDate,
   formatDayAndMonth,
+  formatMonthAndYear,
   formatNaira,
   formatNairaCompact,
   parseNairaInput,
@@ -165,9 +166,24 @@ function compactRent(terms: Terms): string {
   }
 }
 
-/** "2027": the year the period starts in, as the design writes the Period row. */
+/**
+ * The Period row. A period that is one calendar year reads "2027", as the
+ * design writes it; any other (15 Jan 2026 to 14 Jan 2027) names both
+ * ends, "Jan 2026 – Jan 2027", because its first year alone is not the
+ * period.
+ */
 function periodLabel(terms: Terms): string {
-  return terms.periodStart.slice(0, 4);
+  const startYear = terms.periodStart.slice(0, 4);
+  const isCalendarYear =
+    terms.periodStart === `${startYear}-01-01` &&
+    terms.periodEnd === `${startYear}-12-31`;
+  if (isCalendarYear) {
+    return startYear;
+  }
+  return copy.tenancy.card.periodRange(
+    formatMonthAndYear(terms.periodStart),
+    formatMonthAndYear(terms.periodEnd),
+  );
 }
 
 function termValues(terms: Terms): Record<string, string> {

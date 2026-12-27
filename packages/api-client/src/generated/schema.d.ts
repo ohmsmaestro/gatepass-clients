@@ -7274,7 +7274,7 @@ export interface paths {
         get?: never;
         /**
          * Upload or replace the estate rules document
-         * @description Sets the estate's house rules document to a PDF uploaded through `POST /estate/files` with purpose `ESTATE_RULES`, replacing the one before. From then `LandlordUnitDetail.estateHasRules` is true and a landlord's "Share estate rules" attaches this document to a new tenancy; a document already attached to a tenancy stays as it was attached. Written to the audit log. `GET /estate/profile` returns the document as `rulesDocument`.
+         * @description Sets the estate's house rules document to a PDF uploaded through `POST /estate/files` with purpose `ESTATE_RULES`, replacing the one before. From then `LandlordUnitDetail.estateHasRules` is true and a landlord's "Share estate rules" attaches this document to a new tenancy; a document already attached to a tenancy stays as it was attached, and an invited, active or ending tenancy that was set to share the rules but has none yet (the estate had published none when the tenant was invited) receives this document. Written to the audit log. `GET /estate/profile` returns the document as `rulesDocument`.
          *
          *     Auth: Console[SETTINGS].
          *
@@ -14317,7 +14317,9 @@ export interface components {
             status: components["schemas"]["LandlordUnitRentStatus"];
             daysLate?: number;
             dueOn?: components["schemas"]["Date"];
+            /** @description What was paid on the rent of the period. */
             paidKobo: components["schemas"]["Kobo"];
+            /** @description The rent of the period, the same figure the unit row of the property shows; other bills that fall due in the cycle are counted in `expectedKobo` only. */
             amountKobo: components["schemas"]["Kobo"];
             paidUntil?: components["schemas"]["Date"];
             confirmedOffApp?: boolean;
@@ -18219,6 +18221,8 @@ export interface components {
             passId?: components["schemas"]["Id"] | null;
             walkInRequestId?: components["schemas"]["Id"] | null;
             category: components["schemas"]["GuardVisitCategory"];
+            /** @description What a walk-in came for (`category` `WALK_IN` only), so the on-site list can say "Artisan" or "Driver" instead of "Visitor". Absent for a visit on a pass. */
+            walkInPurpose?: components["schemas"]["GuardWalkInPurpose"];
             visitorName: string;
             company?: string | null;
             unitId: components["schemas"]["Id"];
@@ -18264,7 +18268,21 @@ export interface components {
             smsNumber: components["schemas"]["Phone"];
         };
         /**
-         * @description `rules` collection (one record): `VisitorRules` plus the estate office details and the numbers to dial without data. Drives photo/ID prompts, the delivery timer and quiet hours.
+         * @description One active gate of the estate, so a phone can name the gate a pass is tied to by its `gateTag`.
+         * @example {
+         *       "id": "01939f00-0a10-7c00-8a00-000000000012",
+         *       "name": "Gate 2",
+         *       "tag": "G2"
+         *     }
+         */
+        GuardRulesGate: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** @description Gate tag, 2 chars (`G1`, `G2`, `WG`). */
+            tag: string;
+        };
+        /**
+         * @description `rules` collection (one record): `VisitorRules` plus the estate office details, the estate's active gates and the numbers to dial without data. Drives photo/ID prompts, the delivery timer and quiet hours; `gates` lets the phone write "This pass is for Gate 2." for a pass tied to another gate. The record is sent again when a gate is added, renamed or archived.
          * @example {
          *       "askResidentForWalkIns": true,
          *       "photoEveryWalkIn": true,
@@ -18313,6 +18331,8 @@ export interface components {
             estate: components["schemas"]["GuardRulesEstate"];
             bridge: components["schemas"]["GuardRulesBridge"];
             sos: components["schemas"]["GuardRulesSos"];
+            /** @description The estate's active gates. Absent from a platform older than this field. */
+            gates?: components["schemas"]["GuardRulesGate"][];
         };
         /**
          * @description `guards` collection: guard picker and PIN check offline. The phone never stores a PIN.

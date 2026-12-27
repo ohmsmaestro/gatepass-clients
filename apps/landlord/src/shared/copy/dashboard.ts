@@ -16,7 +16,8 @@ export const dashboardCopy = {
     addProperty: "Add property",
 
     collections: "Collections",
-    collectedCycle: (cycleLabel: string) => `Collected · ${cycleLabel} cycle`,
+    /** "Collected · Dec 2026": the cycle is the month the figures count. */
+    collectedCycle: (cycleLabel: string) => `Collected · ${cycleLabel}`,
     // Proposed: the cycle key could not be read.
     collected: "Collected",
     ledger: "Ledger",

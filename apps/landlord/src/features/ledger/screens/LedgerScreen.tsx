@@ -34,13 +34,12 @@ import {
 } from "../../../shared/exports/useStatementExport";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
-import { formatCycleLabel } from "../../portfolio";
 import { LedgerEntryRow } from "../components/LedgerEntryRow";
 import { LedgerEntrySheet } from "../components/LedgerEntrySheet";
 import { LedgerExportSheet } from "../components/LedgerExportSheet";
 import { LedgerMonthHeading } from "../components/LedgerMonthHeading";
 import { LedgerSummaryCard } from "../components/LedgerSummaryCard";
-import { useLedger, useLedgerCycle } from "../hooks/useLedgerQueries";
+import { useLedger } from "../hooks/useLedgerQueries";
 import { useViewerName } from "../hooks/useViewerName";
 import {
   LEDGER_FILTER_OPTIONS,
@@ -87,7 +86,6 @@ export function LedgerScreen() {
     isEnabled: canSeeMoney || showsOwnRecordsOnly,
     recordedByMe: showsOwnRecordsOnly,
   });
-  const cycleKey = useLedgerCycle({ isEnabled: canSeeMoney });
   const statementExport = useStatementExport();
   const [isExportSheetOpen, setIsExportSheetOpen] = useState(false);
   const [sheetEntry, setSheetEntry] = useState<LedgerEntry | null>(null);
@@ -98,7 +96,6 @@ export function LedgerScreen() {
   // card reads the "All" answer (the same cache entry while "All" shows).
   const allEntriesQuery = useLedger("ALL", { isEnabled: canSeeMoney });
 
-  const cycleLabel = cycleKey === null ? null : formatCycleLabel(cycleKey);
   const ledgerPages = ledgerQuery.data?.pages;
   const summary = canSeeMoney ? allEntriesQuery.data?.pages[0] : undefined;
   // While another filter loads, the summary stays and the rows wait.
@@ -215,11 +212,7 @@ export function LedgerScreen() {
       <LargeTitleHeader
         title={copy.s128.title}
         subtitle={
-          !canSeeMoney
-            ? undefined
-            : cycleLabel
-              ? copy.s128.sharedWithTenantsCycle(cycleLabel)
-              : copy.s128.sharedWithTenants
+          canSeeMoney ? copy.s128.sharedWithTenantsPeriod : undefined
         }
         rightSlot={exportButton}
       />
@@ -327,7 +320,7 @@ export function LedgerScreen() {
     ) : (
       <EmptyState
         variant="inline"
-        title={filteredEmptyText(filter, cycleLabel)}
+        title={filteredEmptyText(filter)}
       />
     );
   }

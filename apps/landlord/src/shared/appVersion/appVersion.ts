@@ -52,6 +52,9 @@ export function isVersionBelow(
   return false;
 }
 
+/** How often the minimum is re-read while the update screen is up. */
+const BLOCKED_RECHECK_MILLISECONDS = 30_000;
+
 interface AppVersionState {
   /** True once the platform said this build is no longer supported. */
   isUpdateRequired: boolean;
@@ -67,10 +70,12 @@ export const useAppVersionStore = create<AppVersionState>()((setState) => ({
   updateUrl: null,
   noteAppConfig(appConfig) {
     setState((currentState) => ({
-      // Never cleared here: a refused call already proved the build too old.
-      isUpdateRequired:
-        currentState.isUpdateRequired ||
-        isVersionBelow(RUNNING_APP_VERSION, appConfig.minVersion),
+      // The platform's own word on the minimum: it also lifts the block
+      // once the minimum is lowered to a version this build meets.
+      isUpdateRequired: isVersionBelow(
+        RUNNING_APP_VERSION,
+        appConfig.minVersion,
+      ),
       updateUrl: appConfig.updateUrl || currentState.updateUrl,
     }));
   },
@@ -117,10 +122,17 @@ export function useForcedUpdateWatch(): void {
   const apiClient = useApiClient();
   const queryClient = useQueryClient();
 
+  const isUpdateRequired = useAppVersionStore(
+    (appVersion) => appVersion.isUpdateRequired,
+  );
   const appConfigQuery = useQuery({
     queryKey: queryKeys.appConfig(),
     staleTime: APP_CONFIG_STALE_MILLISECONDS,
-    refetchInterval: APP_CONFIG_STALE_MILLISECONDS,
+    // Behind the update screen the minimum is asked for again every half
+    // minute, so the block lifts soon after the platform lowers it.
+    refetchInterval: isUpdateRequired
+      ? BLOCKED_RECHECK_MILLISECONDS
+      : APP_CONFIG_STALE_MILLISECONDS,
     retry: false,
     queryFn: async () => {
       const { data: appConfig } = await apiClient.GET("/public/app-config", {

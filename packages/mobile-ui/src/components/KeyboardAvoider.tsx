@@ -29,6 +29,9 @@ export function KeyboardAvoider({ children }: KeyboardAvoiderProps) {
   );
   const [frameBottom, setFrameBottom] = useState<number | null>(null);
 
+  // True from a keyboard's going until the next one shows (see below).
+  const [isKeyboardGone, setKeyboardGone] = useState(false);
+
   useEffect(() => {
     const forgetKeyboardAtOpen = () => setKeyboardTopAtOpen(null);
     const eventNames =
@@ -38,7 +41,28 @@ export function KeyboardAvoider({ children }: KeyboardAvoiderProps) {
     const subscriptions = eventNames.map((eventName) =>
       Keyboard.addListener(eventName, forgetKeyboardAtOpen),
     );
-    return () => subscriptions.forEach((subscription) => subscription.remove());
+    // On iPhone a screen can open while the keyboard of the screen before
+    // is on its way down (a sheet with a focused field hands over to the
+    // next screen). The "will hide" and "will change frame" events have
+    // passed by then, yet the keyboard still counts as visible: this view
+    // and React Native's avoiding view both padded for it and nothing took
+    // the padding away, so the screen stayed cut off where the keyboard
+    // had been. "Did hide" still arrives: it ends all padding until a
+    // keyboard shows again.
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      forgetKeyboardAtOpen();
+      setKeyboardGone(true);
+    });
+    const showSubscriptions = (
+      ["keyboardWillShow", "keyboardDidShow"] as const
+    ).map((eventName) =>
+      Keyboard.addListener(eventName, () => setKeyboardGone(false)),
+    );
+    return () => {
+      subscriptions.forEach((subscription) => subscription.remove());
+      hideSubscription.remove();
+      showSubscriptions.forEach((subscription) => subscription.remove());
+    };
   }, []);
 
   const handleLayout = (event: LayoutChangeEvent) => {
@@ -56,6 +80,7 @@ export function KeyboardAvoider({ children }: KeyboardAvoiderProps) {
   return (
     <KeyboardAvoidingView
       behavior="padding"
+      enabled={!isKeyboardGone}
       style={styles.fill}
       onLayout={handleLayout}
     >

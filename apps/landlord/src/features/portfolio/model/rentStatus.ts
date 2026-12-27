@@ -162,14 +162,18 @@ export function collectionSegments(
 }
 
 /**
- * "2026/27" from the platform's cycle key `2026-12` (the mapping is the
- * app's assumption: the year the cycle starts in and the one after).
- * `null` when the key has another shape.
+ * The words for the platform's cycle key. The key is a month (`2026-12`):
+ * the dashboard and the property totals count what falls due in that
+ * month, so the label names the month, "Dec 2026". A bare year (`2026`)
+ * reads "2026/27". `null` when the key has another shape.
  */
 export function formatCycleLabel(cycleKey: string): string | null {
-  const cycleMatch = /^(\d{4})(?:-\d{2})?$/.exec(cycleKey);
+  const cycleMatch = /^(\d{4})(?:-(\d{2}))?$/.exec(cycleKey);
   if (!cycleMatch?.[1]) {
     return null;
+  }
+  if (cycleMatch[2] !== undefined) {
+    return formatMonthAndYear(`${cycleMatch[1]}-${cycleMatch[2]}-01`);
   }
   const startYear = Number(cycleMatch[1]);
   const nextYearDigits = String((startYear + 1) % 100).padStart(2, "0");

@@ -22,6 +22,7 @@ import {
 } from "../../../navigation/destinations";
 import { generalErrorMessage, toAppError } from "../../../shared/api/errors";
 import { OptionListSheet } from "../../../shared/components/OptionListSheet";
+import { useClosureNoticeStore } from "../../../shared/bootstrap/closureNotice";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import {
@@ -126,11 +127,12 @@ export function YourDataScreen() {
           }
           // The platform ended every session: the phone signs out, and the
           // words outlive the screen.
-          showToast(
-            closure.scheduledFor
-              ? copy.yourData.closureScheduled(formatDate(closure.scheduledFor))
-              : copy.yourData.closureScheduledNoDate,
-          );
+          const closureMessage = closure.scheduledFor
+            ? copy.yourData.closureScheduled(formatDate(closure.scheduledFor))
+            : copy.yourData.closureScheduledNoDate;
+          showToast(closureMessage);
+          // The sign-in screen repeats it for as long as it is shown.
+          useClosureNoticeStore.getState().show(closureMessage);
           signOut.mutate(undefined);
         },
         onError(thrownValue) {

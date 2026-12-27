@@ -9,6 +9,7 @@ import {
 import { Icon } from "@gatepass/mobile-ui";
 import { guardDarkColors } from "@gatepass/tokens";
 import { useEffect, useRef, useState } from "react";
+import { gateDesk } from "../../../data/repositories/gateDeskRepository";
 import type { VerificationResult } from "../../../domain/verifier/verifier";
 import { copy } from "../../../i18n/en";
 import { hostCallOf } from "../model/callContext";
@@ -52,6 +53,18 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 
 type AskState = "idle" | "asking" | "allowed" | "declined" | "noAnswer";
 
+/**
+ * The gate a pass is tied to, as the guard says it: its name ("Gate 2")
+ * when the phone knows the estate's gates, otherwise "another gate". The
+ * two-letter tag ("G2") is never shown: it means nothing at the gate.
+ */
+function otherGateNameOf(gateTag: string | null): string {
+  if (gateTag === null) {
+    return copy.pass.anotherGate;
+  }
+  return gateDesk.gateNameForTag(gateTag) ?? copy.pass.anotherGate;
+}
+
 function reasonText(result: VerificationResult, nowMilliseconds: number) {
   const pass = result.pass;
   switch (result.reason) {
@@ -81,7 +94,7 @@ function reasonText(result: VerificationResult, nowMilliseconds: number) {
         pass?.event?.guestLimit ?? 0,
       );
     case "OTHER_GATE":
-      return copy.check.otherGate(pass?.gateTag ?? copy.pass.anotherGate);
+      return copy.check.otherGate(otherGateNameOf(pass?.gateTag ?? null));
     case "RESERVED_CODE":
       return copy.check.notSynced;
     case "CLOCK_DOUBT":

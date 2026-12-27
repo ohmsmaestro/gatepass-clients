@@ -18,6 +18,7 @@ import {
   useLandlordNavigation,
   useLandlordRoute,
 } from "../../../navigation/types";
+import { useClosureNoticeStore } from "../../../shared/bootstrap/closureNotice";
 import { usePendingInviteStore } from "../../../shared/bootstrap/registrationDraft";
 import { copy } from "../../../shared/copy/en";
 import { SignInForm } from "../components/SignInForm";
@@ -38,6 +39,11 @@ export function SignInScreen() {
     (preferences) => preferences.rememberedPhone,
   );
   const signedOutNotice = useSessionStore((session) => session.signedOutNotice);
+  const closureNoticeMessage = useClosureNoticeStore(
+    (closureNotice) => closureNotice.message,
+  );
+  // The screen goes when someone signs in: the notice goes with it.
+  useEffect(() => () => useClosureNoticeStore.getState().clear(), []);
   const pendingInviteIntent = usePendingInviteStore(
     (pendingInvite) => pendingInvite.intent,
   );
@@ -100,6 +106,9 @@ export function SignInScreen() {
           rememberedPhone={rememberedPhone}
           notice={
             <>
+              {closureNoticeMessage ? (
+                <Banner tone="check" message={closureNoticeMessage} />
+              ) : null}
               {noticeMessage ? (
                 <Banner tone="check" message={noticeMessage} />
               ) : null}

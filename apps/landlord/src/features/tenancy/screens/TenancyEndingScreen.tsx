@@ -1,5 +1,9 @@
 // 125 · Tenancy ending (TenancyEnded.dc.html)
-import { formatDate, formatDayAndMonth, formatNaira } from "@gatepass/core";
+import {
+  formatDate,
+  formatDayAndMonthWithOtherYear,
+  formatNaira,
+} from "@gatepass/core";
 import { useLockedSuccessScreen } from "@gatepass/mobile-shell";
 import { ResultScreen } from "@gatepass/mobile-ui";
 import { useLandlordDestinations } from "../../../navigation/destinations";
@@ -18,7 +22,11 @@ export function TenancyEndingScreen() {
   // Optional chaining: in design preview the route can be opened bare.
   const ending = route.params;
   const firstName = ending?.firstName ?? "";
-  const moveOutDayAndMonth = ending ? formatDayAndMonth(ending.moveOutOn) : "";
+  // "14 Jan 2027" when the day is not in this year: the heading must not
+  // read as a day of the year that is ending.
+  const moveOutDayAndMonth = ending
+    ? formatDayAndMonthWithOtherYear(ending.moveOutOn)
+    : "";
   const refundText = formatNaira(ending?.refundKobo ?? 0);
   const body = ending?.hasDeductions
     ? copy.s125.bodyWithDeductions(firstName, refundText)

@@ -14,6 +14,7 @@ import {
   recordShiftEnd,
   recordShiftStart,
 } from "../../data/repositories/gateActions";
+import { discardWalkInDrafts } from "../../data/repositories/gateDesk";
 import { guardRepository } from "../../data/repositories/guardRepository";
 import { handoverRepository } from "../../data/repositories/handoverRepository";
 import { metaRepository } from "../../data/repositories/metaRepository";
@@ -121,6 +122,10 @@ async function startSession(
             logDetail: null,
           },
         );
+      }
+      if (openSession !== null && openSession.guardId !== session.guardId) {
+        // Another guard takes the phone: the walk-in form left open goes.
+        await discardWalkInDrafts(transaction);
       }
       await sessionRepository.save(transaction, session);
       await sessionRepository.markSeenToday(
@@ -257,9 +262,11 @@ export async function signInGuard(
 export async function clearGuardSessionLocally(): Promise<void> {
   setGuardToken(null);
   await deviceKeyStore.clearGuardToken();
-  await getGateDatabase()?.transaction((transaction) =>
-    sessionRepository.clear(transaction),
-  );
+  await getGateDatabase()?.transaction(async (transaction) => {
+    await sessionRepository.clear(transaction);
+    // The form one guard left half filled is not the next guard's.
+    await discardWalkInDrafts(transaction);
+  });
   useGuardSessionStore.getState().setSession(null);
 }
 

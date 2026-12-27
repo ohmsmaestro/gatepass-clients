@@ -493,6 +493,19 @@ export const VISIT_CATEGORY_LABEL: Record<VisitCategory, string> = {
   WALK_IN: copy.pass.typeWalkIn,
 };
 
+/**
+ * What a visit is called on the lists: the pass type, and for a walk-in
+ * what the person came for ("Artisan", "Driver") when the phone knows it.
+ */
+export function visitTypeLabel(
+  visit: Pick<StoredVisit, "category" | "walkInPurpose">,
+): string {
+  if (visit.category === "WALK_IN" && visit.walkInPurpose !== null) {
+    return copy.walkIn.purposes[visit.walkInPurpose];
+  }
+  return VISIT_CATEGORY_LABEL[visit.category];
+}
+
 export interface CheckInRequest {
   verification: GateVerification;
   /** Event passes: the stepper value or the ticked guests' total. */

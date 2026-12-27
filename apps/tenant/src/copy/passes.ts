@@ -285,6 +285,9 @@ export const passesCopy = {
         .filter(Boolean)
         .join(" "),
     validityToday: (timeRange: string) => `today ${timeRange}`,
+    // A staff pass: "Tue & Fri, 8 am – 2 pm until 14 Jan 2027".
+    staffValidity: (daysAndHours: string, lastDay: string) =>
+      `${daysAndHours} until ${lastDay}`,
     // Not designed (TEN-148).
     waitingLinkHint: "Link is ready when you're back online",
     needsInternet: "Needs internet",

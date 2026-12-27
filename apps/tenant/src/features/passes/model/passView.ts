@@ -1,6 +1,7 @@
 import type { Schema } from "@gatepass/api-client";
 import {
   firstNameOf,
+  formatDate,
   formatDayAndDate,
   formatDayDateAndTime,
   formatGateCode,
@@ -223,9 +224,12 @@ export function passValidityLabel(
 
 /** The validity as the share message says it: "today 2:00 – 6:00 pm" or "Sat 20 Dec, 2:00 – 6:00 pm". */
 export function passValidityForMessage(
-  pass: Pick<Pass, "validFrom" | "validUntil">,
+  pass: Pick<Pass, "type" | "schedule" | "validFrom" | "validUntil">,
   now: Date,
 ): string {
+  if (passStaffScheduleText(pass) !== undefined) {
+    return passCardValidity(pass);
+  }
   if (isPassForToday(pass, now)) {
     return copy.passes.share.validityToday(passValidityRange(pass));
   }
@@ -234,11 +238,43 @@ export function passValidityForMessage(
     : passValidityRange(pass);
 }
 
+/**
+ * The days and hours of a staff pass: "Tue & Fri, 8 am – 2 pm".
+ * `undefined` for any other pass, and for a staff pass with no schedule.
+ */
+export function passStaffScheduleText(
+  pass: Pick<Pass, "type" | "schedule">,
+): string | undefined {
+  if (pass.type !== "STAFF" || !pass.schedule) {
+    return undefined;
+  }
+  const days = formatWeekdaySet(pass.schedule.daysOfWeek);
+  const hours = `${compactLocalTime(pass.schedule.arriveFrom)} – ${compactLocalTime(pass.schedule.leaveBy)}`;
+  return days ? `${days}, ${hours}` : hours;
+}
+
+/**
+ * What the "Valid" cell of the pass card says: the days and hours of a
+ * staff pass (its window alone, first day to last, tells the staff member
+ * nothing about when they may come in), the window of any other pass.
+ */
+export function passCardValidity(
+  pass: Pick<Pass, "type" | "schedule" | "validFrom" | "validUntil">,
+): string {
+  const scheduleText = passStaffScheduleText(pass);
+  if (scheduleText === undefined) {
+    return passValidityRange(pass);
+  }
+  return copy.passes.share.staffValidity(
+    scheduleText,
+    formatDate(pass.validUntil),
+  );
+}
+
 function passWhenForList(pass: Pass, now: Date): string {
-  if (pass.type === "STAFF" && pass.schedule) {
-    const days = formatWeekdaySet(pass.schedule.daysOfWeek);
-    const hours = `${compactLocalTime(pass.schedule.arriveFrom)} – ${compactLocalTime(pass.schedule.leaveBy)}`;
-    return days ? `${days}, ${hours}` : hours;
+  const scheduleText = passStaffScheduleText(pass);
+  if (scheduleText !== undefined) {
+    return scheduleText;
   }
   if (!isPassOpen(pass)) {
     return formatDayAndDate(pass.validFrom);

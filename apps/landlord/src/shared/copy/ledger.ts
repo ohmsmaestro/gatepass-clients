@@ -6,13 +6,16 @@ export const ledgerCopy = {
   s128: {
     title: "Ledger",
     sharedWithTenants: "Shared with your tenants",
-    /** "Shared with your tenants · 2026/27" */
-    sharedWithTenantsCycle: (cycleLabel: string) =>
-      `Shared with your tenants · ${cycleLabel}`,
+    /**
+     * The ledger and its three totals cover the last twelve months (the
+     * platform's answer without a cycle), not the month the dashboard
+     * counts, so it says so.
+     */
+    sharedWithTenantsPeriod: "Shared with your tenants · last 12 months",
     /** Heading for a caretaker who does not see the ledger (TICKETS LND-206). */
     recordedByYouHeading: "Recorded by you",
     exportLabel: "Export",
-    cycleSummary: "Cycle summary",
+    cycleSummary: "Summary of the last 12 months",
     collectedSoFar: "Collected so far",
     percent: (percent: number) => `${percent}%`,
     percentCollected: (percent: number) => `${percent}% collected`,
@@ -26,7 +29,7 @@ export const ledgerCopy = {
       DEPOSITS: "Deposits",
       CASH: "Cash",
     },
-    /** The filter's word inside "No {rent} entries in 2026/27." */
+    /** The filter's word inside "No {rent} entries in the last 12 months." */
     filterWords: {
       RENT: "rent",
       SERVICE_CHARGE: "service charge",
@@ -40,10 +43,8 @@ export const ledgerCopy = {
     /** Together: "Nothing recorded yet. Payments appear here as they land." */
     emptyTitle: "Nothing recorded yet.",
     emptyBody: "Payments appear here as they land.",
-    filteredEmpty: (filterWord: string, cycleLabel: string) =>
-      `No ${filterWord} entries in ${cycleLabel}.`,
-    // Proposed: the cycle is not known.
-    filteredEmptyNoCycle: (filterWord: string) => `No ${filterWord} entries.`,
+    filteredEmpty: (filterWord: string) =>
+      `No ${filterWord} entries in the last 12 months.`,
 
     /** Row titles: "Rent · Flat 2", "Cash · Flat 1", "Deposit refund · Flat 5". */
     entryTitle: (kindLabel: string, unit: string) => `${kindLabel} · ${unit}`,
@@ -92,6 +93,8 @@ export const ledgerCopy = {
       PAID_OUT: "Paid out",
       OWING: "Owing",
     },
+    // Proposed: a bill whose day has not come yet (not owed until then).
+    dueOn: (dayAndMonth: string) => `Due ${dayAndMonth}`,
     cashConfirmed: "Cash · confirmed",
     disputed: "Disputed",
 

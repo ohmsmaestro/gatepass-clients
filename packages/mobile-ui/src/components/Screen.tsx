@@ -1,14 +1,21 @@
 import type { ColorSchemeName } from "@gatepass/tokens";
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import {
+  Keyboard,
   ScrollView,
+  type ScrollViewInstance,
   StatusBar,
   type StyleProp,
   StyleSheet,
+  TextInput,
   View,
   type ViewStyle,
 } from "react-native";
-import { type Edge, SafeAreaView } from "react-native-safe-area-context";
+import {
+  type Edge,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import { KeyboardAvoider } from "./KeyboardAvoider";
 
@@ -42,6 +49,50 @@ function isDarkColor(hexadecimalColor: string): boolean {
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128;
 }
 
+/** Clear space kept below the focused field. */
+const FOCUSED_FIELD_CLEARANCE = 24;
+
+/** The padding of the avoiding view has to be laid out before the scroll. */
+const SCROLL_AFTER_KEYBOARD_MILLISECONDS = 60;
+
+/**
+ * Scrolls the focused field of a scrolling screen above the keyboard once
+ * the keyboard is up. Without it a field near the bottom of a long form
+ * (the word typed to delete an account, a bank account number) stayed
+ * under the keyboard or the footer, with what the form says below it.
+ */
+function useFocusedFieldAboveKeyboard(
+  scrollViewReference: RefObject<ScrollViewInstance | null>,
+  footerHeightReference: RefObject<number>,
+  topInset: number,
+): void {
+  useEffect(() => {
+    let pendingScroll: ReturnType<typeof setTimeout> | undefined;
+    const subscription = Keyboard.addListener("keyboardDidShow", () => {
+      pendingScroll = setTimeout(() => {
+        const focusedInput = TextInput.State.currentlyFocusedInput();
+        const scrollView = scrollViewReference.current;
+        if (focusedInput == null || scrollView === null) {
+          return;
+        }
+        scrollView.scrollResponderScrollNativeHandleToKeyboard(
+          focusedInput,
+          // React Native places the field against the keyboard as if
+          // the scroll view began at the top of the screen and reached
+          // down to the keyboard. Ours begins under the status bar and
+          // ends above the footer, so both are added.
+          topInset + footerHeightReference.current + FOCUSED_FIELD_CLEARANCE,
+          true,
+        );
+      }, SCROLL_AFTER_KEYBOARD_MILLISECONDS);
+    });
+    return () => {
+      subscription.remove();
+      clearTimeout(pendingScroll);
+    };
+  }, [scrollViewReference, footerHeightReference, topInset]);
+}
+
 /** Screen container: safe areas, scheme background and the design's side margins. */
 export function Screen({ scheme, ...screenProps }: ScreenProps) {
   if (scheme) {
@@ -70,6 +121,14 @@ function ScreenFrame({
         ? theme.spacing.flowMargin
         : theme.spacing.screenMargin;
   const paddingStyle: ViewStyle = { paddingHorizontal: horizontalMargin };
+  const scrollViewReference = useRef<ScrollViewInstance>(null);
+  const footerHeightReference = useRef(0);
+  const safeAreaInsets = useSafeAreaInsets();
+  useFocusedFieldAboveKeyboard(
+    scrollViewReference,
+    footerHeightReference,
+    safeAreaInsets.top,
+  );
 
   return (
     <SafeAreaView
@@ -91,6 +150,7 @@ function ScreenFrame({
       <KeyboardAvoider>
         {isScrollable ? (
           <ScrollView
+            ref={scrollViewReference}
             style={styles.fill}
             contentContainerStyle={[
               styles.scrollContent,
@@ -108,6 +168,9 @@ function ScreenFrame({
         )}
         {footer ? (
           <View
+            onLayout={(event) => {
+              footerHeightReference.current = event.nativeEvent.layout.height;
+            }}
             style={[
               styles.footer,
               paddingStyle,

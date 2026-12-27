@@ -23,18 +23,26 @@ const partsFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   month: "short",
   day: "numeric",
   weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
 });
+
+/**
+ * Lagos has kept West Africa Time, one hour ahead of UTC with no daylight
+ * saving, since 1919. The hour and minute are worked out from that offset
+ * rather than read from `Intl`: the iOS JavaScript engine does not return
+ * numeric hour and minute parts for an `h23` formatter, which showed every
+ * time as `NaN:NaN` on iPhone.
+ */
+const LAGOS_OFFSET_MILLISECONDS = 60 * 60 * 1000;
 
 function toDate(dateInput: DateInput): Date {
   return dateInput instanceof Date ? dateInput : new Date(dateInput);
 }
 
 function readLagosParts(dateInput: DateInput): LagosDateParts {
+  const date = toDate(dateInput);
+  const lagosClock = new Date(date.getTime() + LAGOS_OFFSET_MILLISECONDS);
   const partValues: Record<string, string> = {};
-  for (const datePart of partsFormatter.formatToParts(toDate(dateInput))) {
+  for (const datePart of partsFormatter.formatToParts(date)) {
     partValues[datePart.type] = datePart.value;
   }
   return {
@@ -42,8 +50,8 @@ function readLagosParts(dateInput: DateInput): LagosDateParts {
     monthName: partValues.month ?? "",
     day: Number(partValues.day),
     weekdayName: partValues.weekday ?? "",
-    hour24: Number(partValues.hour),
-    minute: Number(partValues.minute),
+    hour24: lagosClock.getUTCHours(),
+    minute: lagosClock.getUTCMinutes(),
   };
 }
 
@@ -63,6 +71,21 @@ export function formatDate(dateInput: DateInput): string {
 export function formatDayAndMonth(dateInput: DateInput): string {
   const dateParts = readLagosParts(dateInput);
   return `${dateParts.day} ${dateParts.monthName}`;
+}
+
+/**
+ * `24 Dec` for a day of this year, `14 Jan 2027` for a day of any other:
+ * a date without its year reads as this year's.
+ */
+export function formatDayAndMonthWithOtherYear(
+  dateInput: DateInput,
+  nowInput: DateInput = new Date(),
+): string {
+  const dateParts = readLagosParts(dateInput);
+  const dayAndMonth = `${dateParts.day} ${dateParts.monthName}`;
+  return dateParts.year === readLagosParts(nowInput).year
+    ? dayAndMonth
+    : `${dayAndMonth} ${dateParts.year}`;
 }
 
 /** `Sat 20 Dec` */

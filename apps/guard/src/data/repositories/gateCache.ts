@@ -198,6 +198,7 @@ interface VisitRow extends SqlRow {
   id: string;
   pass_id: string | null;
   category: string;
+  walk_in_purpose: string | null;
   visitor_name: string;
   company: string | null;
   unit_id: string;
@@ -213,7 +214,7 @@ interface VisitRow extends SqlRow {
   pending: number;
 }
 
-const VISIT_COLUMNS = `id, pass_id, category, visitor_name, company, unit_id,
+const VISIT_COLUMNS = `id, pass_id, category, walk_in_purpose, visitor_name, company, unit_id,
   unit_label, party_size, plate, id_held, checked_in_at, check_in_gate_id,
   allowed_until, status, checked_out_at, pending`;
 
@@ -222,6 +223,8 @@ export interface StoredVisit {
   id: string;
   passId: string | null;
   category: VisitCategory;
+  /** What a walk-in came for; `null` for a visit on a pass. */
+  walkInPurpose: WalkInPurposeCode | null;
   visitorName: string;
   company: string | null;
   unitId: string;
@@ -238,11 +241,29 @@ export interface StoredVisit {
   isPending: boolean;
 }
 
+type WalkInPurposeCode = Schema<"GuardWalkInPurpose">;
+
+const WALK_IN_PURPOSES: readonly WalkInPurposeCode[] = [
+  "VISITOR",
+  "DELIVERY",
+  "ARTISAN",
+  "DRIVER",
+];
+
+/** A purpose this build knows; anything else reads as none. */
+function toWalkInPurpose(storedPurpose: string | null): WalkInPurposeCode | null {
+  return (
+    WALK_IN_PURPOSES.find((knownPurpose) => knownPurpose === storedPurpose) ??
+    null
+  );
+}
+
 function toStoredVisit(visitRow: VisitRow): StoredVisit {
   return {
     id: visitRow.id,
     passId: visitRow.pass_id,
     category: visitRow.category as VisitCategory,
+    walkInPurpose: toWalkInPurpose(visitRow.walk_in_purpose),
     visitorName: visitRow.visitor_name,
     company: visitRow.company,
     unitId: visitRow.unit_id,

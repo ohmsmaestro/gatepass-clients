@@ -84,6 +84,24 @@ const variantSettings = VARIANT_SETTINGS[APP_VARIANT];
 const applicationIdentifier = `${BASE_IDENTIFIER}${variantSettings.identifierSuffix}`;
 
 /**
+ * App Transport Security on iOS. A development build talks to Metro and to
+ * a local platform over plain HTTP (`http://localhost:8080` from the
+ * simulator), so it allows local networking and insecure loads from
+ * `localhost` only. Preview and production stay HTTPS-only, the same rule
+ * as cleartext traffic on Android.
+ */
+const IOS_APP_TRANSPORT_SECURITY =
+  APP_VARIANT === "development"
+    ? {
+        NSAllowsArbitraryLoads: false,
+        NSAllowsLocalNetworking: true,
+        NSExceptionDomains: {
+          localhost: { NSExceptionAllowsInsecureHTTPLoads: true },
+        },
+      }
+    : { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: false };
+
+/**
  * The EAS project of this app, from the build environment. Without it
  * (local builds, exports) over-the-air updates are off; it is an id, not a
  * secret, but it is kept out of the repository with the other EAS values.
@@ -163,6 +181,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: applicationIdentifier,
     supportsTablet: false,
     associatedDomains: [`applinks:${UNIVERSAL_LINK_HOST}`],
+    infoPlist: {
+      NSAppTransportSecurity: IOS_APP_TRANSPORT_SECURITY,
+      // The app uses only the encryption iOS itself provides (HTTPS).
+      ITSAppUsesNonExemptEncryption: false,
+    },
   },
   android: {
     package: applicationIdentifier,
@@ -180,7 +203,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     "expo-dev-client",
     "expo-font",
-    "expo-secure-store",
+    // The keychain items are read without Face ID, so no usage string.
+    ["expo-secure-store", { faceIDPermission: false }],
     "expo-updates",
     "expo-notifications",
     // Statements and receipts are handed to the system share sheet.

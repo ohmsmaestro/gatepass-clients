@@ -1,6 +1,7 @@
 import type { Schema } from "@gatepass/api-client";
 import type { QueryClient } from "@tanstack/react-query";
 import {
+  afterBillsChanged,
   afterDisputeChanged,
   afterGateAccessChanged,
   afterGateActivity,
@@ -38,6 +39,9 @@ type PowerPurchase = Schema<"TenantPowerPurchase">;
 
 /** `app` of a `notification.created` message meant for this app's inbox. */
 const TENANT_APP = "TENANT";
+
+/** The `category` of an inbox row about money. */
+const MONEY_CATEGORY = "MONEY";
 
 /** Statuses after which a payment intent does not change again. */
 const SETTLED_PAYMENT_STATUSES: ReadonlySet<string> = new Set([
@@ -313,6 +317,11 @@ export function applyRealtimeMessage(
       const app = textField(message.data, "app");
       if (app === undefined || app === TENANT_APP) {
         void afterNotificationsChanged(queryClient, tenancyId);
+        // A money notice (a new levy, a reminder, a receipt) means the
+        // bills moved: no other message announces a newly billed levy.
+        if (textField(message.data, "category") === MONEY_CATEGORY) {
+          void afterBillsChanged(queryClient, tenancyId);
+        }
       }
       return;
     }

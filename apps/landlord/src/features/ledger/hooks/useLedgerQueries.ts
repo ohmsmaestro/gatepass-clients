@@ -100,38 +100,6 @@ export function useLedger(
   });
 }
 
-interface LedgerCycleOptions {
-  /** Off for a caretaker who does not see the ledger: the request is never made. */
-  isEnabled: boolean;
-}
-
-/**
- * The key of the current collection cycle (`2026-12`), for "Shared with
- * your tenants · 2026/27". The ledger answer does not carry the cycle, so
- * it is read from `GET /landlord/dashboard`, sharing that screen's cached
- * answer.
- */
-export function useLedgerCycle({
-  isEnabled,
-}: LedgerCycleOptions): string | null {
-  const apiClient = useApiClient();
-  const landlordProfileId = useLandlordProfileId();
-  const cycleQuery = useQuery({
-    queryKey: queryKeys.dashboard(landlordProfileId ?? ""),
-    enabled: isEnabled && landlordProfileId !== null,
-    queryFn: async () => {
-      const { data: dashboard } = await apiClient.GET("/landlord/dashboard", {
-        params: { header: requireLandlordProfileHeader(landlordProfileId) },
-      });
-      if (!dashboard) {
-        throw new Error("The dashboard answer was empty.");
-      }
-      return dashboard;
-    },
-    select: (dashboard) => dashboard.cycle,
-  });
-  return cycleQuery.data ?? null;
-}
 
 /**
  * `GET /landlord/receipts/{reference}`: one payment with its settlement

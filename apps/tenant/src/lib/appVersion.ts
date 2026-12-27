@@ -61,6 +61,9 @@ export function isVersionBelow(
   return false;
 }
 
+/** How often the minimum is re-read while the update screen is up. */
+const BLOCKED_RECHECK_MILLISECONDS = 30_000;
+
 interface AppVersionState {
   /** True once the platform said this build is no longer supported. */
   isUpdateRequired: boolean;
@@ -82,10 +85,12 @@ export const useAppVersionStore = create<AppVersionState>()((setState) => ({
   flags: {},
   noteAppConfig(appConfig) {
     setState((currentState) => ({
-      // Never cleared here: a refused call already proved the build too old.
-      isUpdateRequired:
-        currentState.isUpdateRequired ||
-        isVersionBelow(RUNNING_APP_VERSION, appConfig.minVersion),
+      // The platform's own word on the minimum: it also lifts the block
+      // once the minimum is lowered to a version this build meets.
+      isUpdateRequired: isVersionBelow(
+        RUNNING_APP_VERSION,
+        appConfig.minVersion,
+      ),
       updateUrl: appConfig.updateUrl || currentState.updateUrl,
       flags: appConfig.flags ?? {},
     }));
@@ -119,15 +124,23 @@ export async function fetchAppConfig(
 
 /**
  * Asks the platform for the minimum supported version at start-up and
- * every hour the app stays open, signed in or not. A failed read changes
+ * every hour the app stays open, signed in or not (every half minute
+ * while the update screen is up). A failed read changes
  * nothing: the app is only ever blocked on the platform's word.
  */
 export function useAppConfigCheck(): void {
   const apiClient = useApiClient();
+  const isUpdateRequired = useAppVersionStore(
+    (appVersion) => appVersion.isUpdateRequired,
+  );
   const appConfigQuery = useQuery({
     queryKey: queryKeys.appConfig(),
     staleTime: staleTimes.appConfig,
-    refetchInterval: staleTimes.appConfig,
+    // Behind the update screen the minimum is asked for again every half
+    // minute, so the block lifts soon after the platform lowers it.
+    refetchInterval: isUpdateRequired
+      ? BLOCKED_RECHECK_MILLISECONDS
+      : staleTimes.appConfig,
     retry: false,
     queryFn: () => fetchAppConfig(apiClient),
   });

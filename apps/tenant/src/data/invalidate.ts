@@ -93,6 +93,20 @@ export function afterNotificationsChanged(
   ]);
 }
 
+/**
+ * A bill was added or changed by someone else (the estate billed a levy,
+ * a reminder went out): the bills hub and the checkout.
+ */
+export function afterBillsChanged(
+  queryClient: QueryClient,
+  tenancyId: string,
+): Promise<void> {
+  return invalidateAll(queryClient, [
+    queryKeys.bills(tenancyId),
+    queryKeys.rentOptions(tenancyId),
+  ]);
+}
+
 /** A member was invited, edited or removed. */
 export function afterHouseholdChanged(
   queryClient: QueryClient,
