@@ -163,6 +163,8 @@ export const unitDetailCopy = {
     // Proposed sub-line.
     tenancyHistoryDetail: "Periods and proposals with their outcomes",
     // Proposed.
+    // Proposed: the caretaker who did what a history line says.
+    historyBy: (name: string) => `by ${name}`,
     noTenancyHistory: "Nothing has happened on this tenancy yet.",
 
     // Open proposal (TICKETS LND-169).

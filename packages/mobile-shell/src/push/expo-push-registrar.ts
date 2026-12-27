@@ -37,6 +37,11 @@ export function createExpoPushRegistrar(
       return toPermissionStatus(await Notifications.getPermissionsAsync());
     },
 
+    async canRequestPermission() {
+      const permissions = await Notifications.getPermissionsAsync();
+      return !permissions.granted && permissions.canAskAgain;
+    },
+
     async requestPermission() {
       return toPermissionStatus(await Notifications.requestPermissionsAsync());
     },

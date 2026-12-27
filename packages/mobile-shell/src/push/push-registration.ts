@@ -17,7 +17,13 @@ export type PushRegistrationResult =
 
 export interface PushRegistrar {
   readPermissionStatus(): Promise<PushPermissionStatus>;
-  /** Shows the OS permission prompt when the status is `undetermined`. */
+  /**
+   * Whether the OS would still show its permission prompt. Android 13 and
+   * later report a permission that was never asked for as `denied`, so
+   * the status alone cannot tell "never asked" from "refused for good".
+   */
+  canRequestPermission(): Promise<boolean>;
+  /** Shows the OS permission prompt when it can still be shown. */
   requestPermission(): Promise<PushPermissionStatus>;
   /** Obtains the device token and registers it with the platform. */
   register(): Promise<PushRegistrationResult>;
@@ -32,6 +38,9 @@ export function createStubPushRegistrar(): PushRegistrar {
   return {
     async readPermissionStatus() {
       return "undetermined";
+    },
+    async canRequestPermission() {
+      return true;
     },
     async requestPermission() {
       return "undetermined";

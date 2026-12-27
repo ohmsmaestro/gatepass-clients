@@ -85,14 +85,17 @@ function describeActivity(
       };
     case "CHECKED_IN": {
       const guardName = guardFirstName(activity);
+      // `photoTaken` says whether the gate took a photo that is still
+      // kept; an answer without it falls back to the file's presence.
+      const wasPhotoTaken =
+        activity.meta.photoTaken ?? activity.meta.photoFileId !== undefined;
       return {
         title: activityCopy.checkedIn(gateName),
         detail: guardName
-          ? activityCopy.verifiedBy(
-              guardName,
-              activity.meta.photoFileId !== undefined,
-            )
-          : undefined,
+          ? activityCopy.verifiedBy(guardName, wasPhotoTaken)
+          : wasPhotoTaken
+            ? activityCopy.photoTaken
+            : undefined,
         tone: "allow",
       };
     }

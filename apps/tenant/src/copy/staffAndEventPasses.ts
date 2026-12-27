@@ -59,7 +59,7 @@ export const staffAndEventPassesCopy = {
     thisMonth: "This month",
     visitsLabel: "Visits",
     visitsValue: (daysCame: number, daysExpected: number) =>
-      `${daysCame} of ${daysExpected} days`,
+      `${daysCame} of ${daysExpected} expected days`,
     statsLabel: "Visits this month",
     averageLabel: "Average time on site",
     lastVisitLabel: "Last visit",

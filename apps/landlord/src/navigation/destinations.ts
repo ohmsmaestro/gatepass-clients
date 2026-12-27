@@ -131,8 +131,11 @@ export function useLandlordDestinations() {
       openCaretakers: () => navigation.navigate("Caretakers"),
       openDispute: (disputeId: string) =>
         navigation.navigate("Dispute", { disputeId }),
-      openReceipt: (reference: string) =>
-        navigation.navigate("Receipt", { reference }),
+      openReceipt: (reference: string, isPaidToEstate = false) =>
+        navigation.navigate(
+          "Receipt",
+          isPaidToEstate ? { reference, isPaidToEstate } : { reference },
+        ),
       openKyc: () =>
         navigation.navigate("RegistrationStack", { screen: "Kyc" }),
       openPayoutSetup: () =>

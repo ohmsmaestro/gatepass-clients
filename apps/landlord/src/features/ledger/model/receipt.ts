@@ -101,13 +101,20 @@ function receiptLabel(receipt: Receipt): string {
  * The receipt card, its rows and timeline (TICKETS LND-185). "Settled to"
  * and "Settled on" appear only once the money has been paid out; "Covers"
  * is the period of `coversFrom` – `coversTo`. `now` decides which timeline
- * events have happened.
+ * events have happened. With `isPaidToEstate` the receipt is the
+ * landlord's own payment of an estate bill: it names who was paid ("To
+ * Palm Estate RA"), reads "Paid", and leaves out the estate's own payout
+ * ("Settled to", "Settled on"), which is not the landlord's to see.
  */
 export function presentReceipt(
   receipt: Receipt,
-  now: Date = new Date(),
+  {
+    isPaidToEstate = false,
+    now = new Date(),
+  }: { isPaidToEstate?: boolean; now?: Date } = {},
 ): ReceiptPresentation {
-  const isSettled = receipt.settlement.status === "PAID_OUT";
+  const isSettled =
+    !isPaidToEstate && receipt.settlement.status === "PAID_OUT";
   const rows: PaymentReceiptRow[] = [
     {
       label: copy.s129.reference,
@@ -153,9 +160,14 @@ export function presentReceipt(
 
   return {
     label: receiptLabel(receipt),
-    pill: settlementPill(receipt),
+    pill:
+      isPaidToEstate && receipt.status !== "VOIDED"
+        ? { label: copy.s129.paid, tone: "lime" }
+        : settlementPill(receipt),
     amountKobo: receipt.amountKobo,
-    payerLine: copy.s129.from(receipt.payer.name),
+    payerLine: isPaidToEstate
+      ? copy.s129.to(receipt.payee.name)
+      : copy.s129.from(receipt.payer.name),
     rows,
     timeline,
     openDisputeId:

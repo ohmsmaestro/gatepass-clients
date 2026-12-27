@@ -355,8 +355,10 @@ export const passesCopy = {
         gateName ? `Checked out at ${gateName}` : "Checked out",
       verifiedBy: (guardName: string, hasPhoto: boolean) =>
         hasPhoto
-          ? `Verified by ${guardName} · photo taken`
+          ? `Verified by ${guardName} · photo taken at gate`
           : `Verified by ${guardName}`,
+      // Proposed copy: a check-in with a gate photo and no guard named.
+      photoTaken: "Photo taken at gate",
       extended: (time: string) => `Extended to ${time}`,
       extendedNoTime: "Pass extended",
       extendedDetail: "Gate devices updated",

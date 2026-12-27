@@ -8,6 +8,10 @@ import {
   shareExportedFile,
   useStatementExport,
 } from "../../../shared/exports/useStatementExport";
+import {
+  statementExportErrorMessage,
+  statementReadyMessage,
+} from "../../../shared/exports/statementExportMessages";
 
 export type StatementFormat = StatementExportRequest["format"];
 
@@ -19,13 +23,15 @@ export type StatementFormat = StatementExportRequest["format"];
  * file, or says it will be announced by a
  * notification when it takes longer than the polling window. A 404 (no
  * statement can be made for the profile) says statements are not
- * available.
+ * available. With `wantsEmailCopy` the platform also emails the file to
+ * the person's own address.
  */
 export function useStatementDownload(kind: StatementExportRequest["kind"]) {
   const showToast = useToast();
   const { mutateAsync: exportStatement } = useStatementExport();
   const [preparingFormat, setPreparingFormat] =
     useState<StatementFormat | null>(null);
+  const [wantsEmailCopy, setWantsEmailCopy] = useState(false);
 
   const download = useCallback(
     async (month: string, format: StatementFormat) => {
@@ -36,28 +42,22 @@ export function useStatementDownload(kind: StatementExportRequest["kind"]) {
           kind,
           format,
           ...monthDateRange(month),
+          ...(wantsEmailCopy ? { emailCopy: true } : {}),
         });
         if (exportResult.outcome === "ready") {
-          showToast(copy.exports.ready);
+          showToast(statementReadyMessage(wantsEmailCopy));
           await shareExportedFile(exportResult.url, format);
         } else {
           showToast(copy.exports.notifyWhenReady);
         }
       } catch (thrownValue) {
-        const error = toAppError(thrownValue);
-        if (error.status === 404 || error.code === "NOT_FOUND") {
-          showToast(copy.exports.unavailable);
-        } else if (error.isNetworkError) {
-          showToast(copy.states.offlineWrite);
-        } else {
-          showToast(copy.exports.failed);
-        }
+        showToast(statementExportErrorMessage(toAppError(thrownValue)));
       } finally {
         setPreparingFormat(null);
       }
     },
-    [exportStatement, kind, showToast],
+    [exportStatement, kind, showToast, wantsEmailCopy],
   );
 
-  return { download, preparingFormat };
+  return { download, preparingFormat, wantsEmailCopy, setWantsEmailCopy };
 }

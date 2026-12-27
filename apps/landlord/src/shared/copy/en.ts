@@ -545,6 +545,12 @@ export const copy = {
     unavailable: "Statements aren’t available yet.",
     // Proposed: the title of the share sheet.
     shareTitle: "Gatepass statement",
+    // Proposed: the emailed copy of a statement (PLT-244).
+    emailCopy: "Also email me a copy",
+    readyAndEmailed: "Statement ready. We’ve emailed you a copy.",
+    noEmailAddress: "Add an email address in your profile to get a copy by email.",
+    emailUndeliverable:
+      "Emails to your address aren’t getting through. Check it in your profile.",
   },
 
   /** Not designed: "Which landlord?" for a caretaker of several landlords (TICKETS LND-206). */

@@ -9,6 +9,7 @@ import {
 } from "@gatepass/mobile-ui";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { copy } from "../../../shared/copy/en";
+import { EmailCopyOption } from "../../../shared/exports/EmailCopyOption";
 
 interface LedgerExportSheetProps {
   isOpen: boolean;
@@ -16,6 +17,9 @@ interface LedgerExportSheetProps {
   /** A statement is being prepared: the rows wait and the sheet says so. */
   isPreparing: boolean;
   onStatementPress: (format: "PDF" | "CSV") => void;
+  /** "Also email me a copy" for the statement rows. */
+  wantsEmailCopy: boolean;
+  onChangeWantsEmailCopy: (wantsEmailCopy: boolean) => void;
   onSettlementsPress: () => void;
 }
 
@@ -28,6 +32,8 @@ export function LedgerExportSheet({
   onClose,
   isPreparing,
   onStatementPress,
+  wantsEmailCopy,
+  onChangeWantsEmailCopy,
   onSettlementsPress,
 }: LedgerExportSheetProps) {
   const theme = useTheme();
@@ -97,6 +103,11 @@ export function LedgerExportSheet({
             />
           ))}
         </ListCard>
+        <EmailCopyOption
+          isChecked={wantsEmailCopy}
+          onChangeChecked={onChangeWantsEmailCopy}
+          isDisabled={isPreparing}
+        />
         {isPreparing ? (
           <View style={styles.preparing} accessibilityLiveRegion="polite">
             <ActivityIndicator color={theme.colors.accent} />

@@ -17,6 +17,9 @@ export function SettlementRow({ settlement }: SettlementRowProps) {
     <ListRow
       leading={<IconTile icon={settlement.icon} tone={settlement.tone} />}
       title={settlement.title}
+      // A batched title ("Payout · 3 payments · 2 units") runs to a
+      // second line on a narrow phone and is not cut.
+      titleNumberOfLines={2}
       subtitle={settlement.dateText}
       trailing={
         <>

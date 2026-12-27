@@ -81,8 +81,8 @@ export const ledgerCopy = {
     toFormerTenant: "To former tenant",
     // Proposed: a refund whose tenant the platform names.
     toTenant: (tenantName: string) => `To ${tenantName}`,
-    // Proposed: your own payment of an estate bill for a unit with no tenant.
-    paidToEstate: "Paid to the estate",
+    // Your own payment of an estate bill (the platform's `paidToEstate`).
+    paidToEstate: "Paid to estate",
     // Proposed: a payment that was later refunded or reversed.
     refundedOn: (dayAndMonth: string) => `refunded ${dayAndMonth}`,
     // Proposed: what a screen reader says for the month's net.
@@ -134,6 +134,9 @@ export const ledgerCopy = {
     // Proposed: the payout of this payment failed and is retried.
     payoutFailed: "Payout failed",
     from: (payerName: string) => `From ${payerName}`,
+    // Proposed: the landlord's own payment of an estate bill.
+    paidToEstateTitle: "Paid to estate",
+    to: (payeeName: string) => `To ${payeeName}`,
     reference: "Reference",
     paid: "Paid",
     method: "Method",

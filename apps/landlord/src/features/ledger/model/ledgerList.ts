@@ -129,17 +129,25 @@ export interface LedgerEntryPresentation {
   isDisputed: boolean;
 }
 
-/** Money that left: a deposit refund or a reversal. */
+/**
+ * Money that left: a negative line. `PAID_OUT` is not one: it is a payment
+ * whose payout has reached the landlord's bank, and its amount stays
+ * positive.
+ */
 function isMoneyOut(entry: LedgerEntry): boolean {
-  return entry.amountKobo < 0 || entry.status === "PAID_OUT";
+  return entry.amountKobo < 0;
 }
 
 /**
  * The landlord's own payment of an estate bill (a unit without a tenant,
- * D-18): a negative service-charge or levy line with no tenancy behind it
- * (platform SYSTEM_DESIGN section 18.6).
+ * D-18). The platform marks the row with `paidToEstate`; an answer without
+ * the field falls back to what it stands for: a negative service-charge or
+ * levy line with no tenancy behind it (platform SYSTEM_DESIGN section 18.6).
  */
 function isOwnEstatePayment(entry: LedgerEntry): boolean {
+  if (entry.paidToEstate !== undefined) {
+    return entry.paidToEstate;
+  }
   return (
     entry.amountKobo < 0 &&
     entry.tenancyId === undefined &&
@@ -333,7 +341,7 @@ export function buildLedgerListItems(
 
 /** Where a tap on a row leads (TICKETS LND-183, LND-186). */
 export type LedgerEntryTarget =
-  | { kind: "receipt"; reference: string }
+  | { kind: "receipt"; reference: string; isPaidToEstate: boolean }
   | {
       kind: "waitingCard";
       offAppPaymentId: string;
@@ -348,7 +356,11 @@ export type LedgerEntryTarget =
  */
 export function ledgerEntryTarget(entry: LedgerEntry): LedgerEntryTarget {
   if (entry.reference !== undefined) {
-    return { kind: "receipt", reference: entry.reference };
+    return {
+      kind: "receipt",
+      reference: entry.reference,
+      isPaidToEstate: isOwnEstatePayment(entry),
+    };
   }
   if (
     entry.status === "AWAITING_TENANT" &&

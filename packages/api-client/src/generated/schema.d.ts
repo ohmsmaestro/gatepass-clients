@@ -883,7 +883,7 @@ export interface paths {
         put?: never;
         /**
          * SMS / WhatsApp delivery and read receipts
-         * @description Delivery and read receipts. Auth: Provider (signed). Updates `NotificationDelivery.status` and `ReminderLog.status`. Screens: none (provider callback).
+         * @description Delivery and read receipts. Auth: Provider (signed). Updates `NotificationDelivery.status` and `ReminderLog.status`. The provider key names an SMS provider in use (the selected one or a fallback) or the WhatsApp provider; `404` for any other. The body's shape belongs to the provider. The built-in `stub` and `stub-secondary` providers send `messageId` (the reference given when the message was taken), `status` (`DELIVERED`, `READ` or `FAILED`) and optionally `costKobo`, signed with HMAC-SHA256 of the raw body in `X-Webhook-Signature` (hexadecimal). A wrong or missing signature is `401`. A report about a message that is not known is acknowledged and dropped. A read message stays read when a late `DELIVERED` arrives. Screens: none (provider callback).
          */
         post: operations["webhookReceiveMessagingReceipt"];
         delete?: never;
@@ -1313,6 +1313,26 @@ export interface paths {
          * @description Sets what `GET /public/status` and the console help page report. Screens: 64 · Help & support (Help.dc.html); 146 · Help & support (LandlordHelp.dc.html); 207 · Help & support (WebHelp.dc.html).
          */
         put: operations["opsPutStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops/status/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest results of the synthetic checks
+         * @description The checks behind the status page (`login`, `pass-creation`, `sync`, `payments-provider`, `sms-provider`), run every minute. A component of `GET /public/status` becomes `DEGRADED` when one of its checks fails and `DOWN` after three failures in a row, and `OPERATIONAL` again when they pass. The checks change a component only when what they see changes, so a status set with `PUT /ops/status` stays until then. Auth: Operations.
+         */
+        get: operations["opsListStatusChecks"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5027,7 +5047,7 @@ export interface paths {
         };
         /**
          * Delta sync of the gate cache
-         * @description Section 9.5. Returns the changes after the cursor, collapsed to the latest change per record, oldest first, at most `limit` (the phone asks for 500). No cursor starts a full resync: every page carries `fullResync: true`, the phone drops its synced collections on the first one and follows `nextCursor` while `hasMore` is true, then continues with deltas from the last `nextCursor`. As built the cursor is opaque in both modes (there is no readable `snapshot:<n>` form): always send back the `nextCursor` of the previous page unchanged. A cursor that cannot be read or is older than the 30-day change log is refused with `410 SYNC_CURSOR_EXPIRED`; the phone then starts again without a cursor. A change is served once every transaction that began before it has finished, so a page can trail a write by a moment but never skips one. Collections served today: `keys`, `deviceKeys`, `rules`, `guards`, `roster`, `handover`, `units`, `passes`, `tombstones`, `reservedCodes`, `visitsInside`, `watchlist` and `announcements`. A snapshot holds the live passes whose window ended no more than 24 hours ago and begins within 7 days, plus every staff pass; a pass made further ahead is sent as a change when its start comes within the 7 days. Run on enrolment, app start, every 60 s online, on the hint (`sync.hint` `{cause}` on the phone's realtime topic, or the data push `SYNC_HINT`) and on "Try sync now"; always after `POST /guard/events/batch` and before the heartbeat. Screens: 73 · Start shift (GuardShiftStart.dc.html); 74 · Scan or enter code (GuardScan.dc.html); 94 · Offline sync (GuardSync.dc.html).
+         * @description Section 9.5. Returns the changes after the cursor, collapsed to the latest change per record, oldest first, at most `limit` (the phone asks for 500). No cursor starts a full resync: every page carries `fullResync: true`, the phone drops its synced collections on the first one and follows `nextCursor` while `hasMore` is true, then continues with deltas from the last `nextCursor`. As built the cursor is opaque in both modes (there is no readable `snapshot:<n>` form): always send back the `nextCursor` of the previous page unchanged. A cursor that cannot be read or is older than the 30-day change log is refused with `410 SYNC_CURSOR_EXPIRED`; the phone then starts again without a cursor. A change is served once every transaction that began before it has finished, so a page can trail a write by a moment but never skips one. Collections served today: `keys`, `deviceKeys`, `rules`, `guards`, `roster`, `handover`, `units`, `passes`, `tombstones`, `reservedCodes`, `visitsInside`, `watchlist` and `announcements`. A snapshot holds the live passes whose window ended no more than 24 hours ago and begins within 7 days, plus every staff pass; a pass made further ahead is sent as a change when its start comes within the 7 days. Run on enrolment, app start, every 60 s online, on the hint (`sync.hint` `{cause}` on the phone's realtime topic, or the data push `SYNC_HINT`) and on "Try sync now"; always after `POST /guard/events/batch` and before the heartbeat. The page is gzip-compressed (`Content-Encoding: gzip`) when the request accepts it (`Accept-Encoding: gzip`), and a compressed page is kept under 200 KB: a page that would be larger is cut to fewer changes than `limit`, with `hasMore: true`. Screens: 73 · Start shift (GuardShiftStart.dc.html); 74 · Scan or enter code (GuardScan.dc.html); 94 · Offline sync (GuardSync.dc.html).
          */
         get: operations["guardPullSync"];
         put?: never;
@@ -8861,11 +8881,40 @@ export interface components {
         PublicStatus: {
             ok: boolean;
             components: components["schemas"]["PublicStatusComponent"][];
+            /** @description When the synthetic checks last ran. */
             checkedAt: components["schemas"]["Timestamp"];
             /** @description The incident message operations posted; null when there is none. */
             message?: string | null;
             /** @description When the message was posted. */
             messageAt?: components["schemas"]["Timestamp"] | null;
+        };
+        /**
+         * @example {
+         *       "key": "payments-provider",
+         *       "component": "payments",
+         *       "ok": true,
+         *       "consecutiveFailures": 0,
+         *       "durationMs": 12,
+         *       "detail": null,
+         *       "lastRunAt": "2026-12-24T13:14:00Z",
+         *       "lastOkAt": "2026-12-24T13:14:00Z"
+         *     }
+         */
+        OpsSyntheticCheck: {
+            /** @description `login`, `pass-creation`, `sync`, `payments-provider` or `sms-provider`. */
+            key: string;
+            /** @description The status page component the check speaks for. */
+            component: string;
+            ok: boolean;
+            /** @description Runs in a row that failed; 0 when the last run passed. */
+            consecutiveFailures: number;
+            /** Format: int64 */
+            durationMs: number;
+            /** @description Why the last run failed; null when it passed. */
+            detail?: string | null;
+            lastRunAt: components["schemas"]["Timestamp"];
+            /** @description When the check last passed. */
+            lastOkAt?: components["schemas"]["Timestamp"] | null;
         };
         /**
          * @example {
@@ -9464,7 +9513,7 @@ export interface components {
         OpsSupportMessageCreateRequest: {
             body: string;
             attachmentFileIds?: components["schemas"]["Id"][];
-            /** @description Structured card shown under the message. */
+            /** @description Structured card shown under the message. Typed: `{"type": "POWER_PURCHASE", "purchaseId": …}` or `{"type": "POWER_PURCHASE", "reference": "GP-PWR-…"}`; the purchase must belong to the person of the conversation (422 `SUBJECT_NOT_FOUND` otherwise; 422 `NOT_AN_OPTION` for an unknown type). Only the type and the purchase id are stored. A card without a `type` is free-form and may not have a `token` field (422 `TOKEN_NOT_ALLOWED`). */
             card?: {
                 [key: string]: unknown;
             } | null;
@@ -9488,6 +9537,7 @@ export interface components {
             sender: "USER" | "AGENT" | "SYSTEM";
             body: string;
             attachmentFileIds: components["schemas"]["Id"][];
+            /** @description A typed `POWER_PURCHASE` card comes back with `purchaseId`, `reference`, `status`, `amountKobo`, `unitsKwh`, `meterLabel`, `deliveredAt` and `tokenAvailable`; never with the token, which only the buyer is shown. */
             card?: {
                 [key: string]: unknown;
             } | null;
@@ -10438,7 +10488,7 @@ export interface components {
             sender: "USER" | "AGENT" | "SYSTEM";
             body: string;
             attachmentFileIds: components["schemas"]["Id"][];
-            /** @description Structured card (receipt, case) rendered in the thread. */
+            /** @description Structured card (receipt, case) rendered in the thread. A typed card has a `type`. `POWER_PURCHASE`: `purchaseId`, `reference`, `status`, `amountKobo`, `unitsKwh`, `meterLabel`, `deliveredAt`, `tokenAvailable` and `token` (the 20 digits; null until the token is delivered). The token is filled in on every read for the buyer only; it is not stored with the message and is not part of the realtime `message.created` event, so read the conversation again to show it. A card without a `type` is free-form. */
             card?: {
                 [key: string]: unknown;
             } | null;
@@ -13940,7 +13990,7 @@ export interface components {
             sender: "USER" | "AGENT" | "SYSTEM";
             body: string;
             attachmentFileIds: components["schemas"]["Id"][];
-            /** @description Structured card rendered in the chat (for example a receipt reference). */
+            /** @description Structured card rendered in the chat (for example a receipt reference). A typed card has a `type`. `POWER_PURCHASE`: `purchaseId`, `reference`, `status`, `amountKobo`, `unitsKwh`, `meterLabel`, `deliveredAt`, `tokenAvailable` and `token` (the 20 digits; null until the token is delivered). The token is filled in on every read for the buyer only; it is not stored with the message and is not part of the realtime `message.created` event, so read the conversation again to show it. A card without a `type` is free-form. */
             card?: {
                 [key: string]: unknown;
             } | null;
@@ -27855,6 +27905,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicStatus"];
+                };
+            };
+            /** @description Error envelope. Standard codes only. */
+            default: components["responses"]["Error"];
+        };
+    };
+    opsListStatusChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSyntheticCheck"][];
                 };
             };
             /** @description Error envelope. Standard codes only. */

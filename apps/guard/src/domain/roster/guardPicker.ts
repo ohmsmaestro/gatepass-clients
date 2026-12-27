@@ -84,11 +84,20 @@ const ROSTERED_KIND_ORDER: readonly GuardRowKind[] = [
 
 function rowKindFromSnapshot(
   rosterStatus: GuardRosterStatus,
-  hasShiftToday: boolean,
+  shiftToday: { startsAt: string } | null,
+  nowMilliseconds: number,
 ): GuardRowKind {
+  const hasShiftToday = shiftToday !== null;
   switch (rosterStatus) {
     case "DUE_NOW":
-      return "dueNow";
+      // The platform calls every shift of today that can still be begun
+      // "due now", and the answer may be hours old: a shift that starts
+      // later than the due window is "later today" on the phone's clock.
+      return shiftToday !== null &&
+        nowMilliseconds <
+          Date.parse(shiftToday.startsAt) - DUE_WINDOW_MILLISECONDS
+        ? "laterToday"
+        : "dueNow";
     case "ON_SHIFT":
       return "onShift";
     case "SIGNED_OUT":
@@ -161,7 +170,8 @@ export function buildGuardPicker({
         ...identity,
         kind: rowKindFromSnapshot(
           snapshot.rosterStatus,
-          snapshot.shiftToday !== null,
+          snapshot.shiftToday,
+          nowMilliseconds,
         ),
         shift: snapshot.shiftToday,
       };

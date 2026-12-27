@@ -417,6 +417,13 @@ export const paymentsCopy = {
     open: "Open statement",
     failed: "Couldn’t prepare the statement. Try again.",
     needsInternet: "Needs internet",
+    // Proposed copy: the emailed copy of a statement (PLT-244).
+    emailCopy: "Also email me a copy",
+    readyAndEmailed: "Your statement is ready. We’ve emailed you a copy.",
+    noEmailAddress:
+      "Add an email address in your profile to get a copy by email.",
+    emailUndeliverable:
+      "Emails to your address aren’t getting through. Check it in your profile.",
   },
 
   /** 41 · Receipt (ReceiptDetail.dc.html) */

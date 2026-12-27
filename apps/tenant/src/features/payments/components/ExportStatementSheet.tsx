@@ -4,6 +4,7 @@ import {
   Banner,
   BottomSheet,
   Button,
+  Checkbox,
   DateField,
   SegmentedControl,
   useToast,
@@ -48,6 +49,7 @@ export function ExportStatementSheet({
   const [fromDayKey, setFromDayKey] = useState<string | null>(null);
   const [untilDayKey, setUntilDayKey] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | undefined>(undefined);
+  const [wantsEmailCopy, setWantsEmailCopy] = useState(false);
 
   const todayKey = todayDayKey(serverNow());
   const thisYear = parseDayKey(todayKey)?.year ?? new Date().getFullYear();
@@ -58,7 +60,7 @@ export function ExportStatementSheet({
     if (fileUrl === undefined) {
       return;
     }
-    showToast(sheetCopy.ready);
+    showToast(wantsEmailCopy ? sheetCopy.readyAndEmailed : sheetCopy.ready);
     // A PDF opens in the in-app browser; a CSV is handed to the system,
     // which saves it or offers the apps that read it.
     void (fileFormat === "PDF"
@@ -100,7 +102,11 @@ export function ExportStatementSheet({
     }
     setDateError(undefined);
     showToast(sheetCopy.preparing);
-    statementExport.start({ ...range, format: fileFormat });
+    statementExport.start({
+      ...range,
+      format: fileFormat,
+      ...(wantsEmailCopy ? { emailCopy: true } : {}),
+    });
   }
 
   const isPreparing = statementExport.isPreparing;
@@ -173,8 +179,26 @@ export function ExportStatementSheet({
             isDisabled={isPreparing}
           />
         </View>
+        <Checkbox
+          isChecked={wantsEmailCopy}
+          onChangeChecked={setWantsEmailCopy}
+          accessibilityLabel={sheetCopy.emailCopy}
+          isDisabled={isPreparing}
+        >
+          <AppText variant="body">{sheetCopy.emailCopy}</AppText>
+        </Checkbox>
         {statementExport.hasFailed ? (
-          <Banner tone="deny" message={sheetCopy.failed} announce="alert" />
+          <Banner
+            tone="deny"
+            message={
+              statementExport.emailCopyIssue === "NO_EMAIL_ADDRESS"
+                ? sheetCopy.noEmailAddress
+                : statementExport.emailCopyIssue === "EMAIL_UNDELIVERABLE"
+                  ? sheetCopy.emailUndeliverable
+                  : sheetCopy.failed
+            }
+            announce="alert"
+          />
         ) : null}
         <Button
           label={isOnline ? sheetCopy.submit : sheetCopy.needsInternet}

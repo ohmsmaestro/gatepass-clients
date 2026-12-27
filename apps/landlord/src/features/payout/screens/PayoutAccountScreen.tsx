@@ -24,6 +24,7 @@ import {
   useLandlordDestinations,
 } from "../../../navigation/destinations";
 import { useLandlordNavigation } from "../../../navigation/types";
+import { EmailCopyOption } from "../../../shared/exports/EmailCopyOption";
 import { copy } from "../../../shared/copy/en";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import { useWritesDisabledOffline } from "../../../shared/states/OfflineWriteNotice";
@@ -291,6 +292,11 @@ export function PayoutAccountScreen() {
           onFormatPress={(format) =>
             void statementDownload.download(month, format)
           }
+        />
+        <EmailCopyOption
+          isChecked={statementDownload.wantsEmailCopy}
+          onChangeChecked={statementDownload.setWantsEmailCopy}
+          isDisabled={statementDownload.preparingFormat !== null}
         />
       </View>
 

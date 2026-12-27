@@ -77,11 +77,14 @@ export function PushPermissionPrompt({
           pushRegistrar.readPermissionStatus(),
           secureStorage.read("pushPrePromptAnswered"),
         ]);
-        if (
-          isCurrent &&
-          permissionStatus === "undetermined" &&
-          wasAnswered === null
-        ) {
+        // Android 13 and later answer `denied` for a permission that was
+        // never asked for: the OS can still prompt, so the sheet shows.
+        const canStillAsk =
+          permissionStatus === "undetermined" ||
+          (permissionStatus === "denied" &&
+            wasAnswered === null &&
+            (await pushRegistrar.canRequestPermission()));
+        if (isCurrent && canStillAsk && wasAnswered === null) {
           setIsOpen(true);
         }
       } catch {

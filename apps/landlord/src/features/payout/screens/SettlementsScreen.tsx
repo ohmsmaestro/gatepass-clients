@@ -44,6 +44,7 @@ import {
 } from "../model/settlements";
 import { analytics } from "../../../shared/analytics/analytics";
 import { useTrackWhen } from "../../../shared/analytics/analytics";
+import { EmailCopyOption } from "../../../shared/exports/EmailCopyOption";
 import { fixedHeaderScreenStyle } from "../../../shared/components/fixedHeaderScreen";
 
 const STATEMENT_FORMAT_OPTIONS: readonly {
@@ -211,6 +212,12 @@ export function SettlementsScreen() {
         options={STATEMENT_FORMAT_OPTIONS}
         selectedValue={null}
         onSelect={(format) => void statementDownload.download(month, format)}
+        footer={
+          <EmailCopyOption
+            isChecked={statementDownload.wantsEmailCopy}
+            onChangeChecked={statementDownload.setWantsEmailCopy}
+          />
+        }
       />
     </Screen>
   );

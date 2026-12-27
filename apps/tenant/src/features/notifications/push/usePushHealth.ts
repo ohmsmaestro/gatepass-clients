@@ -38,7 +38,10 @@ async function readPushHealth(): Promise<PushHealth> {
  * time the app comes back to the front, since the switch is in the OS
  * settings.
  */
-export function usePushHealth(): PushHealth {
+export function usePushHealth(): {
+  pushHealth: PushHealth;
+  refreshPushHealth: () => void;
+} {
   const [pushHealth, setPushHealth] = useState<PushHealth>("ok");
 
   const refresh = useCallback(() => {
@@ -57,5 +60,5 @@ export function usePushHealth(): PushHealth {
     return () => subscription.remove();
   }, [refresh]);
 
-  return pushHealth;
+  return { pushHealth, refreshPushHealth: refresh };
 }

@@ -145,12 +145,20 @@ export function GuardShiftStart() {
             .trim() || null,
         visitorsLine:
           (briefing.handover.visitors ?? [])
-            .map((visitor) =>
-              copy.shiftStart.visitorInside(
-                visitor.label ?? visitor.visitorName,
+            .map((visitor) => {
+              // A visit this phone holds is named the way its own lists
+              // name it ("Artisan" for a walk-in); the platform only knows
+              // the category ("Visitor").
+              const storedVisit = insideVisits.find(
+                (visit) => visit.id === visitor.visitId,
+              );
+              return copy.shiftStart.visitorInside(
+                storedVisit
+                  ? visitPurposeLabel(storedVisit)
+                  : (visitor.label ?? visitor.visitorName),
                 visitor.unitLabel ?? null,
-              ),
-            )
+              );
+            })
             .join(", ") || null,
         incidentsLine:
           (briefing.handover.incidents ?? [])

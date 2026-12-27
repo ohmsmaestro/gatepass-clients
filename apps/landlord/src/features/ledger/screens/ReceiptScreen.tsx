@@ -73,7 +73,10 @@ export function ReceiptScreen() {
   );
 
   const receipt = receiptQuery.data;
-  const presentation = receipt ? presentReceipt(receipt) : null;
+  const isPaidToEstate = route.params?.isPaidToEstate === true;
+  const presentation = receipt
+    ? presentReceipt(receipt, { isPaidToEstate })
+    : null;
   useTrackWhen(receipt !== undefined, () =>
     analytics.track("lnd_receipt_viewed"),
   );
@@ -168,7 +171,7 @@ export function ReceiptScreen() {
   return (
     <Screen isScrollable={false} contentStyle={fixedHeaderScreenStyle}>
       <HeaderBar
-        title={copy.s129.title}
+        title={isPaidToEstate ? copy.s129.paidToEstateTitle : copy.s129.title}
         backAccessibilityLabel={copy.common.back}
         onBackPress={goBack}
         rightSlot={

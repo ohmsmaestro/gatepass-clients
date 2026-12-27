@@ -32,6 +32,10 @@ import {
   shareExportedFile,
   useStatementExport,
 } from "../../../shared/exports/useStatementExport";
+import {
+  statementExportErrorMessage,
+  statementReadyMessage,
+} from "../../../shared/exports/statementExportMessages";
 import { LoadFailedState } from "../../../shared/states/LoadFailedState";
 import { StaleDataBanner } from "../../../shared/states/StaleDataBanner";
 import { LedgerEntryRow } from "../components/LedgerEntryRow";
@@ -88,6 +92,7 @@ export function LedgerScreen() {
   });
   const statementExport = useStatementExport();
   const [isExportSheetOpen, setIsExportSheetOpen] = useState(false);
+  const [wantsEmailCopy, setWantsEmailCopy] = useState(false);
   const [sheetEntry, setSheetEntry] = useState<LedgerEntry | null>(null);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
 
@@ -129,7 +134,7 @@ export function LedgerScreen() {
     (entry: LedgerEntry) => {
       const target = ledgerEntryTarget(entry);
       if (target.kind === "receipt") {
-        destinations.openReceipt(target.reference);
+        destinations.openReceipt(target.reference, target.isPaidToEstate);
       } else if (target.kind === "waitingCard" && canRecord) {
         destinations.openRecordPayment({
           offAppPaymentId: target.offAppPaymentId,
@@ -144,7 +149,12 @@ export function LedgerScreen() {
 
   function exportStatement(format: "PDF" | "CSV") {
     statementExport.mutate(
-      { kind: "LANDLORD_STATEMENT", ...ledgerStatementDateRange(), format },
+      {
+        kind: "LANDLORD_STATEMENT",
+        ...ledgerStatementDateRange(),
+        format,
+        ...(wantsEmailCopy ? { emailCopy: true } : {}),
+      },
       {
         onSuccess(exportResult) {
           setIsExportSheetOpen(false);
@@ -152,21 +162,14 @@ export function LedgerScreen() {
             showToast(copy.exports.notifyWhenReady);
             return;
           }
-          showToast(copy.exports.ready);
+          showToast(statementReadyMessage(wantsEmailCopy));
           shareExportedFile(exportResult.url, format).catch(() =>
             showToast(copy.exports.failed),
           );
         },
         onError(thrownValue) {
           setIsExportSheetOpen(false);
-          const error = toAppError(thrownValue);
-          showToast(
-            error.isNetworkError
-              ? copy.states.offlineWrite
-              : error.status === 404 || error.code === "NOT_FOUND"
-                ? copy.exports.unavailable
-                : copy.exports.failed,
-          );
+          showToast(statementExportErrorMessage(toAppError(thrownValue)));
         },
       },
     );
@@ -377,6 +380,8 @@ export function LedgerScreen() {
         isOpen={isExportSheetOpen}
         onClose={() => setIsExportSheetOpen(false)}
         isPreparing={statementExport.isPending}
+        wantsEmailCopy={wantsEmailCopy}
+        onChangeWantsEmailCopy={setWantsEmailCopy}
         onStatementPress={exportStatement}
         onSettlementsPress={() => {
           setIsExportSheetOpen(false);

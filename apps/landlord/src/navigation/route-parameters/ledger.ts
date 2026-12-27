@@ -17,7 +17,11 @@ export interface RecordedEntrySnapshot {
 /** Parameters of the ledger routes (128–130). */
 export type LedgerRouteParameters = {
   Ledger: undefined;
-  Receipt: { reference: string };
+  /**
+   * `isPaidToEstate`: the receipt is the landlord's own payment of an
+   * estate bill, opened from its ledger row (`paidToEstate`).
+   */
+  Receipt: { reference: string; isPaidToEstate?: boolean };
   /**
    * With `tenancyId` the tenant is preselected, with `chargeId` the charge.
    * `offAppPaymentId` opens the waiting card of a record sent earlier

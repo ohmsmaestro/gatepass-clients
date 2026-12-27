@@ -1,4 +1,5 @@
 import { AppText, BottomSheet, Icon, useTheme } from "@gatepass/mobile-ui";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 interface OptionListSheetProps<OptionValue extends string> {
@@ -8,6 +9,8 @@ interface OptionListSheetProps<OptionValue extends string> {
   options: readonly { value: OptionValue; label: string }[];
   selectedValue: OptionValue | null;
   onSelect: (value: OptionValue) => void;
+  /** Sits under the options, e.g. "Also email me a copy". */
+  footer?: ReactNode;
 }
 
 /**
@@ -21,6 +24,7 @@ export function OptionListSheet<OptionValue extends string>({
   options,
   selectedValue,
   onSelect,
+  footer,
 }: OptionListSheetProps<OptionValue>) {
   const theme = useTheme();
   return (
@@ -65,6 +69,7 @@ export function OptionListSheet<OptionValue extends string>({
           );
         })}
       </View>
+      {footer}
     </BottomSheet>
   );
 }

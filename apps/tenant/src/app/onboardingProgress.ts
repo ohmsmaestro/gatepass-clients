@@ -63,6 +63,8 @@ export function useOnboardingProgress() {
   /**
    * After the PIN is created: the notification primer (12), unless the OS
    * permission is already decided, in which case it is skipped entirely.
+   * Android 13 and later answer `denied` for a permission that was never
+   * asked for, so the primer also shows while the OS can still prompt.
    */
   const continueAfterPin = useCallback(async () => {
     let permissionStatus: Awaited<
@@ -73,7 +75,15 @@ export function useOnboardingProgress() {
     } catch {
       // Without an answer the primer is shown; it can still be skipped.
     }
-    if (permissionStatus === "undetermined") {
+    let canStillAsk = false;
+    if (permissionStatus === "denied") {
+      try {
+        canStillAsk = await pushRegistrar.canRequestPermission();
+      } catch {
+        // Unknown: treated as decided.
+      }
+    }
+    if (permissionStatus === "undetermined" || canStillAsk) {
       navigation.reset({ index: 0, routes: [{ name: "NotifPermission" }] });
       return;
     }

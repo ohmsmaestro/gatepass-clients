@@ -155,21 +155,16 @@ export interface SettlementRowModel {
 }
 
 /**
- * `unitCount` is being added to the settlement item by the platform
- * (the backend half of LND-194, additive): the number of distinct units whose payments
- * the payout carries. The generated types do not have it yet, so it is
- * read as an optional field.
- */
-type SettlementWithUnitCount = Settlement & { unitCount?: number | null };
-
-/**
  * The title of a payout row (LND-194). A payout that batches the payments
  * of several units reads "{label} · {n} units", with the count the
- * platform sends in `unitCount`. Without that field the platform's label
- * stands alone: `itemCount` counts payment lines (reversals included on
- * older platforms), not units, so it is never shown as a number of units.
+ * platform sends in `unitCount` (the different units of the payment
+ * lines). Without that field the platform's label stands alone:
+ * `itemCount` counts every line, reversals and nettings included, so it is
+ * never shown as a number of units. The payments wording is the
+ * platform's too: `label` already names `paymentCount` ("Payout · 3
+ * payments"), so the phone counts nothing.
  */
-export function settlementTitle(settlement: SettlementWithUnitCount): string {
+export function settlementTitle(settlement: Settlement): string {
   const unitCount = settlement.unitCount;
   if (
     typeof unitCount !== "number" ||

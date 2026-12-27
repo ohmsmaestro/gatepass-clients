@@ -87,6 +87,21 @@ export function UnitMoreSheet({ isOpen, onClose, items }: UnitMoreSheetProps) {
   );
 }
 
+/**
+ * The grey line of a history row: the platform's detail, then "by {name}"
+ * when a caretaker did it (`recordedBy`; left out for the landlord, the
+ * tenant and Gatepass).
+ */
+function historySubtitle(
+  historyItem: Schema<"LandlordTenancyHistoryItem">,
+): string | undefined {
+  const subtitleParts = [
+    historyItem.detail ?? "",
+    historyItem.recordedBy ? copy.s118.historyBy(historyItem.recordedBy) : "",
+  ].filter((subtitlePart) => subtitlePart.length > 0);
+  return subtitleParts.length > 0 ? subtitleParts.join(" · ") : undefined;
+}
+
 interface TenancyHistorySheetProps {
   isOpen: boolean;
   onClose: () => void;
@@ -120,7 +135,7 @@ export function TenancyHistorySheet({
               <ListRow
                 key={`${historyItem.at}-${historyItem.type}`}
                 title={historyItem.title}
-                subtitle={historyItem.detail ?? undefined}
+                subtitle={historySubtitle(historyItem)}
                 trailing={
                   <AppText variant="meta" tone="secondary">
                     {formatDate(historyItem.at)}

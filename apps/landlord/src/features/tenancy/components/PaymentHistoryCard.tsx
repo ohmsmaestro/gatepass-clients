@@ -97,6 +97,11 @@ export function PaymentHistoryCard({
       {sortedPayments(payments).map((payment) => {
         const presentation = presentPayment(payment);
         const isOwing = presentation.tone === "deny";
+        // Nothing was paid on a charge that is not due yet or was
+        // cancelled: its dot is grey, not the green of money received.
+        const isUnpaidAndQuiet =
+          payment.status === "CANCELLED" ||
+          (payment.status === "OPEN" && !isOwing);
         const reference =
           payment.status === "PAID" ? payment.reference : undefined;
         return (
@@ -112,7 +117,9 @@ export function PaymentHistoryCard({
                       ? theme.colors.status.deny.solid
                       : presentation.tone === "check"
                         ? theme.colors.status.check.solid
-                        : theme.colors.status.allow.solid,
+                        : isUnpaidAndQuiet
+                          ? theme.colors.textSecondary
+                          : theme.colors.status.allow.solid,
                   },
                 ]}
               />

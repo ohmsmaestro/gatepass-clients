@@ -40,6 +40,8 @@ interface ListRowProps {
   leading?: ReactNode;
   title: string;
   titleTone?: AppTextTone;
+  /** Lines the title may take before it is cut with "…" (one by default). */
+  titleNumberOfLines?: number;
   /** 12 pt grey line under the title. */
   subtitle?: string;
   /** Right-aligned status text, amount, chip, chevron or switch. */
@@ -56,6 +58,7 @@ export function ListRow({
   leading,
   title,
   titleTone = "primary",
+  titleNumberOfLines = 1,
   subtitle,
   trailing,
   footer,
@@ -72,7 +75,7 @@ export function ListRow({
             variant="body"
             weight="semiBold"
             tone={titleTone}
-            numberOfLines={1}
+            numberOfLines={titleNumberOfLines}
           >
             {title}
           </AppText>

@@ -2,6 +2,7 @@
 import {
   formatDate,
   formatDayDateAndTime,
+  formatDuration,
   formatMinutesOfDay,
   lagosDayKey,
   parseDayKey,
@@ -554,16 +555,28 @@ function ManageStaffPass({
                     label: staffCopy.visitsLabel,
                     value: staffCopy.visitsValue(
                       stats.daysCame,
+                      // The platform counts the days the schedule expected
+                      // (`expectedDays`); an answer without it is counted
+                      // from the schedule on the phone.
                       Math.max(
                         stats.daysCame,
-                        scheduledDaysThisMonth(
-                          savedValues.daysOfWeek,
-                          now,
-                          pass.createdAt,
-                        ),
+                        stats.expectedDays ??
+                          scheduledDaysThisMonth(
+                            savedValues.daysOfWeek,
+                            now,
+                            pass.createdAt,
+                          ),
                       ),
                     ),
                   },
+                  ...(typeof stats.averageMinutesOnSite === "number"
+                    ? [
+                        {
+                          label: staffCopy.averageLabel,
+                          value: formatDuration(stats.averageMinutesOnSite),
+                        },
+                      ]
+                    : []),
                   ...(stats.lastSeenAt
                     ? [
                         {
